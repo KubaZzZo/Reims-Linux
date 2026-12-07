@@ -121,8 +121,8 @@ func TestSpawnRejectionVersusUnknownDelivery(t *testing.T) {
 				t.Fatal(err)
 			}
 			h.spawnErr = tc.err
-			if err := d.Start(ctx, req.Name); err == nil {
-				t.Fatal("spawn error hidden")
+			if err := d.Start(ctx, req.Name); !errors.Is(err, tc.err) || !strings.Contains(err.Error(), "run-") {
+				t.Fatalf("spawn error identity or diagnostic path lost: %v", err)
 			}
 			r, err := d.load(req.Name)
 			if err != nil {
@@ -335,6 +335,271 @@ func (c testControl) Powerdown(context.Context) error {
 }
 
 type syntheticRunner struct{}
+
+type runnerFunc func(context.Context, poc.Command, io.Writer) error
+
+func (f runnerFunc) Run(ctx context.Context, c poc.Command, w io.Writer) error { return f(ctx, c, w) }
+
+func TestStartValidatesContentOnlyAfterTakingVMLock(t *testing.T) {
+	for _, input := range []string{"iso", "qemu"} {
+		t.Run(input, func(t *testing.T) {
+			d, h, req := fixture(t)
+			ctx := context.Background()
+			if _, err := d.Create(ctx, req); err != nil {
+				t.Fatal(err)
+			}
+			path := req.Options["iso"].(string)
+			if input == "qemu" {
+				c, err := poc.LoadConfig(req.Options["runtime_config"].(string))
+				if err != nil {
+					t.Fatal(err)
+				}
+				path = c.QEMU
+			}
+			if err := os.WriteFile(path, []byte("changed after create"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			dir, _ := d.dir(req.Name)
+			lock := filepath.Join(dir, ".lock")
+			if err := os.Mkdir(lock, 0700); err != nil {
+				t.Fatal(err)
+			}
+			// The lock must reject this attempt before any content digest, even
+			// though both the persisted ISO/runtime path and hash are available.
+			if err := d.Start(ctx, req.Name); err == nil || !strings.Contains(err.Error(), lock) || strings.Contains(err.Error(), "SHA-256") {
+				t.Fatalf("content validated before VM lock: %v", err)
+			}
+			if err := os.Remove(lock); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Start(ctx, req.Name); err == nil || !strings.Contains(err.Error(), "SHA-256") || !strings.Contains(err.Error(), "run-") {
+				t.Fatalf("locked validation did not reject changed content with a diagnostic path: %v", err)
+			}
+			logs, err := d.Logs(ctx, req.Name, false)
+			if err != nil || !strings.Contains(logs, "SHA-256") {
+				t.Fatalf("locked validation failure not retained: %s %v", logs, err)
+			}
+			if h.spawns != 0 {
+				t.Fatal("unvalidated content was spawned")
+			}
+		})
+	}
+}
+
+func TestValidationRequestsRecheckContentAndStartDoesNotCache(t *testing.T) {
+	for _, input := range []string{"iso", "qemu", "qemu-img", "firmware"} {
+		t.Run(input, func(t *testing.T) {
+			d, h, req := fixture(t)
+			ctx := context.Background()
+			if issues := d.ValidateCreate(ctx, req); len(issues) != 0 {
+				t.Fatal(issues)
+			}
+			if _, err := d.Create(ctx, req); err != nil {
+				t.Fatal(err)
+			}
+			set := SetRequest{Name: req.Name, Changes: map[string]any{"cpus": 3}}
+			if issues := d.ValidateSet(ctx, set); len(issues) != 0 {
+				t.Fatal(issues)
+			}
+			c, err := poc.LoadConfig(req.Options["runtime_config"].(string))
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := map[string]string{"iso": req.Options["iso"].(string), "qemu": c.QEMU, "qemu-img": c.QEMUImg, "firmware": c.Firmware.Code}[input]
+			original, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			changed := append([]byte(nil), original...)
+			changed[0] ^= 1 // Preserve size and ISO9660 header, invalidate only the digest.
+			peer := req
+			peer.Name = "peer"
+			for attempt := 0; attempt < 2; attempt++ {
+				if err := os.WriteFile(path, changed, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if issues := d.ValidateCreate(ctx, peer); len(issues) == 0 || !strings.Contains(issues[0].Message, "SHA-256") {
+					t.Fatalf("validateCreate reused old content: %+v", issues)
+				}
+				if issues := d.ValidateSet(ctx, set); len(issues) == 0 || !strings.Contains(issues[0].Message, "SHA-256") {
+					t.Fatalf("validateSet reused old content: %+v", issues)
+				}
+				if err := d.Start(ctx, req.Name); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+					t.Fatalf("start reused old content: %v", err)
+				}
+				if err := os.WriteFile(path, original, 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := d.Start(ctx, req.Name); err != nil {
+					t.Fatal(err)
+				}
+				if err := d.Stop(ctx, req.Name, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if h.spawns != 2 {
+				t.Fatalf("unexpected spawns: %d", h.spawns)
+			}
+		})
+	}
+}
+
+func TestPreparedDiskLostDuringProbeIsNeverRecreated(t *testing.T) {
+	d, h, req := fixture(t)
+	ctx := context.Background()
+	if _, err := d.Create(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := d.dir(req.Name)
+	disk := filepath.Join(dir, "disk.qcow2")
+	removed, creates := false, 0
+	d.services.Runner = runnerFunc(func(ctx context.Context, c poc.Command, w io.Writer) error {
+		if !removed {
+			if _, err := os.Stat(filepath.Join(dir, ".lock")); err != nil {
+				t.Fatalf("probe outside lock: %v", err)
+			}
+			if err := os.Remove(disk); err != nil {
+				t.Fatal(err)
+			}
+			removed = true
+		}
+		if c.Args[0] == "create" {
+			creates++
+		}
+		return (syntheticRunner{}).Run(ctx, c, w)
+	})
+	if err := d.Start(ctx, req.Name); err == nil || !strings.Contains(err.Error(), "refusing recreation") {
+		t.Fatalf("lost prepared disk accepted: %v", err)
+	}
+	if !removed || creates != 0 || h.spawns != 0 {
+		t.Fatalf("removed=%v creates=%d spawns=%d", removed, creates, h.spawns)
+	}
+	if _, err := os.Stat(disk); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("prepared disk was recreated: %v", err)
+	}
+}
+
+func TestStartRetainsMediaAndDiskOwnershipChecks(t *testing.T) {
+	for _, boundary := range []string{"iso-header", "iso-hash", "disk-backing", "disk-hardlink", "firmware-identity", "foreign-owner", "runtime-in-vm"} {
+		t.Run(boundary, func(t *testing.T) {
+			d, h, req := fixture(t)
+			ctx := context.Background()
+			if _, err := d.Create(ctx, req); err != nil {
+				t.Fatal(err)
+			}
+			r, err := d.load(req.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir, _ := d.dir(req.Name)
+			write := func(path string, b []byte) {
+				t.Helper()
+				if err := os.WriteFile(path, b, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch boundary {
+			case "iso-header":
+				b := make([]byte, 40960)
+				write(r.Settings.ISO, b)
+				sum := sha256.Sum256(b)
+				r.Settings.ISOSHA256 = hex.EncodeToString(sum[:])
+			case "iso-hash":
+				r.Settings.ISOSHA256 = ""
+			case "disk-backing":
+				disk := filepath.Join(dir, "disk.qcow2")
+				b, err := os.ReadFile(disk)
+				if err != nil {
+					t.Fatal(err)
+				}
+				binary.BigEndian.PutUint64(b[8:16], 104)
+				write(disk, b)
+			case "disk-hardlink":
+				if err := os.Link(filepath.Join(dir, "disk.qcow2"), filepath.Join(filepath.Dir(d.root), "foreign.qcow2")); err != nil {
+					t.Fatal(err)
+				}
+			case "firmware-identity":
+				write(filepath.Join(dir, "vm.json"), []byte(`{"schema":1,"layout":"combined","codeSHA256":"foreign"}`))
+			case "foreign-owner":
+				write(filepath.Join(dir, ".reims-linux-owner"), []byte("foreign"))
+			case "runtime-in-vm":
+				c, err := poc.LoadConfig(r.Settings.RuntimeConfig)
+				if err != nil {
+					t.Fatal(err)
+				}
+				c.QEMU = filepath.Join(dir, "runtime.exe")
+				b := []byte("synthetic runtime inside managed output directory")
+				write(c.QEMU, b)
+				sum := sha256.Sum256(b)
+				c.QEMUSHA256 = hex.EncodeToString(sum[:])
+				config, _ := json.Marshal(c)
+				write(r.Settings.RuntimeConfig, config)
+			}
+			if err := d.save(r); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Start(ctx, req.Name); err == nil {
+				t.Fatal("unsafe media or disk ownership accepted")
+			}
+			if h.spawns != 0 {
+				t.Fatal("unsafe data reached host spawn")
+			}
+		})
+	}
+}
+
+func TestIncompleteCreateResumesThenLifecyclePreservesDisk(t *testing.T) {
+	d, h, req := fixture(t)
+	ctx := context.Background()
+	creates := 0
+	d.services.Runner = runnerFunc(func(ctx context.Context, c poc.Command, w io.Writer) error {
+		if c.Args[0] == "create" {
+			creates++
+			if creates == 1 {
+				return errors.New("synthetic image creation failure")
+			}
+		}
+		return (syntheticRunner{}).Run(ctx, c, w)
+	})
+	if _, err := d.Create(ctx, req); err == nil || !strings.Contains(err.Error(), "run-") {
+		t.Fatalf("create failure or diagnostic path hidden: %v", err)
+	}
+	r, err := d.load(req.Name)
+	if err != nil || r.Prepared || r.Lease != nil {
+		t.Fatalf("incomplete create not recoverable: %+v %v", r, err)
+	}
+	if err := d.Start(ctx, req.Name); err != nil {
+		t.Fatalf("incomplete create could not resume: %v", err)
+	}
+	dir, _ := d.dir(req.Name)
+	disk := filepath.Join(dir, "disk.qcow2")
+	before, err := os.Stat(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Restart(ctx, req.Name); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Stop(ctx, req.Name, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&Adapter{driver: d}).handle(ctx, "invokeAction", json.RawMessage(`{"vm_name":"ubuntu","action":"eject"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Start(ctx, req.Name); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(h.args, " "), "ide-cd") {
+		t.Fatal("ejected ISO still attached")
+	}
+	if err := d.Stop(ctx, req.Name, true); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(disk)
+	if err != nil || !os.SameFile(before, after) || creates != 2 || h.spawns != 3 || h.stops != 1 {
+		t.Fatalf("lifecycle changed disk or process counts: %v creates=%d spawns=%d stops=%d", err, creates, h.spawns, h.stops)
+	}
+}
 
 func (syntheticRunner) Run(_ context.Context, c poc.Command, w io.Writer) error {
 	switch strings.Join(c.Args, " ") {

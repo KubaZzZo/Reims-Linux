@@ -45,7 +45,7 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 
 在插件私有数据根准备 `runtime.json`，结构沿用[阶段 0 文档](poc-cli.md)和已有两个 profile 模板。所有 EXE、固件、可选 ROM 目录都是经过校验的绝对路径；两个 EXE 与固件模板固定 SHA-256 和实际 QEMU 数字版本。该 JSON 不含密钥。也可通过创建 schema 的 `runtime_config` 指定外部绝对 JSON 路径；空值选择私有数据根内的默认文件。运行时和 ISO 输入必须在 VM 目录之外。
 
-启动前复用 PoC `PreparePlan`：重新验证运行时哈希和版本、WHPX/SDL/GPU 静态声明、固件身份、独立 QCOW2 头和 `qemu-img info`，直接返回这次准备所验证的启动参数，避免准备后为了重建参数再次读取整个 ISO。combined 固件使用每台 VM 的可写副本，split 使用固定只读 CODE 和独立 VARS。保留 USB xHCI、`usb-tablet` 与 `usb-kbd`。新 VM 可以先创建未安装空盘；手动安装建议在桌面创建时就填好 ISO，因为固定宿主尚无通用的 Linux 后续介质附加界面。已经完成准备的 VM 若磁盘丢失会拒绝重建，防止把丢盘错误伪装成新空盘。
+启动前复用 PoC `PreparePlan`：先解析运行时配置与设置，再在 VM `.lock` 内验证运行时哈希、ISO 期望摘要与 ISO9660 标识、版本、WHPX/SDL/GPU 静态声明、固件身份、独立 QCOW2 头和 `qemu-img info`。启动参数直接使用本次锁内准备返回的计划；一次停止状态的 Start 只计算一次 ISO 摘要，不复用其他请求的校验结果。combined 固件使用每台 VM 的可写副本，split 使用固定只读 CODE 和独立 VARS。保留 USB xHCI、`usb-tablet` 与 `usb-kbd`。新 VM 可以先创建未安装空盘；手动安装建议在桌面创建时就填好 ISO，因为固定宿主尚无通用的 Linux 后续介质附加界面。已经完成准备的 VM 若磁盘丢失会拒绝重建，防止把丢盘错误伪装成新空盘；该要求在锁内验证和实际创建分支都生效，包括磁盘在运行时探测期间消失的情况。
 
 注册表为 `driver.json`、独立所有权令牌 `.reims-linux-owner` 以及宿主 `.reims-go-driver` 标记；每次写注册表先同步临时文件，再原子替换。PoC `vm.json` 保留固件身份。已有注册表损坏、外来标记、链接、重定向目录、多硬链接可写文件均拒绝。插件实例持有操作系统文件锁，崩溃自动释放；磁盘准备另外沿用 PoC `.lock`，中断遗留锁要求人工核查。
 
@@ -132,7 +132,9 @@ QEMU 只经 `SpawnVMProcessWithRef` 启动，查询和强停分别使用 `IsVMPr
 
 QMP 为 VM 私有目录的 `qmp.sock`，采用本地 AF_UNIX，不开放 TCP，也不暴露任意 QMP 执行接口。客户端验证 greeting、协商 `qmp_capabilities`、过滤异步事件、按请求 ID 核对回应，通过 `query-status` 检查启动就绪。正常停止发送 `system_powerdown`，等待宿主确认进程退出，默认 45 秒超时且**不自动强停**；显式 force 才调用宿主强停。QMP 错误保留宿主进程和租约，供用户明确决定后续动作。
 
-AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对于固定的运行时工作目录或 Sidecar 工作目录连接，不修改进程级 cwd。两种形式仍超长会明确要求缩短数据/运行时路径。QEMU Windows pipe 后端仅建立一次连接，不适合作为 Sidecar 恢复通道，故未采用。QMP 日志使用 QEMU `-D`，串口使用文件 chardev；启动准备日志含计划、探测证据与错误，宿主 spawn API 不提供 QEMU stderr 重定向，因此失败时部分 stderr 可能只出现在宿主诊断而非插件文件中。
+AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对于固定的运行时工作目录或 Sidecar 工作目录连接，不修改进程级 cwd。两种形式仍超长会明确要求缩短数据/运行时路径。QEMU Windows pipe 后端仅建立一次连接，不适合作为 Sidecar 恢复通道，故未采用。QMP 日志使用 QEMU `-D`，串口使用文件 chardev；启动准备日志在读取运行时及 ISO 前记录校验阶段，并保留计划、探测证据与错误。Create/Start 的准备、宿主 spawn 和首次 QMP 就绪错误会给出相应 `run-*.log` 路径；读取日志和诊断不会自动强停或清除不确定租约。
+
+**固定宿主存在 QEMU 早退诊断缺口。** 只读核对固定源码 `internal/plugin/broker.go` 的 `SpawnManagedVMProcessWithRef`：`exec.Cmd` 未设置 `Stdout`/`Stderr`，Go 会把这两个流接到空设备；退出协程也丢弃 `cmd.Wait()` 的错误，仅审计 EXIT 事件。因此 SDL、WHPX 或参数错误的 stderr 可能完全丢失，不能承诺可从宿主诊断找回，QEMU `-D` 也不保证包含启动错误。插件仍保留准确启动参数、spawn 结果和 QMP 失败信息；真实宿主与 WINQ 的早退表现由操作者另外对照验收。本次未修改宿主、未添加任意命令包装器，也未改变 VMRef 进程权威。
 
 **宿主整进程重启是当前契约限制。** 固定版本 Broker 的进程表只在内存中；Windows VM job 未设置 KILL_ON_JOB_CLOSE，VM 可能在宿主退出后继续运行。插件租约保存宿主父 PID 加进程创建时间，以及所启动 VM 进程的 PID/创建时间。Sidecar 同宿主重启可恢复；不同宿主实例遇到残留租约则报 `broken`，拒绝启动、删除、强停和配置修改。同一宿主若遗失 broker 表，插件仍核对原进程创建身份，原进程仍活着时拒绝清理；PID 被其他进程复用则不会误杀或接管。短命、相互独立的 CLI 进程不能组成可靠 VM 管理会话，操作员须使用常驻桌面宿主。真实宿主测试覆盖此保守拒绝，未假装宿主具有持久进程权威。
 
@@ -152,7 +154,9 @@ AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对�
 
 图形策略回归使用隔离合成运行时，覆盖 CLI 省略/显式 auto 的预览命令、WINQ 版本/CPU/irqchip/固件/display 条件、L3 默认创建与停机改模式后真正经过 Host 接口的 spawn 参数、已有显式模式保留、日志实际 mode、auto 缺少 GL 声明或启动失败时不重试 2D；真实宿主隔离测试也核对 `vm set --gpu auto` 的持久化。以上自动测试不启动真实 QEMU，人工交互结果仍以主会话记录为准。
 
-审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 validate/create/set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化；一次 Start 的前置设置校验与锁内 PreparePlan 各读取一次 ISO，已移除准备后仅为重建命令的第三次整盘读取。读取重用只限本次 PreparePlan 的返回参数，不改变文件哈希、QCOW2、固件或锁内验证保证。本次未进行用户已暂停的额外真实介质/摘要手测。
+审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 ValidateCreate、ValidateSet、Create、Set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化。Create 保留首次注册前的完整检查与注册后的锁内准备，删除两者之间冗余的一轮内容校验；ValidateCreate/ValidateSet 的验证强度保持不变。Start 则去掉 PreparePlan 前重复的完整检查，所有介质和运行时内容验证集中在锁内；不引入跨请求缓存，也不持久化“已验证”摘要。
+
+生命周期回归另外覆盖：已有 `.lock` 时先拒绝加锁，再在解锁后的新请求中拒绝变更的 ISO/运行时并保留错误日志；ISO、QEMU、qemu-img、固件在验证与启动之间变更时，独立请求反复重新验摘要；匹配摘要但缺少 ISO9660 标识、缺少期望摘要、带 backing 的磁盘、硬链接磁盘、外来所有权、固件身份不符和 VM 目录内运行时都阻止 spawn；运行时探测期间丢失已准备磁盘时不创建替代盘；新建磁盘失败后保留未完成记录，Start 可恢复，随后 Restart、正常 Stop、Eject、系统盘 Start 和显式强停均保留同一磁盘。锁顺序和探测期间丢盘两项已在 `e8658c0` 原实现上运行并确认失败，再用修复验证通过。以上使用隔离合成文件与 Host/Runner，不构成真实 Ubuntu 安装或 WHPX 性能验收。
 
 Windows 清理失败已用原测试重复复现：80 次执行中 3 次 `ERROR_DIR_NOT_EMPTY`；独立标准库诊断在 250 次文件写入/读取/关闭/删除中出现 10 次，失败瞬间可见本程序未创建的 `OVMF.FD.tmp`、`QEMU-IMG.EXE.tmp` 等，10ms 后重试均成功。这定位到 Windows 环境的短暂外部占用/目录项变化，未证明具体占用进程。Go 1.26 的 testing 清理仅重试访问拒绝和共享冲突，未包含该错误。`internal/testutil.TempDir` 在原 testing 清理前，仅对测试私有目录有界重试 Windows 5/32/145 错误，最多约两秒；持久错误仍令测试失败，框架清理和全部原断言保留。单元测试验证永久错误不被吞掉、重试有界，修复后原两项用例重复 100 次各自通过。
 
