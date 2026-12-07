@@ -104,7 +104,7 @@ func phase(r Record) string {
 	return "normal"
 }
 func (r Record) options(root string) poc.Options {
-	return poc.Options{Root: root, Name: r.Name, ISO: r.Settings.ISO, ISOSHA256: r.Settings.ISOSHA256, Mode: r.Settings.GPU, MemoryMiB: r.Settings.MemoryMiB, CPUs: r.Settings.CPUs, DiskGiB: r.Settings.DiskGiB, AllowBlankDisk: true}
+	return poc.Options{Root: root, Name: r.Name, ISO: r.Settings.ISO, ISOSHA256: r.Settings.ISOSHA256, Mode: r.Settings.GPU, Display: r.Settings.Display, MemoryMiB: r.Settings.MemoryMiB, CPUs: r.Settings.CPUs, DiskGiB: r.Settings.DiskGiB, AllowBlankDisk: true}
 }
 func (s *Services) defaults() {
 	if s.Runner == nil {

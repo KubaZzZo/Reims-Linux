@@ -127,7 +127,7 @@ func (d *Driver) createRecord(req CreateRequest) (Record, error) {
 	if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
 		return r, fmt.Errorf("VM directory exists or cannot be inspected; refusing adoption")
 	}
-	s, err := settings(Settings{RuntimeConfig: filepath.Join(filepath.Dir(d.root), "runtime.json"), CPUs: 4, MemoryMiB: 4096, DiskGiB: 64, GPU: "2d", Display: "sdl"}, req.Options)
+	s, err := settings(Settings{RuntimeConfig: filepath.Join(filepath.Dir(d.root), "runtime.json"), CPUs: 4, MemoryMiB: 4096, DiskGiB: 64, GPU: "auto", Display: "sdl"}, req.Options)
 	if err != nil {
 		return r, err
 	}
@@ -534,9 +534,6 @@ func (d *Driver) start(ctx context.Context, name string) error {
 	for i := 0; i+1 < len(args); i++ {
 		if args[i] == "-netdev" && r.Settings.SSHPort != 0 {
 			args[i+1] += fmt.Sprintf(",hostfwd=tcp:127.0.0.1:%d-:22", r.Settings.SSHPort)
-		}
-		if args[i] == "-display" && r.Settings.Display == "none" {
-			args[i+1] = "none"
 		}
 	}
 	// The socket inherits the private data directory's user/SYSTEM-only ACL.

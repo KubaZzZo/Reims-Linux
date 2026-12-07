@@ -111,6 +111,16 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 	if !strings.Contains(listed, `"cpus": 3`) {
 		t.Fatalf("host settings not reflected: %s", listed)
 	}
+	hostRun("vm", "set", "--driver", ID, "--gpu", "2d", "smoke")
+	listed = hostRun("vm", "list")
+	if !strings.Contains(listed, `"gpu": "2d"`) {
+		t.Fatalf("host explicit 2D setting not retained: %s", listed)
+	}
+	hostRun("vm", "set", "--driver", ID, "--gpu", "auto", "smoke")
+	listed = hostRun("vm", "list")
+	if !strings.Contains(listed, `"gpu": "auto"`) {
+		t.Fatalf("host GPU auto setting not retained: %s", listed)
+	}
 	// The pinned CLI has no generic ISO attach flag and its desktop consumes
 	// only create_schema. Seed a stopped fixture through the production Set
 	// path, then verify the actual supported host action for cold-boot eject.

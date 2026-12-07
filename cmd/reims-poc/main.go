@@ -24,6 +24,8 @@ probe 只调用固定运行时的版本和 help，输出静态能力声明，不
 boot 默认输出 JSON 参数预览，不写入磁盘也不执行 QEMU；加 --run 才真实启动。
 安装时须指定 --iso 绝对路径和 --iso-sha256；安装后去掉两项，从已有盘冷启动。
 所有运行时文件和固件必须在配置中固定绝对路径及 SHA-256。
+--gpu 默认 auto：仅匹配已验证 WINQ Alpha10 11.0.0/host/irqchip=on/split OVMF 时选 VirGL，其余选 2D。
+显式 --gpu 2d|virgl|venus 保持用户选择，运行失败不自动切换模式。
 `
 
 func run(ctx context.Context, args []string, out, errOut io.Writer) error {
@@ -44,7 +46,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		fs.StringVar(&o.Name, "name", "ubuntu", "VM 名称")
 		fs.StringVar(&o.ISO, "iso", "", "可选安装 ISO 绝对路径；省略时仅使用已有磁盘")
 		fs.StringVar(&o.ISOSHA256, "iso-sha256", "", "ISO 官方 SHA-256（使用 ISO 时必填）")
-		fs.StringVar(&o.Mode, "gpu", "2d", "2d、virgl 或 venus；不自动降级")
+		fs.StringVar(&o.Mode, "gpu", "auto", "auto、2d、virgl 或 venus；失败不自动降级")
 		fs.IntVar(&o.MemoryMiB, "memory", 4096, "客体内存 MiB")
 		fs.IntVar(&o.CPUs, "cpus", 4, "客体 CPU 数量")
 		fs.IntVar(&o.DiskGiB, "disk", 64, "仅新建盘时使用的容量 GiB；不调整已有盘")

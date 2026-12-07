@@ -19,6 +19,7 @@ type Options struct {
 	ISO       string
 	ISOSHA256 string
 	Mode      string
+	Display   string // empty means SDL; none is used by the headless L3 driver.
 	MemoryMiB int
 	CPUs      int
 	DiskGiB   int
@@ -77,8 +78,9 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 		return p, err
 	}
 	p.VMDir = dir
-	if o.Mode != "2d" && o.Mode != "virgl" && o.Mode != "venus" {
-		return p, fmt.Errorf("gpu 必须为 2d、virgl 或 venus")
+	o.Mode, err = ResolveGraphics(c, o.Mode, o.Display)
+	if err != nil {
+		return p, err
 	}
 	if o.Mode == "venus" && c.Profile != "winq-emu-alpha10" {
 		return p, fmt.Errorf("此 profile 没有已定义的 Venus 参数，请明确选用 winq-emu-alpha10；不降级")
@@ -147,6 +149,9 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 	}
 	if o.Mode == "venus" {
 		device, display = "virtio-vga-gl,blob=on,hostmem=4G,venus=on", "sdl,gl=on"
+	}
+	if o.Display == "none" {
+		display = "none"
 	}
 	// Route guest keyboard input through USB HID alongside the absolute pointer,
 	// retaining q35's default PS/2 controller for firmware compatibility.
@@ -467,7 +472,7 @@ func launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer, p
 	if probeErr != nil {
 		return logPath, probeErr
 	}
-	if err = requireMode(probe, o.Mode); err != nil {
+	if err = requireMode(probe, p.Mode); err != nil {
 		return logPath, err
 	}
 	if err = ensureIdentity(p, c); err != nil {

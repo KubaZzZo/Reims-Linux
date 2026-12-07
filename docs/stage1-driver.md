@@ -59,7 +59,7 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 & $hostExe "--data-root=$hostRoot"
 ```
 
-在桌面新建 VM，选择 **Linux (QEMU/WHPX)**，填写小写实例名、运行时 JSON 路径（留空使用默认值）、CPU、MiB 内存、GiB 磁盘、ISO 和可信期望 SHA-256；保持 `gpu=2d`、`display=sdl`，按需指定回环 SSH 端口。点击创建后从 VM 页启动，手工完成安装，随后在同一桌面正常关闭客体。以后从该桌面启动、正常关机、显式强停或重启，不把相互独立的短命 CLI 当成同一个 VM 管理会话。
+在桌面新建 VM，选择 **Linux (QEMU/WHPX)**，填写小写实例名、运行时 JSON 路径（留空使用默认值）、CPU、MiB 内存、GiB 磁盘、ISO 和可信期望 SHA-256；保留新的默认 `gpu=auto`、`display=sdl`、4 vCPU、4096 MiB，按需指定回环 SSH 端口。点击创建后从 VM 页启动，手工完成安装，随后在同一桌面正常关闭客体。以后从该桌面启动、正常关机、显式强停或重启，不把相互独立的短命 CLI 当成同一个 VM 管理会话。
 
 以上入口已按固定源码核对：`frontend/src/lib/guestDrivers.ts` 的 `eligibleGuestDrivers` 允许 `runtime_kind=external`，不要求激活 macOS runtime；`App.tsx` 的 `loadWizardDrivers` 使用该过滤结果。`CreateWizard.tsx` 为非 macOS 驱动渲染 `create_schema`，`SchemaForm.tsx` 只把用户编辑的键放入 `driverOpts`，显示的默认值不会自动全部写入请求。默认设置因此也在驱动中实现。ISO 和哈希都是普通文本框，第三方驱动没有这里的原生文件选择器；未填写时可能省略键，手动清空则传空字符串，两种空值均支持。运行时路径空字符串同样回落到默认配置文件。
 
@@ -101,7 +101,22 @@ ISO 附加要求绝对路径、官方期望 SHA-256、非空普通文件、`.iso
 {"method":"driver/set","params":{"name":"ubuntu","changes":{"iso":"","iso_sha256":""}}}
 ```
 
-`phase` 由当前介质配置推导为 `installer` 或 `normal`，不猜测安装是否完成。`gpu` 默认 `2d`，`virgl` 和 `venus` 明确为实验选择，不自动降级。显示可选 `sdl` 或 `none`。网络固定用户态 NAT；SSH 转发默认禁用，显式端口范围 1024–65535，并固定为 `127.0.0.1:<port>-:22`。插件注册表中端口唯一，启动前检查外部占用；检查与 QEMU 绑定间仍有 OS 竞争窗口，实际绑定失败会在 QMP 就绪检查中显式报错。不会安装 SSH 服务，也不会探测凭证或把端口存在当作客体就绪。
+`phase` 由当前介质配置推导为 `installer` 或 `normal`，不猜测安装是否完成。新 VM 的 `gpu` 默认 `auto`，与 PoC 共用 `ResolveGraphics`：仅 WINQ Alpha10/QEMU `11.0.0`、CPU 恰为 `host`、`irqchip=on`、split OVMF、SDL 全部满足才选 VirGL，其余选 2D。`display=none` 的 auto 必选 2D。实际模式在 PoC 准备计划和日志中记录；持久化 `driver_data.settings.gpu` 保留用户的 `auto` 偏好，不回写为解析后的结果。显式 `2d`、`virgl`、实验性 `venus`、显式 irqchip on/off 均保持原义；失败不重试其他图形模式。
+
+这使本机已确认流畅的 4 vCPU/4096 MiB、host CPU、WHPX irqchip on、VirGL SDL OpenGL、split OVMF 与 USB HID 组合成为可重复的普通选择；人工响应改善不等于完整 GPU 性能验收。Windows 针对 QEMU EXE 的高性能 GPU 首选项已由协调会话在本轮验收环境中配置，插件不检测或修改注册表，不做 GPU 直通，也不迁移已有 VM。
+
+已有 VM 保存的显式 `gpu=2d/virgl/venus` 不因升级自动改变。若要改为 auto，先从常驻桌面正常关机并完全退出（包括托盘），再运行固定宿主已经支持的停止后设置命令，然后重开同一桌面数据根：
+
+若该 VM 的 `driver_data.settings.runtime_config` 实际引用的 **WINQ Alpha10** JSON 仍为 `irqchip=off`，先在上述停机退出后，于**原配置路径**仅将 `irqchip` 字段改为 `on`；其他版本、CPU、split 固件等仍须符合上面的测试组合，才会选择 VirGL。否则单独 `vm set --gpu auto` 仍会选 2D，因为 CLI set 只改 GPU 偏好，不改运行时 JSON。旧 `qemu-virgl-whpx-v0.0.5` profile 则继续保留 `irqchip=off`，不要套用 WINQ 的切换步骤。本项目不会自动编辑或迁移任何已有运行时配置。
+
+```powershell
+& $hostExe --data-root $hostRoot vm set --driver community.driver.reims-linux --gpu auto ubuntu | Out-Host
+& $hostExe "--data-root=$hostRoot"
+```
+
+`--gpu 2d` 或 `--gpu virgl` 可明确覆盖；CLI 命令只更改 GPU 偏好，不改 VM 固件身份、运行时配置路径、irqchip 或 Windows 首选项。创建 schema 和后端 settingsSchema 都提供 auto，固定前端后续设置仍受上述未渲染 Linux settingsSchema 的限制。
+
+显示可选 `sdl` 或 `none`。网络固定用户态 NAT；SSH 转发默认禁用，显式端口范围 1024–65535，并固定为 `127.0.0.1:<port>-:22`。插件注册表中端口唯一，启动前检查外部占用；检查与 QEMU 绑定间仍有 OS 竞争窗口，实际绑定失败会在 QMP 就绪检查中显式报错。不会安装 SSH 服务，也不会探测凭证或把端口存在当作客体就绪。
 
 协议实现 `driver/list`、`show`、`validateCreate`、`create`、`validateSet`、`set`、`start`、`stop`（`force`）、`delete`（`keep_files`）、`phase`、`logs`。`logs.serial` 分别读取有界串口日志或准备/QEMU 日志。`driver/invokeAction` 支持 `restart` 和停止后的 `eject`；宿主 GUI 的通用重启本来就执行正常 Stop 后 Start，无需发明 `driver/restart`。对非空启动 intents、未知设置和动作均明确报错，未声明快照、克隆、扩容、挂起、Guest Tools、cloud-init、hosted、宿主 QMP 控制台或控制台输入能力。
 
@@ -134,6 +149,8 @@ AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对�
 标准入口为 `go test ./...`、`go vet ./...`、`go build ./...` 和 `git diff --check`，由 `scripts/stage1.ps1 check` 顺序运行。公开 `drivertest.Run` 检查实际驱动逻辑；公开 `RunSidecar` 检查 Content-Length JSON-RPC、SDK 握手、生命周期、能力、日志、phase 和 VMRef Host API 形状。两者运行合成依赖，**不是运行 Reims-Go 的真实客体验收**。测试 helper 只存在 Go 测试二进制，发行 Sidecar 无环境变量模拟后门。
 
 `TestRealLocalSocketReconnect` 使用真正 Windows AF_UNIX 与 QMP greeting/回应验证重复连接。其他针对性测试覆盖关机超时无强停、端口冲突、保留文件、外国标记与路径、实例锁、注册表损坏、Sidecar 恢复、宿主身份改变、spawn 不确定结果和磁盘数据保护。
+
+图形策略回归使用隔离合成运行时，覆盖 CLI 省略/显式 auto 的预览命令、WINQ 版本/CPU/irqchip/固件/display 条件、L3 默认创建与停机改模式后真正经过 Host 接口的 spawn 参数、已有显式模式保留、日志实际 mode、auto 缺少 GL 声明或启动失败时不重试 2D；真实宿主隔离测试也核对 `vm set --gpu auto` 的持久化。以上自动测试不启动真实 QEMU，人工交互结果仍以主会话记录为准。
 
 审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 validate/create/set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化；一次 Start 的前置设置校验与锁内 PreparePlan 各读取一次 ISO，已移除准备后仅为重建命令的第三次整盘读取。读取重用只限本次 PreparePlan 的返回参数，不改变文件哈希、QCOW2、固件或锁内验证保证。本次未进行用户已暂停的额外真实介质/摘要手测。
 
