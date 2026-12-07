@@ -1,0 +1,9 @@
+/.debug/
+/bin/
+*.exe
+*.dll
+*.iso
+*.qcow2
+*.fd
+*.zip
+*.log
