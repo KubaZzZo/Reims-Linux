@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "community.reims-linux",
+  "version": "0.1.0",
+  "name": {"en-US": "Reims Linux", "zh-CN": "Reims Linux"},
+  "description": {"en-US": "Windows x64 QEMU/WHPX Linux guest driver. Default 2D; manual ISO installation.", "zh-CN": "Windows x64 QEMU/WHPX Linux 客体驱动，默认 2D，手动 ISO 安装。"},
+  "engines": {"pluginApi": ">=1.3.0 <2.0.0"},
+  "platforms": ["windows-x64"],
+  "entry": {"sidecar": "bin/reims-linux-driver.exe"},
+  "permissions": ["driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir", "vm:read"],
+  "contributes": {
+    "guestDrivers": [{
+      "id": "community.driver.reims-linux",
+      "name": {"en-US": "Linux (QEMU/WHPX)", "zh-CN": "Linux（QEMU/WHPX）"},
+      "runtimeKind": "external",
+      "capabilities": ["uefi_iso", "ssh"],
+      "vmRoots": ["plugins/data/community.reims-linux/vms"],
+      "createSchema": {
+        "properties": {
+          "runtime_config": {"type": "string", "title": "Pinned runtime JSON (absolute path)", "description": "Leave empty to use runtime.json inside the host handshake dataDir."},
+          "cpus": {"type": "integer", "title": "vCPU", "default": 4, "minimum": 1, "maximum": 256},
+          "memory_mib": {"type": "integer", "title": "Memory (MiB)", "default": 4096, "minimum": 1024, "maximum": 1048576},
+          "disk_gib": {"type": "integer", "title": "New QCOW2 disk (GiB)", "default": 64, "minimum": 8, "maximum": 1048576},
+          "iso": {"type": "string", "title": "Installation ISO (absolute path)", "default": ""},
+          "iso_sha256": {"type": "string", "title": "ISO SHA-256 from trusted publisher", "default": ""},
+          "gpu": {"type": "string", "title": "Graphics", "default": "2d", "enum": ["2d", "virgl", "venus"], "x-enumLabels": ["2D", "VirGL (experimental)", "Venus (experimental)"]},
+          "display": {"type": "string", "title": "Display", "default": "sdl", "enum": ["sdl", "none"]},
+          "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "default": 0, "minimum": 0, "maximum": 65535}
+        },
+        "x-order": ["runtime_config", "cpus", "memory_mib", "disk_gib", "iso", "iso_sha256", "gpu", "display", "ssh_port"]
+      },
+      "settingsSchema": {
+        "properties": {
+          "cpus": {"type": "integer", "title": "vCPU", "minimum": 1, "maximum": 256, "x-effect": "next_start"},
+          "memory_mib": {"type": "integer", "title": "Memory (MiB)", "minimum": 1024, "maximum": 1048576, "x-effect": "next_start"},
+          "iso": {"type": "string", "title": "ISO (empty detaches; stopped VM required)", "x-effect": "next_start"},
+          "iso_sha256": {"type": "string", "title": "ISO SHA-256 (empty when detached)", "x-effect": "next_start"},
+          "gpu": {"type": "string", "title": "Graphics", "enum": ["2d", "virgl", "venus"], "x-effect": "next_start"},
+          "display": {"type": "string", "title": "Display", "enum": ["sdl", "none"], "x-effect": "next_start"},
+          "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "minimum": 0, "maximum": 65535, "x-effect": "next_start"}
+        }
+      }
+    }]
+  }
+}

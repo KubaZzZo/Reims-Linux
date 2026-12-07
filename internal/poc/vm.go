@@ -22,6 +22,8 @@ type Options struct {
 	MemoryMiB int
 	CPUs      int
 	DiskGiB   int
+	// AllowBlankDisk permits creating a new uninstalled disk without an ISO.
+	AllowBlankDisk bool
 }
 
 type Plan struct {
@@ -221,6 +223,13 @@ func writableManagedFile(path string) (os.FileInfo, error) {
 	return opened, nil
 }
 
+// CheckWritableFile rejects redirected and hard-linked output files before an
+// external driver lets QEMU append or truncate them.
+func CheckWritableFile(path string) error {
+	_, err := writableManagedFile(path)
+	return err
+}
+
 func validateDisk(path string) error {
 	if _, err := writableManagedFile(path); err != nil {
 		return err
@@ -289,7 +298,7 @@ func validateExisting(p Plan, c Config, o Options) error {
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
-	} else if o.ISO == "" {
+	} else if o.ISO == "" && !o.AllowBlankDisk {
 		return fmt.Errorf("无 ISO 冷启动需要已存在的系统盘")
 	}
 	name := "firmware.fd"
@@ -400,6 +409,25 @@ func ensureIdentity(p Plan, c Config) error {
 // Launch validates content once after taking the per-VM lock. Errors from probe, image
 // creation and QEMU are retained in a new log for every attempt.
 func Launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer) (logPath string, err error) {
+	return launch(ctx, c, o, r, out, false, nil)
+}
+
+// Prepare validates the pinned runtime, prepares independent firmware and QCOW2,
+// and performs all pre-launch checks without starting QEMU. External drivers must
+// hold their own instance lock and use the host's process authority for launch.
+func Prepare(ctx context.Context, c Config, o Options, r Runner, out io.Writer) (string, error) {
+	return launch(ctx, c, o, r, out, true, nil)
+}
+
+// PreparePlan returns the exact plan validated during disk preparation, avoiding
+// a redundant ISO digest read merely to rebuild identical launch arguments.
+func PreparePlan(ctx context.Context, c Config, o Options, r Runner, out io.Writer) (Plan, string, error) {
+	var plan Plan
+	log, err := launch(ctx, c, o, r, out, true, &plan)
+	return plan, log, err
+}
+
+func launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer, prepareOnly bool, planOut *Plan) (logPath string, err error) {
 	dir, err := vmDirectory(o)
 	if err != nil {
 		return "", err
@@ -491,6 +519,12 @@ func Launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer) (
 	}
 	if err = validateExisting(p, c, o); err != nil {
 		return logPath, err
+	}
+	if prepareOnly {
+		if planOut != nil {
+			*planOut = p
+		}
+		return logPath, nil
 	}
 	fmt.Fprintln(w, "启动 QEMU：以下仅记录进程退出状态；客体桌面、WHPX 与 GPU 的真实验收需单独记录。")
 	if err = r.Run(ctx, p.QEMU, w); err != nil {

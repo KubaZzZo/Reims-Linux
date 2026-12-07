@@ -1,0 +1,120 @@
+package driver
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/Nwflower/reims-go/pkg/pluginsdk"
+	"reims-linux/internal/poc"
+)
+
+const PluginID = "community.reims-linux"
+const ID = "community.driver.reims-linux"
+
+// QMP is deliberately private to lifecycle operations, not exposed as a generic
+// host-console capability: the host's QMP path convention is macOS-specific.
+var Capabilities = []string{"uefi_iso", "ssh"}
+
+type Host interface {
+	SpawnVMProcessWithRef(context.Context, pluginsdk.VMRef, string, []string, string, []string) (int, error)
+	StopVMProcessByRef(context.Context, pluginsdk.VMRef) error
+	IsVMProcessRunningByRef(context.Context, pluginsdk.VMRef) (bool, error)
+}
+type Control interface {
+	Status(context.Context) (string, error)
+	Powerdown(context.Context) error
+	Close() error
+}
+type Services struct {
+	Host   Host
+	Runner poc.Runner
+	// Authority identifies this host process incarnation, not the sidecar PID.
+	Authority       string
+	Dial            func(context.Context, string, int) (Control, error)
+	ShutdownTimeout time.Duration
+	ProcessIdentity func(int) (string, bool, error)
+}
+type Settings struct {
+	RuntimeConfig string `json:"runtime_config"`
+	CPUs          int    `json:"cpus"`
+	MemoryMiB     int    `json:"memory_mib"`
+	DiskGiB       int    `json:"disk_gib"`
+	ISO           string `json:"iso"`
+	ISOSHA256     string `json:"iso_sha256"`
+	GPU           string `json:"gpu"`
+	Display       string `json:"display"`
+	SSHPort       int    `json:"ssh_port"`
+}
+type Lease struct {
+	Authority       string `json:"authority"`
+	Socket          string `json:"socket"`
+	PID             int    `json:"pid"`
+	ProcessIdentity string `json:"process_identity,omitempty"`
+}
+type Record struct {
+	Version  int      `json:"version"`
+	DriverID string   `json:"driver_id"`
+	Name     string   `json:"name"`
+	Token    string   `json:"token"`
+	Settings Settings `json:"settings"`
+	Prepared bool     `json:"prepared"`
+	Detached bool     `json:"detached,omitempty"`
+	Lease    *Lease   `json:"lease,omitempty"`
+}
+type VMInfo struct {
+	Name         string                 `json:"name"`
+	DriverID     string                 `json:"driver_id"`
+	State        string                 `json:"state"`
+	PID          *int                   `json:"pid,omitempty"`
+	CPUs         int                    `json:"cpus"`
+	Memory       string                 `json:"memory"`
+	DiskSummary  string                 `json:"disk_summary"`
+	Directory    string                 `json:"directory"`
+	DiskPath     string                 `json:"disk_path"`
+	Network      bool                   `json:"network"`
+	SSHPort      int                    `json:"ssh_port,omitempty"`
+	Capabilities []string               `json:"capabilities"`
+	GuestOS      pluginsdk.GuestOSInfo  `json:"guest_os"`
+	Phase        string                 `json:"phase"`
+	Endpoints    []pluginsdk.VMEndpoint `json:"endpoints,omitempty"`
+	DriverData   map[string]any         `json:"driver_data"`
+}
+type CreateRequest struct {
+	DriverID string         `json:"driver_id"`
+	Name     string         `json:"name"`
+	Dir      string         `json:"dir"`
+	Options  map[string]any `json:"options"`
+}
+type SetRequest struct {
+	Name    string         `json:"name"`
+	Changes map[string]any `json:"changes"`
+}
+type Issue struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+func ref(name string) pluginsdk.VMRef { return pluginsdk.VMRef{DriverID: ID, Name: name} }
+func phase(r Record) string {
+	if r.Settings.ISO != "" {
+		return "installer"
+	}
+	return "normal"
+}
+func (r Record) options(root string) poc.Options {
+	return poc.Options{Root: root, Name: r.Name, ISO: r.Settings.ISO, ISOSHA256: r.Settings.ISOSHA256, Mode: r.Settings.GPU, MemoryMiB: r.Settings.MemoryMiB, CPUs: r.Settings.CPUs, DiskGiB: r.Settings.DiskGiB, AllowBlankDisk: true}
+}
+func (s *Services) defaults() {
+	if s.Runner == nil {
+		s.Runner = poc.ExecRunner{}
+	}
+	if s.ShutdownTimeout == 0 {
+		s.ShutdownTimeout = 45 * time.Second
+	}
+	if s.ProcessIdentity == nil {
+		s.ProcessIdentity = InspectProcess
+	}
+}
+func copyOutput(w io.Writer, format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }

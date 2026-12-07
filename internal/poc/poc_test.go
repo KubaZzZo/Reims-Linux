@@ -14,11 +14,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"reims-linux/internal/testutil"
 )
 
 func fixture(t *testing.T) (Config, Options) {
 	t.Helper()
-	root := t.TempDir()
+	root := testutil.TempDir(t)
 	runtimeDir := filepath.Join(root, "runtime space,逗号")
 	data := filepath.Join(root, "VM data,数据")
 	for _, p := range []string{runtimeDir, data} {

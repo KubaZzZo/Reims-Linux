@@ -19,7 +19,7 @@ go build -o .debug/runs/reims-poc.exe ./cmd/reims-poc
 git diff --check
 ```
 
-Go 最低版本为 1.23，显式使用 `GOTOOLCHAIN=local` 不会自动获取工具链。单元测试通过假运行器模拟 QEMU 输出；参数传递测试只运行本项目生成的 Go 测试程序。测试不会执行第三方二进制、创建真实 VM 或启动安装向导。
+阶段 1 为复用固定上游公开 SDK，将仓库最低 Go 升至 1.26.0；显式使用 `GOTOOLCHAIN=local` 不会自动获取工具链。建议用 `scripts/stage1.ps1 check -Go <go.exe>` 设置匹配的 GOROOT、缓存与临时目录。PoC 单元测试通过假运行器模拟 QEMU 输出；参数传递测试只运行本项目生成的 Go 测试程序。PoC 测试不会执行第三方二进制、创建真实 VM 或启动安装向导；阶段 1 的单独宿主隔离测试范围见[阶段 1 文档](stage1-driver.md)。
 
 ## 固定运行时
 

@@ -1,0 +1,146 @@
+# 阶段 1 外部 Linux 客体驱动
+
+源码提供 Windows x64 L3 Sidecar、清单与基础 VM 管理，采用 `community.reims-linux` 插件和 `community.driver.reims-linux` 驱动标识。运行时为 `external`，不修改 Reims-Go macOS 路径，不接管阶段 0 目录。阶段 1 源码开发已获准开始；GPU、物理键盘、Ubuntu 图形安装和真实 WHPX 生命周期仍待操作者验收。
+
+## 固定来源与构建
+
+`go.mod` 精确依赖 `github.com/Nwflower/reims-go v0.2.16-alpha.1.0.20261207000134-f080c634b995`，对应提交 `f080c634b9955b1e8d4426a92589067f21643f86`。`go.sum` 固定官方模块代理校验值，生产代码只导入其公开 `pkg/pluginsdk`，测试使用公开 `pkg/drivertest`；无 internal 导入、replace 或额外第三方依赖。上游 SDK 及契约包均只依赖标准库，宿主模块其他 GUI 依赖不进入插件二进制。
+
+最低 Go 为宿主要求的 **1.26.0**。本机缓存 1.25.13 和旧 GOROOT 1.23.6 不能混用。构建脚本显式设置所选 Go 的 GOROOT，并把临时目录和编译缓存放入本项目 `.debug`。
+
+```powershell
+# 使用已经安装的 Go 1.26.0 或更高版本：
+./scripts/stage1.ps1 check -Go 'C:/path/to/go/bin/go.exe'
+
+# 本次任务下载的官方 Go 1.26.0：
+./scripts/stage1.ps1 check -Go './.debug/cache/go1.26.0/go/bin/go.exe'
+
+# 生成只有清单和 Sidecar 的开发目录；提供宿主时还运行真正的 pack。
+./scripts/stage1.ps1 package -Go './.debug/cache/go1.26.0/go/bin/go.exe' `
+  -HostExe './.debug/runs/stage1-host/reims-go-v0.2.15-windows-amd64.exe'
+```
+
+本次工具链来自 `https://go.dev/dl/go1.26.0.windows-amd64.zip`，SHA-256 为 `9bbe0fc64236b2b51f6255c05c4232532b8ecc0e6d2e00950bd3021d8a4d07d4`，已与 `https://go.dev/dl/?mode=json&include=all` 中对应文件的官方值核对一致。此机器系统代理与 Go 环境代理不同，直接访问模块代理曾超时；使用本机既有 HTTP 代理后成功拉取精确模块，未绕过 Go 校验。
+
+## 安装与开发入口
+
+宿主支持根目录含 `plugin.json`、`SHA256SUMS` 的 ZIP，安装位置为 `plugins/pkgs/<id>/<version>/`。`plugin pack` 负责生成校验清单；开发链接只需清单与 `bin/reims-linux-driver.exe`。脚本每次创建新的打包目录，避免把 `.debug`、运行时、介质或测试夹具收入归档。当前未提供签名密钥、未发布市场、未替项目选定许可证。
+
+```powershell
+$hostExe = 'C:/path/to/reims-go.exe'
+$hostRoot = 'C:/ReimsLab'  # 单独的宿主数据目录，建议使用短路径。
+$pluginFolder = 'C:/path/to/stage1-package-...'
+
+# 以下由操作者选择目标数据目录后执行，启用会批准原生执行及清单权限。
+& $hostExe --data-root $hostRoot plugin link $pluginFolder | Out-Host
+& $hostExe --data-root $hostRoot plugin enable --approve-high-risk community.reims-linux | Out-Host
+& $hostExe --data-root $hostRoot plugin list | Out-Host
+```
+
+清单按宿主实际字段使用 `schema: 1`、SemVer `0.1.0`、`engines.pluginApi: >=1.3.0 <2.0.0`、`platforms: [windows-x64]`、`entry.sidecar` 与 `contributes.guestDrivers`。没有 UI 代码，故不无谓限制 UI API。权限为 `driver:vm`、`process:spawn`、`vm:control`、`fs:plugin_data`、`fs:vm_dir` 和 `vm:read`。`vm:control` 是 Broker 强制停止 VMRef 的实际授权要求。
+
+## 运行时与数据目录
+
+握手 `dataDir` 是唯一可写数据根。标准宿主布局为 `<hostRoot>/plugins/data/community.reims-linux/`，每台 VM 位于其 `vms/<name>/`。清单 `vmRoots` 按宿主 DataRoot 相对路径声明相同位置。禁止任意 `dir`、导入已有磁盘或 PoC VM；显式 `dir` 只能恰好等于该 VM 的私有目录。名称限制为 1–48 位小写 ASCII 字母、数字、下划线或连字符，拒绝 Windows 设备名。
+
+在插件私有数据根准备 `runtime.json`，结构沿用[阶段 0 文档](poc-cli.md)和已有两个 profile 模板。所有 EXE、固件、可选 ROM 目录都是经过校验的绝对路径；两个 EXE 与固件模板固定 SHA-256 和实际 QEMU 数字版本。该 JSON 不含密钥。也可通过创建 schema 的 `runtime_config` 指定外部绝对 JSON 路径；空值选择私有数据根内的默认文件。运行时和 ISO 输入必须在 VM 目录之外。
+
+启动前复用 PoC `PreparePlan`：重新验证运行时哈希和版本、WHPX/SDL/GPU 静态声明、固件身份、独立 QCOW2 头和 `qemu-img info`，直接返回这次准备所验证的启动参数，避免准备后为了重建参数再次读取整个 ISO。combined 固件使用每台 VM 的可写副本，split 使用固定只读 CODE 和独立 VARS。保留 USB xHCI、`usb-tablet` 与 `usb-kbd`。新 VM 可以先创建未安装空盘；手动安装建议在桌面创建时就填好 ISO，因为固定宿主尚无通用的 Linux 后续介质附加界面。已经完成准备的 VM 若磁盘丢失会拒绝重建，防止把丢盘错误伪装成新空盘。
+
+注册表为 `driver.json`、独立所有权令牌 `.reims-linux-owner` 以及宿主 `.reims-go-driver` 标记；每次写注册表先同步临时文件，再原子替换。PoC `vm.json` 保留固件身份。已有注册表损坏、外来标记、链接、重定向目录、多硬链接可写文件均拒绝。插件实例持有操作系统文件锁，崩溃自动释放；磁盘准备另外沿用 PoC `.lock`，中断遗留锁要求人工核查。
+
+插件仅对自己的握手私有数据根设置当前账户与 SYSTEM 的可继承 DACL，VM 及 QMP 套接字继承该权限。L3 本身仍以当前账户运行；目录 ACL 不隔离同账户恶意程序，也不改变宿主对 L3 的完整权限提示。
+
+## 命令与设置
+
+**日常运行使用同一个常驻桌面进程。** 开发链接并准备 `runtime.json` 后，用下面的单参数形式启动同一数据根的桌面；这里必须是 `--data-root=<path>`，空格分隔的 `--data-root <path>` 是 CLI 形式。下面命令由操作者在准备好验收环境后执行，本次审查未打开桌面或真实 QEMU。
+
+```powershell
+& $hostExe "--data-root=$hostRoot"
+```
+
+在桌面新建 VM，选择 **Linux (QEMU/WHPX)**，填写小写实例名、运行时 JSON 路径（留空使用默认值）、CPU、MiB 内存、GiB 磁盘、ISO 和可信期望 SHA-256；保持 `gpu=2d`、`display=sdl`，按需指定回环 SSH 端口。点击创建后从 VM 页启动，手工完成安装，随后在同一桌面正常关闭客体。以后从该桌面启动、正常关机、显式强停或重启，不把相互独立的短命 CLI 当成同一个 VM 管理会话。
+
+以上入口已按固定源码核对：`frontend/src/lib/guestDrivers.ts` 的 `eligibleGuestDrivers` 允许 `runtime_kind=external`，不要求激活 macOS runtime；`App.tsx` 的 `loadWizardDrivers` 使用该过滤结果。`CreateWizard.tsx` 为非 macOS 驱动渲染 `create_schema`，`SchemaForm.tsx` 只把用户编辑的键放入 `driverOpts`，显示的默认值不会自动全部写入请求。默认设置因此也在驱动中实现。ISO 和哈希都是普通文本框，第三方驱动没有这里的原生文件选择器；未填写时可能省略键，手动清空则传空字符串，两种空值均支持。运行时路径空字符串同样回落到默认配置文件。
+
+**固定前端尚未渲染外部驱动的 `settings_schema`。** 它虽然出现在 ListDrivers 的数据模型里，但 `SettingsModal.tsx` 编辑 macOS 专用 detail，`App.tsx` 的侧栏设置入口直接拒绝非 macOS 驱动，`VMPage.tsx` 的设置按钮也仅面向 macOS。清单 settingsSchema 是已有后端/RPC 契约描述，不能声称用户已经能在桌面调整 Linux 全部设置。现有 CLI 支持停止后的 CPU/内存和 gpu 设置，不支持通用 ISO 附加、SSH 或 display 标志。后端 `driver/set` 能处理这些字段，但本插件未另附交互设置界面。
+
+**安装后移除 ISO 有实际可用的宿主入口：`vm eject`。** 本插件实现通用 `driver/invokeAction` 的 `action=eject`，仅允许停机，同时清空 ISO 与哈希。宿主 `App.EjectInstaller` 与 CLI 都路由到该动作；固定前端未给 Linux VM 暴露可靠的介质按钮，因此使用以下明确的离线步骤：
+
+1. 在桌面中正常关闭该 VM，确认停止；完全退出同一数据根的桌面（包括托盘）。不要在 VM 仍运行时退出宿主。
+2. 运行以下 CLI 命令，再查看列表中该 VM 的 `phase` 为 `normal`。
+3. 重新用 `--data-root=<path>` 打开同一桌面数据根，从 VM 页启动；驱动不再附加 ISO，使用系统盘启动。`normal` 表示配置已卸载介质，不证明安装成功。
+
+```powershell
+& $hostExe --data-root $hostRoot vm eject --driver community.driver.reims-linux ubuntu | Out-Host
+& $hostExe --data-root $hostRoot vm list | Out-Host
+& $hostExe "--data-root=$hostRoot"
+```
+
+若桌面仍在托盘，CLI 可能竞争宿主/插件实例锁；应先按上面的停机退出顺序处理。`eject` 不会热拔盘，也不会先强停 VM。安装后介质移除测试已通过真正宿主 CLI；后续重新附加其他 ISO 仍需宿主调用 `driver/set` 的集成入口，当前普通桌面和 CLI 没有完整配置 UI。
+
+下列 CLI 仅用于桌面完全退出后的停机配置或创建空 VM，不用于日常启停。宿主 CLI 创建支持 `cpus`、`memory`、`disk_size`，没有通用 ISO 标志。插件将 `memory=4G/4096M` 映射为 MiB，将 `disk_size=64G` 映射为 GiB；桌面或 RPC schema 使用显式整数 `memory_mib`、`disk_gib`。先准备默认 `runtime.json` 后可运行：
+
+```powershell
+& $hostExe --data-root $hostRoot vm create --driver community.driver.reims-linux `
+  --cpus 4 --memory 4G --disk-size 64G ubuntu | Out-Host
+& $hostExe --data-root $hostRoot vm list | Out-Host
+& $hostExe --data-root $hostRoot vm set --driver community.driver.reims-linux `
+  --cpus 6 --memory 8G ubuntu | Out-Host
+```
+
+创建 schema 定义 `runtime_config`、`cpus`、`memory_mib`、`disk_gib`、`iso`、`iso_sha256`、`gpu`、`display`、`ssh_port`。后端设置契约支持停止后的 CPU/内存、ISO 附加/移除、GPU、显示和 SSH 端口；磁盘大小与运行时配置路径为创建时固定，后续扩容及固件迁移未实现，会明确拒绝。`driver/show` 在 `driver_data.settings` 返回持久化设置，固定前端未消费它来构建 Linux 设置界面。
+
+ISO 附加要求绝对路径、官方期望 SHA-256、非空普通文件、`.iso` 后缀和 ISO9660 标识；卸载须同时设置 `iso` 与 `iso_sha256` 为空。示例为宿主传入的 JSON-RPC 方法参数，不是新增宿主 CLI 标志：
+
+```json
+{"method":"driver/set","params":{"name":"ubuntu","changes":{"iso":"C:/ISO/ubuntu.iso","iso_sha256":"<publisher-sha256>","ssh_port":2223,"display":"sdl"}}}
+```
+
+```json
+{"method":"driver/set","params":{"name":"ubuntu","changes":{"iso":"","iso_sha256":""}}}
+```
+
+`phase` 由当前介质配置推导为 `installer` 或 `normal`，不猜测安装是否完成。`gpu` 默认 `2d`，`virgl` 和 `venus` 明确为实验选择，不自动降级。显示可选 `sdl` 或 `none`。网络固定用户态 NAT；SSH 转发默认禁用，显式端口范围 1024–65535，并固定为 `127.0.0.1:<port>-:22`。插件注册表中端口唯一，启动前检查外部占用；检查与 QEMU 绑定间仍有 OS 竞争窗口，实际绑定失败会在 QMP 就绪检查中显式报错。不会安装 SSH 服务，也不会探测凭证或把端口存在当作客体就绪。
+
+协议实现 `driver/list`、`show`、`validateCreate`、`create`、`validateSet`、`set`、`start`、`stop`（`force`）、`delete`（`keep_files`）、`phase`、`logs`。`logs.serial` 分别读取有界串口日志或准备/QEMU 日志。`driver/invokeAction` 支持 `restart` 和停止后的 `eject`；宿主 GUI 的通用重启本来就执行正常 Stop 后 Start，无需发明 `driver/restart`。对非空启动 intents、未知设置和动作均明确报错，未声明快照、克隆、扩容、挂起、Guest Tools、cloud-init、hosted、宿主 QMP 控制台或控制台输入能力。
+
+`host/vm.finishInstall` 自动移除运行中介质的路径尚未实现；请使用上面的正常关机、离线 `vm eject` 与重新打开桌面流程。不能把本插件的 `driver/invokeAction: restart` 描述为已经新增了宿主 CLI `vm restart` 子命令。
+
+## 进程、QMP 和异常恢复
+
+QEMU 只经 `SpawnVMProcessWithRef` 启动，查询和强停分别使用 `IsVMProcessRunningByRef` 与 `StopVMProcessByRef`，从不按裸 PID 杀进程。进程属于宿主 per-VM job，Sidecar 退出不会杀 VM。启动前先持久化未完成租约，收到宿主响应后记录 PID；RPC 断开导致 spawn 结果不明时保留租约和数据，防止重复启动或删除。
+
+固定 SDK 将真正收到的 RPC 错误解码成 `*pluginsdk.Error`，与超时、流写入或结果解码错误有区别。仅 `-32601`（方法未分派）和 `-32602`（参数解码拒绝）能证明未执行 spawn；插件还要求宿主按 VMRef 确认无进程且本地无 socket，才清除这次 pending 租约，允许重试。通用 `-32000` 即使文本写着“拒绝”也不解析或猜测其副作用，继续保留 pending 租约。已有 Broker 进程的 Start 重试也必须重新通过 QMP greeting/协商和 `query-status=running`，不会仅因进程存在而返回成功，也不会再创建进程。
+
+固定宿主授权 `host/vm.spawn` 或 `host/vm.stop` 时，会经 `Broker.Authorize → Registry.Info → PluginInUseChecker` 同步重入 `driver/list`。插件在生命周期操作持锁期间让列表立即返回明确 busy 错误，宿主按已有逻辑把插件视为 in-use 后继续授权，避免反向 RPC 相互等待；普通轮询下一次重试。真实宿主进程测试覆盖该行为，未靠模拟宿主掩盖此重入。
+
+QMP 为 VM 私有目录的 `qmp.sock`，采用本地 AF_UNIX，不开放 TCP，也不暴露任意 QMP 执行接口。客户端验证 greeting、协商 `qmp_capabilities`、过滤异步事件、按请求 ID 核对回应，通过 `query-status` 检查启动就绪。正常停止发送 `system_powerdown`，等待宿主确认进程退出，默认 45 秒超时且**不自动强停**；显式 force 才调用宿主强停。QMP 错误保留宿主进程和租约，供用户明确决定后续动作。
+
+AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对于固定的运行时工作目录或 Sidecar 工作目录连接，不修改进程级 cwd。两种形式仍超长会明确要求缩短数据/运行时路径。QEMU Windows pipe 后端仅建立一次连接，不适合作为 Sidecar 恢复通道，故未采用。QMP 日志使用 QEMU `-D`，串口使用文件 chardev；启动准备日志含计划、探测证据与错误，宿主 spawn API 不提供 QEMU stderr 重定向，因此失败时部分 stderr 可能只出现在宿主诊断而非插件文件中。
+
+**宿主整进程重启是当前契约限制。** 固定版本 Broker 的进程表只在内存中；Windows VM job 未设置 KILL_ON_JOB_CLOSE，VM 可能在宿主退出后继续运行。插件租约保存宿主父 PID 加进程创建时间，以及所启动 VM 进程的 PID/创建时间。Sidecar 同宿主重启可恢复；不同宿主实例遇到残留租约则报 `broken`，拒绝启动、删除、强停和配置修改。同一宿主若遗失 broker 表，插件仍核对原进程创建身份，原进程仍活着时拒绝清理；PID 被其他进程复用则不会误杀或接管。短命、相互独立的 CLI 进程不能组成可靠 VM 管理会话，操作员须使用常驻桌面宿主。真实宿主测试覆盖此保守拒绝，未假装宿主具有持久进程权威。
+
+同一宿主确认已记录的整个 VM job 退出时，可清除旧租约及该租约指向的遗留 socket；磁盘、固件和日志保留，因此显式强停后可再启动。现存未知 QMP 套接字、PID 未确认的 pending spawn、遗留 `.lock` 均阻止启动。离线恢复前停止所有相关管理器，人工核对记录的进程创建身份与真实 VM 已退出，备份整个 VM 目录，再由操作者按核查结果清理对应租约/套接字/锁。插件不提供自动猜测、偷锁或孤儿 PID 清理。让宿主持久记录并恢复 VM job 身份是可行的上游后续改进，本次未改上游。
+
+删除先核对 VMRef 已停、所有权令牌和全部目录项。只逐个移除明确归属的盘、固件、标记、日志和 socket；遇到外来文件、子目录、链接、未知 pending 数据即拒绝，绝不递归删除。`keep_files=true` 把注册表标记为 detached，保留包括所有权标记在内的全部文件，并从列表隐藏；以后同名创建仍拒绝接管。故意不提供无审查的保留文件重新导入。
+
+创建返回的所有权文件写入或首次注册表发布错误会尝试移除本次匹配的 owner token 和空目录；未知文件或回滚本身失败仍保留目录并报告错误。注册表已发布后发生的磁盘准备错误保留可加载记录和所有数据，允许检查日志、明确重试启动或删除。删除在移除 `driver.json` 后若 owner 文件或最终目录删除返回错误，会恢复匹配的 owner 与原注册表，让下次 Delete 可重试；磁盘不会被重建，目录中新出现的外来内容仍保留并阻止删除。
+
+这些回滚处理**返回错误**，不承诺跨任意掉电指令点的事务。若进程在首次 owner/注册表之间、最终注册表/owner/目录删除之间或回滚期间崩溃，仍可能留下不完整目录；临时注册表 `.pending` 若无法清理也会安全阻止接管。此时先确认相关 VM 与管理器均已退出，备份、人工核对标记与磁盘，再处理残留；没有仅按目录名自动接管/递归删除的恢复命令。为这些极窄崩溃窗口引入全局事务日志和自动数据恢复不在当前阶段范围内。
+
+## 测试证据与限制
+
+标准入口为 `go test ./...`、`go vet ./...`、`go build ./...` 和 `git diff --check`，由 `scripts/stage1.ps1 check` 顺序运行。公开 `drivertest.Run` 检查实际驱动逻辑；公开 `RunSidecar` 检查 Content-Length JSON-RPC、SDK 握手、生命周期、能力、日志、phase 和 VMRef Host API 形状。两者运行合成依赖，**不是运行 Reims-Go 的真实客体验收**。测试 helper 只存在 Go 测试二进制，发行 Sidecar 无环境变量模拟后门。
+
+`TestRealLocalSocketReconnect` 使用真正 Windows AF_UNIX 与 QMP greeting/回应验证重复连接。其他针对性测试覆盖关机超时无强停、端口冲突、保留文件、外国标记与路径、实例锁、注册表损坏、Sidecar 恢复、宿主身份改变、spawn 不确定结果和磁盘数据保护。
+
+审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 validate/create/set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化；一次 Start 的前置设置校验与锁内 PreparePlan 各读取一次 ISO，已移除准备后仅为重建命令的第三次整盘读取。读取重用只限本次 PreparePlan 的返回参数，不改变文件哈希、QCOW2、固件或锁内验证保证。本次未进行用户已暂停的额外真实介质/摘要手测。
+
+Windows 清理失败已用原测试重复复现：80 次执行中 3 次 `ERROR_DIR_NOT_EMPTY`；独立标准库诊断在 250 次文件写入/读取/关闭/删除中出现 10 次，失败瞬间可见本程序未创建的 `OVMF.FD.tmp`、`QEMU-IMG.EXE.tmp` 等，10ms 后重试均成功。这定位到 Windows 环境的短暂外部占用/目录项变化，未证明具体占用进程。Go 1.26 的 testing 清理仅重试访问拒绝和共享冲突，未包含该错误。`internal/testutil.TempDir` 在原 testing 清理前，仅对测试私有目录有界重试 Windows 5/32/145 错误，最多约两秒；持久错误仍令测试失败，框架清理和全部原断言保留。单元测试验证永久错误不被吞掉、重试有界，修复后原两项用例重复 100 次各自通过。
+
+`TestHostRegistrationAndCreate` 另外启动**真实 Reims-Go CLI**，使用独立临时 DataRoot、真正发行 Sidecar 和本项目合成 runtime EXE；验证宿主 pack、link、enable、握手、创建、列表、配置、删除与 `keep_files`。审查测试通过生产 Set 路径给停机的合成 VM 附加测试 ISO，再调用真正宿主 `vm eject`，核对 ISO/哈希为空与 phase normal；附加步骤是合成夹具设置，不宣称存在 CLI attach 标志。测试还让真实 Broker 启动只说 QMP 的合成子进程，检查后续新宿主拒绝接管/删除遗留租约，最后只清理该测试拥有的进程。既不启动现有 QEMU，也不操作 PoC 数据或安装器。
+
+本机实际宿主为协调会话提供的 `reims-go-v0.2.15-windows-amd64.exe`，公开协议包与固定提交相同的证据由协调会话核对。测试默认检测 `.debug/runs/stage1-host/` 中该文件；可通过 `REIMS_LINUX_HOST_EXE` 指向其他经过核验的宿主。缺失时明确 skip，当前机器提供宿主，因此本次确实执行。更强验收应使用固定提交构建的常驻桌面，完成 GUI schema 交互、真实 QEMU/WHPX/UEFI/USB 输入、Ubuntu 安装与冷启动、正常关机/重启/强停和并发 VM，仍不属于本次结果。
+
+源码依据：固定提交的 `docs/plugin-architecture.md`、`docs/architecture.md`、`docs/testing.md`；`internal/driver/driver.go`、`sidecar_driver.go` 与 `endpoints.go`；`internal/plugin/types.go`、`package.go`、`broker.go`、`sidecar.go`、`sidecarproc/vmjob_windows.go`；`internal/app/lifecycle_flow.go`；`internal/cli/cli.go`、`plugin.go`；公开 `pkg/pluginproto`、`pkg/pluginsdk`、`pkg/drivertest`，以及实际宿主测试夹具 `internal/testutil/fakedriver`。QEMU pipe 行为依据 [v10.0.0 char-pipe.c](https://github.com/qemu/qemu/blob/v10.0.0/chardev/char-pipe.c)，运行时 profile 的原始依据继续见阶段 0 文档。
