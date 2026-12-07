@@ -1,0 +1,16 @@
+{
+  "profile": "qemu-virgl-whpx-v0.0.5",
+  "qemu": "C:/path/to/qemu-virgl-whpx/qemu-system-x86_64.exe",
+  "qemuImg": "C:/path/to/qemu-virgl-whpx/qemu-img.exe",
+  "dataDir": "C:/path/to/qemu-virgl-whpx/share",
+  "version": "REPLACE_WITH_ACTUAL_QEMU_VERSION",
+  "qemuSHA256": "REPLACE_WITH_VERIFIED_SHA256",
+  "qemuImgSHA256": "REPLACE_WITH_VERIFIED_SHA256",
+  "cpu": "qemu64,+sse4.2,+sse4.1,+aes,+avx,+ssse3,+x2apic,+sse,+sse2,+xsave,+acpi,+mmxext,+pdpe1gb,+rdtscp,+pclmulqdq,+cx16,+movbe,+popcnt,+rdrand",
+  "irqchip": "off",
+  "firmware": {
+    "layout": "combined",
+    "code": "C:/path/to/qemu-virgl-whpx/share/edk2/x64/OVMF.4m.fd",
+    "codeSHA256": "REPLACE_WITH_VERIFIED_SHA256"
+  }
+}
