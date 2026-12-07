@@ -26,7 +26,7 @@ Windows 上加载了 OpenGL/Vulkan DLL、宿主 GPU 引擎出现过活动或 QMP
 
 ## 持久化：独立期望值与同一路径
 
-在客体中选择已安装系统可写、持久挂载内的**新**文件绝对路径。路径须规范化，父目录不能含符号链接，文件不能已存在。不要使用 `/tmp`、运行时目录或 Live 会话的临时 overlay。此步骤不依赖 OpenGL/Vulkan 工具，但必须有 `findmnt` 和 Python 3：
+在客体中选择已安装系统可写、持久挂载内的**新**文件绝对路径。路径须规范化，父目录不能含符号链接，文件不能已存在。不要使用 `/tmp`、运行时目录或 Live 会话的临时 overlay。`create` 和 `verify` 都会解析根目录和目标父目录的原始 `findmnt --json`：任一挂载为 **overlay、squashfs、tmpfs、ramfs 或 devtmpfs** 时拒绝继续，退出 2，不打印成功的 `created`/`verified` 记录；正常 ext4、xfs、btrfs 等可继续验证。JSON 损坏、未唯一识别挂载或缺少关键字段同样拒绝，不会仅因 findmnt 退出 0 就认可挂载；原始 stdout/stderr 和退出码仍保留在 `probe` 记录中。`inspect` 保留临时挂载的原始诊断信息，持久化检查的拒绝规则适用于 `create`/`verify`。此步骤不依赖 OpenGL/Vulkan 工具，但必须有 `findmnt` 和 Python 3：
 
 ```bash
 bash stage0-guest.sh create /home/USER/stage0-persist-20261207.bin | tee stage0-create.jsonl
@@ -92,7 +92,7 @@ pwsh -NoProfile -File ./scripts/stage0-soak.ps1 `
 
 ## 合成验证
 
-[scripts/acceptance_test.go](../scripts/acceptance_test.go) 启动本工作区的假 AF_UNIX QMP 服务，验证固定只读命令顺序、异步事件、错误 ID、QMP 拒绝、超时、断连和 greeting 失败；同时运行 PowerShell 采样时长/异常收尾/磁盘缺失计数测试，以及 Python 客体探针夹具。夹具不打开任何真实 VM、其 socket 或磁盘。Python 测试在 Windows 上仅模拟目录 fsync 系统调用，其余文件写入与摘要对比使用 `.debug/tmp` 内的临时文件；它不替代 Linux 上目录 fsync 的实测。
+[scripts/acceptance_test.go](../scripts/acceptance_test.go) 在本工作区 `.debug/tmp` 的短名临时目录启动假 AF_UNIX QMP 服务，创建端点前检查 UTF-8 路径不超过 107 字节（Win32 `sun_path` 108 字节中保留末尾 NUL），测试结束核对目录归属后有界重试清理。验证固定只读命令顺序、异步事件、错误 ID、QMP 拒绝、超时、断连和 greeting 失败时，同时核对具体诊断原因或超时异常类型，避免把无关的非零退出误认为通过；另运行 PowerShell 采样时长/异常收尾/磁盘缺失计数测试，以及 Python 客体探针夹具。Python 测试覆盖根/目标挂载的五种临时文件系统拒绝、损坏或缺字段的 findmnt JSON，以及 ext4/xfs/btrfs 的创建和重启后摘要验证。夹具不打开任何真实 VM、其 socket 或磁盘。Python 测试在 Windows 上仅模拟目录 fsync 系统调用，其余文件写入与摘要对比使用 `.debug/tmp` 内的临时文件；它不替代 Linux 上目录 fsync 的实测。
 
 ```powershell
 # 指向本机已缓存的 Go 1.26，临时文件仍放当前工作区 .debug。

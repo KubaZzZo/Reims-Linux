@@ -2,6 +2,7 @@ package scripts
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -13,6 +14,74 @@ import (
 	"testing"
 	"time"
 )
+
+func validateSocketPath(path string) error {
+	// sockaddr_un.sun_path is 108 bytes on Windows, including the final NUL.
+	if strings.IndexByte(path, 0) >= 0 || len([]byte(path)) > 107 {
+		return fmt.Errorf("AF_UNIX path must fit 107 UTF-8 bytes plus NUL, got %d bytes: %q", len([]byte(path)), path)
+	}
+	return nil
+}
+
+func socketFixture(t *testing.T, prefix string) (dir, socket string) {
+	t.Helper()
+	root, err := filepath.Abs("../.debug/tmp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	dir, err = os.MkdirTemp(root, prefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// testing.T.TempDir includes the full subtest name and exceeds AF_UNIX's
+	// limit here, so use a short name with the same bounded Windows cleanup.
+	t.Cleanup(func() {
+		rel, err := filepath.Rel(root, dir)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			t.Errorf("refusing fixture cleanup outside %s: %s", root, dir)
+			return
+		}
+		real, err := filepath.EvalSymlinks(dir)
+		if os.IsNotExist(err) {
+			return
+		}
+		if err != nil || !strings.EqualFold(real, dir) {
+			t.Errorf("refusing redirected fixture cleanup %s: %v", dir, err)
+			return
+		}
+		for attempt := 0; attempt < 100; attempt++ {
+			if err = os.RemoveAll(dir); err == nil {
+				return
+			}
+			if runtime.GOOS != "windows" {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Errorf("fixture cleanup failed after bounded retries: %v", err)
+	})
+	socket = filepath.Join(dir, "q")
+	if err := validateSocketPath(socket); err != nil {
+		t.Fatalf("workspace path too long for synthetic AF_UNIX fixture; use a shorter checkout: %v", err)
+	}
+	return dir, socket
+}
+
+func TestSocketPathByteLimit(t *testing.T) {
+	for _, path := range []string{strings.Repeat("a", 107), strings.Repeat("界", 35) + "ab"} {
+		if err := validateSocketPath(path); err != nil {
+			t.Errorf("107-byte path rejected: %v", err)
+		}
+	}
+	for _, path := range []string{strings.Repeat("a", 108), strings.Repeat("界", 36), "a\x00b"} {
+		if err := validateSocketPath(path); err == nil {
+			t.Errorf("invalid AF_UNIX path accepted: %q", path)
+		}
+	}
+}
 
 func powershell(t *testing.T) string {
 	t.Helper()
@@ -27,21 +96,15 @@ func TestSyntheticQMP(t *testing.T) {
 	ps := powershell(t)
 	for _, scenario := range []string{"healthy", "wrong-id", "qmp-error", "stalled", "closed", "bad-greeting"} {
 		t.Run(scenario, func(t *testing.T) {
-			// A short workspace-owned path also fits Windows AF_UNIX's 108-byte limit.
-			if err := os.MkdirAll("../.debug", 0700); err != nil {
-				t.Fatal(err)
-			}
-			dir, err := os.MkdirTemp("../.debug", "q")
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.Remove(dir) })
-			path, _ := filepath.Abs(filepath.Join(dir, "q"))
+			_, path := socketFixture(t, "q")
 			listener, err := net.Listen("unix", path)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer listener.Close()
+			if err := listener.(*net.UnixListener).SetDeadline(time.Now().Add(15 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
 			done := make(chan error, 1)
 			go func() {
 				conn, err := listener.Accept()
@@ -110,12 +173,42 @@ func TestSyntheticQMP(t *testing.T) {
 				}
 				done <- nil
 			}()
-			command := `Import-Module ./stage0-soak.psm1 -Force; try { $r = Get-Stage0QmpSnapshot -SocketPath $env:REIMS_TEST_SOCKET -TimeoutSeconds 1; if ($r['query-status']['status'] -ne 'running' -or $r.events.Count -ne 1) { throw 'bad snapshot' }; 'healthy' } catch { Write-Output $_.Exception.Message; exit 3 }`
-			cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", command)
+			command := `Import-Module ./stage0-soak.psm1 -Force; try { $r = Get-Stage0QmpSnapshot -SocketPath $env:REIMS_TEST_SOCKET -TimeoutSeconds 1; if ($r['query-status']['status'] -ne 'running' -or $r.events.Count -ne 1) { throw 'bad snapshot' }; @{state='healthy'} | ConvertTo-Json -Compress } catch { $cause = $_.Exception; while ($cause.InnerException) { $cause = $cause.InnerException }; @{state='error'; reason=$_.Exception.Message; exception_type=$cause.GetType().FullName} | ConvertTo-Json -Compress; exit 3 }`
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, ps, "-NoProfile", "-NonInteractive", "-Command", command)
 			cmd.Env = append(os.Environ(), "REIMS_TEST_SOCKET="+path)
 			out, err := cmd.CombinedOutput()
 			if scenario == "healthy" && err != nil || scenario != "healthy" && err == nil {
 				t.Fatalf("scenario=%s err=%v output=%s", scenario, err, out)
+			}
+			var diagnostic struct {
+				State         string `json:"state"`
+				Reason        string `json:"reason"`
+				ExceptionType string `json:"exception_type"`
+			}
+			if err := json.Unmarshal(out, &diagnostic); err != nil {
+				t.Fatalf("missing structured QMP diagnostic: %v; output=%s", err, out)
+			}
+			if scenario == "healthy" {
+				if diagnostic.State != "healthy" {
+					t.Fatalf("unexpected healthy diagnostic: %+v", diagnostic)
+				}
+			} else {
+				if exitErr, ok := err.(*exec.ExitError); !ok || exitErr.ExitCode() != 3 || diagnostic.State != "error" {
+					t.Fatalf("QMP failure was not the expected caught error: %v; output=%s", err, out)
+				}
+				if scenario == "stalled" {
+					if diagnostic.ExceptionType != "System.TimeoutException" && diagnostic.Reason != "QMP snapshot deadline exceeded" {
+						t.Fatalf("expected a snapshot timeout, got %+v", diagnostic)
+					}
+				} else {
+					want := map[string]string{"wrong-id": "QMP reply ID mismatch", "qmp-error": "synthetic refusal",
+						"closed": "QMP closed the connection", "bad-greeting": "Missing QMP greeting"}[scenario]
+					if !strings.Contains(diagnostic.Reason, want) {
+						t.Fatalf("expected reason %q, got %+v", want, diagnostic)
+					}
+				}
 			}
 			if err := <-done; err != nil {
 				t.Fatal(err)
@@ -138,16 +231,7 @@ func TestWindowsEntryWithSyntheticIdentityAndHost(t *testing.T) {
 	ps := powershell(t)
 	for _, scenario := range []string{"healthy", "disk-errors", "identity-changed", "missing-host"} {
 		t.Run(scenario, func(t *testing.T) {
-			if err := os.MkdirAll("../.debug", 0700); err != nil {
-				t.Fatal(err)
-			}
-			dir, err := os.MkdirTemp("../.debug", "e")
-			if err != nil {
-				t.Fatal(err)
-			}
-			// Keep the JSONL evidence in .debug for inspection; only the socket is ephemeral.
-			path, _ := filepath.Abs(filepath.Join(dir, "q"))
-			output, _ := filepath.Abs(dir)
+			output, path := socketFixture(t, "e")
 			listener, err := net.Listen("unix", path)
 			if err != nil {
 				t.Fatal(err)
@@ -249,12 +333,23 @@ exit $LASTEXITCODE
 				Kind      string `json:"kind"`
 				Clean     bool   `json:"clean"`
 				Completed bool   `json:"completed"`
+				Fatal     string `json:"fatal"`
 			}
 			if err := json.Unmarshal([]byte(lines[len(lines)-1]), &summary); err != nil {
 				t.Fatal(err)
 			}
 			if summary.Kind != "summary" || summary.Clean != (scenario == "healthy") || summary.Completed != (scenario != "identity-changed") {
 				t.Fatalf("wrong summary: %+v; output=%s", summary, out)
+			}
+			if scenario != "healthy" {
+				if exitErr, ok := runErr.(*exec.ExitError); !ok || exitErr.ExitCode() != 2 {
+					t.Fatalf("sampler did not return its documented anomaly exit code: %v; output=%s", runErr, out)
+				}
+				want := map[string]string{"disk-errors": "disk_error:synthetic//failed_wr_operations=1",
+					"identity-changed": "QEMU PID/creation-time identity mismatch", "missing-host": "synthetic host metrics unavailable"}[scenario]
+				if !strings.Contains(string(data), want) {
+					t.Fatalf("missing expected anomaly %q in JSONL: %s", want, data)
+				}
 			}
 		})
 	}

@@ -18,7 +18,8 @@ BEFORE = '12345678-1234-1234-1234-123456789abc'
 AFTER = 'abcdef12-1234-1234-1234-123456789abc'
 
 
-def run_probe(args, boot=BEFORE, missing=(), gl='virgl (Intel)', vk='llvmpipe (LLVM)'):
+def run_probe(args, boot=BEFORE, missing=(), gl='virgl (Intel)', vk='llvmpipe (LLVM)',
+              root_fstype='ext4', target_fstype='ext4', mount_outputs=None):
     real_open, real_os_open, real_fsync, real_close = builtins.open, os.open, os.fsync, os.close
     fsyncs = []
 
@@ -44,9 +45,14 @@ def run_probe(args, boot=BEFORE, missing=(), gl='virgl (Intel)', vk='llvmpipe (L
 
     def probe(command, **kwargs):
         tool = command[0]
+        role = 'root' if tool == 'findmnt' and command[command.index('--target') + 1] == '/' else 'target'
+        mount = json.dumps({'filesystems': [{'source': '/dev/vda2', 'target': '/',
+                           'fstype': root_fstype if role == 'root' else target_fstype, 'options': 'rw'}]})
+        if mount_outputs and role in mount_outputs:
+            mount = mount_outputs[role]
         output = ('OpenGL renderer string: ' + gl if tool == 'glxinfo' else
                   ' deviceName = ' + vk if tool == 'vulkaninfo' else
-                  '{"filesystems":[{"source":"/dev/vda2","target":"/","fstype":"ext4","options":"rw"}]}')
+                  mount)
         return SimpleNamespace(returncode=0, stdout=output, stderr='')
 
     output = io.StringIO()
@@ -119,6 +125,57 @@ class GuestProbeTest(unittest.TestCase):
         for row in rows:
             for renderer in row.get('renderers', []):
                 self.assertEqual(renderer['classification'], 'other_or_unknown')
+
+    def test_volatile_root_or_target_never_creates_or_verifies(self):
+        root = SCRIPT.parents[1] / '.debug' / 'tmp'
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='mount-fixture-', dir=root) as directory:
+            path = str(Path(directory).resolve() / 'persist.bin')
+            for action in ('create', 'verify'):
+                for role in ('root', 'target'):
+                    for fstype in ('overlay', 'squashfs', 'tmpfs', 'ramfs', 'devtmpfs'):
+                        with self.subTest(action=action, role=role, fstype=fstype):
+                            args = [action, path] + (["a" * 64, BEFORE] if action == 'verify' else [])
+                            code, rows, fsyncs = run_probe(args, boot=AFTER, **{role + '_fstype': fstype})
+                            self.assertEqual(code, 2, rows)
+                            self.assertIn(f'{role} mount filesystem {fstype}', rows[-1]['message'])
+                            self.assertFalse(any(r['kind'] in ('created', 'verified') for r in rows))
+                            evidence = [r for r in rows if r.get('tool') == 'findmnt']
+                            self.assertEqual(json.loads(evidence[-1]['stdout'])['filesystems'][0]['fstype'], fstype)
+                            self.assertEqual(fsyncs, [])
+                            self.assertFalse(Path(path).exists())
+
+    def test_malformed_or_missing_mount_fields_rejected(self):
+        invalid = ('not json', '{}', '{"filesystems":[]}', '{"filesystems":[null]}',
+                   '{"filesystems":[{"fstype":"ext4"}]}', '{"filesystems":"ext4"}',
+                   '{"filesystems":[{"source":"/dev/vda2","target":"/","fstype":null,"options":"rw"}]}')
+        root = SCRIPT.parents[1] / '.debug' / 'tmp'
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='invalid-mount-', dir=root) as directory:
+            path = str(Path(directory).resolve() / 'persist.bin')
+            for role in ('root', 'target'):
+                for output in invalid:
+                    with self.subTest(role=role, output=output):
+                        code, rows, _ = run_probe(['create', path], mount_outputs={role: output})
+                        self.assertEqual(code, 2)
+                        self.assertIn(f'{role} mount evidence', rows[-1]['message'])
+                        self.assertEqual([r for r in rows if r.get('tool') == 'findmnt'][-1]['stdout'], output)
+                        self.assertFalse(Path(path).exists())
+
+    def test_regular_filesystems_create_and_verify(self):
+        root = SCRIPT.parents[1] / '.debug' / 'tmp'
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='regular-mount-', dir=root) as directory:
+            for fstype in ('ext4', 'xfs', 'btrfs'):
+                with self.subTest(fstype=fstype):
+                    path = str(Path(directory).resolve() / (fstype + '.bin'))
+                    code, rows, _ = run_probe(['create', path], root_fstype=fstype, target_fstype=fstype)
+                    self.assertEqual(code, 0, rows)
+                    created = rows[-1]
+                    code, rows, _ = run_probe(['verify', path, created['sha256'], BEFORE], boot=AFTER,
+                                              root_fstype=fstype, target_fstype=fstype)
+                    self.assertEqual(code, 0, rows)
+                    self.assertTrue(rows[-1]['matched'])
 
 
 if __name__ == '__main__':

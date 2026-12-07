@@ -35,11 +35,12 @@ import subprocess
 import sys
 
 SIZE = 1024 * 1024
+VOLATILE_FILESYSTEMS = {'overlay', 'squashfs', 'tmpfs', 'ramfs', 'devtmpfs'}
 
 def emit(kind, **fields):
     print(json.dumps(dict(kind=kind, **fields), ensure_ascii=True), flush=True)
 
-def probe(tool, args):
+def probe(tool, args, validate=None):
     if not shutil.which(tool):
         emit('probe', tool=tool, state='unavailable', reason='tool missing')
         return False
@@ -61,10 +62,34 @@ def probe(tool, args):
         state = 'failed' if result.returncode != 0 else 'ok' if identified else 'renderer_unavailable'
         emit('probe', tool=tool, args=args, state=state,
              exit_code=result.returncode, renderers=renderers, stdout=result.stdout, stderr=result.stderr)
-        return result.returncode == 0 and identified
+        if result.returncode != 0 or not identified:
+            return False
+        if validate:
+            validate(result.stdout)
+        return True
     except (OSError, subprocess.TimeoutExpired) as error:
         emit('probe', tool=tool, state='failed', reason=str(error))
         return False
+
+def validate_mount(output, role):
+    # The raw findmnt JSON has already been emitted by probe, including on rejection.
+    try:
+        data = json.loads(output)
+    except ValueError as error:
+        raise ValueError(f'{role} mount evidence is invalid findmnt JSON: {error}') from error
+    rows = data.get('filesystems') if isinstance(data, dict) else None
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        raise ValueError(f'{role} mount evidence must identify exactly one filesystem')
+    mount = rows[0]
+    for key in ('source', 'target', 'fstype', 'options'):
+        if not isinstance(mount.get(key), str) or not mount[key].strip():
+            raise ValueError(f'{role} mount evidence missing {key}')
+    fstype = mount['fstype'].strip().lower()
+    if fstype in VOLATILE_FILESYSTEMS:
+        raise ValueError(f'{role} mount filesystem {fstype} is unsuitable for persistence acceptance')
+    if role == 'root' and mount['target'] != '/':
+        raise ValueError('root mount evidence does not identify /')
+    emit('mount_checked', role=role, source=mount['source'], target=mount['target'], fstype=fstype)
 
 def boot_id():
     with open('/proc/sys/kernel/random/boot_id', encoding='ascii') as stream:
@@ -86,7 +111,8 @@ try:
          xdg_session_type=os.environ.get('XDG_SESSION_TYPE'),
          renderer_overrides={key: value for key, value in os.environ.items()
                              if key.startswith(('LIBGL_', 'MESA_', 'VK_', 'DRI_'))})
-    root_ok = probe('findmnt', ['--json', '--target', '/', '--output', 'SOURCE,TARGET,FSTYPE,OPTIONS'])
+    root_ok = probe('findmnt', ['--json', '--target', '/', '--output', 'SOURCE,TARGET,FSTYPE,OPTIONS'],
+                    validate=(lambda output: validate_mount(output, 'root')) if action != 'inspect' else None)
     if action == 'inspect':
         # Full outputs retained; renderer names/CPU fallbacks must be interpreted by the reviewer.
         gl_ok = probe('glxinfo', ['-B'])
@@ -97,7 +123,8 @@ try:
 
     path = path_arg()
     if not root_ok or not probe('findmnt', ['--json', '--target', os.path.dirname(path),
-                                          '--output', 'SOURCE,TARGET,FSTYPE,OPTIONS']):
+                                          '--output', 'SOURCE,TARGET,FSTYPE,OPTIONS'],
+                               validate=lambda output: validate_mount(output, 'target')):
         raise RuntimeError('root/file mount evidence unavailable; nothing created or verified')
     if action == 'create':
         # Exclusive creation: never replace or truncate an existing file or follow a symlink.
