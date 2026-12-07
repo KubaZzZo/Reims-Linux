@@ -19,7 +19,7 @@ go build -o .debug/runs/reims-poc.exe ./cmd/reims-poc
 git diff --check
 ```
 
-Go 最低版本为 1.23，显式使用 `GOTOOLCHAIN=local` 不会自动获取工具链。单元测试通过假运行器模拟 QEMU 输出；参数传递测试只运行本项目生成的 Go 测试程序。测试不会执行第三方二进制、创建真实 VM 或启动安装向导。
+阶段 1 为复用固定上游公开 SDK，将仓库最低 Go 升至 1.26.0；显式使用 `GOTOOLCHAIN=local` 不会自动获取工具链。建议用 `scripts/stage1.ps1 check -Go <go.exe>` 设置匹配的 GOROOT、缓存与临时目录。PoC 单元测试通过假运行器模拟 QEMU 输出；参数传递测试只运行本项目生成的 Go 测试程序。PoC 测试不会执行第三方二进制、创建真实 VM 或启动安装向导；阶段 1 的单独宿主隔离测试范围见[阶段 1 文档](stage1-driver.md)。
 
 ## 固定运行时
 
@@ -96,6 +96,10 @@ $pocArgs = @(
 
 启动时明确传入 `-accel whpx,kernel-irqchip=…`、Q35、CPU 型号、VirtIO 磁盘和用户态 NAT 网络。2D 为 `virtio-vga` 与 `sdl,gl=off`；VirGL 为 `virtio-vga-gl` 与 `sdl,gl=on`。WINQ 的 Venus 显式使用 `virtio-vga-gl,blob=on,hostmem=4G,venus=on` 和 `sdl,gl=on`，需要另行评估宿主内存占用。改 `--gpu virgl` 或 `--gpu venus` 并预览，再加 `--run`。
 
+输入设备明确使用 `qemu-xhci,id=xhci`，在 `xhci.0` 总线上同时附加 `usb-tablet` 和 `usb-kbd`，让客体具备 USB 绝对指针与 USB HID 键盘。保留 Q35 默认的 PS/2 控制器供固件兼容使用；源码中 USB 键盘注册后会优先接收键盘事件，保留 PS/2 不代表输入故障时会自动回退。此变更需要下一次由操作者正常关机、重新启动后才会生效，不会改变已经运行的安装器。
+
+若 SDL 窗口中的安装器无法输入，由操作者先点击窗口及目标输入框确认焦点，使用宿主英文输入模式直接敲击普通字母验证；需要切换输入捕获时，默认快捷键为左 Ctrl + 左 Alt + G。固定源码将 SDL 按键扫描码转换为客体键盘事件，`SDL_TEXTINPUT` 的文本只写入 QEMU 文本控制台，因此不能假定宿主中文输入法的上屏文本会传入图形安装器。增加 USB 键盘只提供另一条客体设备路径，不证明本机账户页面键盘输入故障已经解决；真实键盘输入、固件输入和安装完成仍待操作者手工验收，账户与密码由操作者自行输入。
+
 所有外部调用使用 `os/exec` 参数向量，不经过 shell。QEMU 的盘/固件/ISO 使用 JSON `-blockdev` 和明确的 `file` driver；盘符、反斜杠、中文、空格、逗号不会进入 QEMU 逗号分隔的 `file=…` 语法。JSON 预览是审阅材料，请用 CLI 运行，不要拼接成一条 shell 命令。QEMU 的工作目录固定为其 EXE 所在目录，`dataDir` 非空时额外使用 `-L` 查找配套 ROM。
 
 ## 安装后的系统盘冷启动
@@ -140,6 +144,9 @@ QEMU 以前台方式运行。正常关机应在客体里操作；Ctrl+C 会取�
 - [qemu-virgl-whpx README，89ff44b](https://github.com/droidbakers/qemu-virgl-whpx/blob/89ff44be20e7afc51c636ca427988e827c30bfcb/README.md)：`whpx,kernel-irqchip=off`、Q35、命名 CPU、VirGL/SDL 和单镜像 OVMF。
 - [同提交 Dockerfile](https://github.com/droidbakers/qemu-virgl-whpx/blob/89ff44be20e7afc51c636ca427988e827c30bfcb/Dockerfile)：QEMU master 构建方式，说明为何必须固定实际文件与数字版本。
 - [WINQ-EMU README，4dd4da5](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/README.md)：WHPX host CPU 与 Venus 的 blob/hostmem 参数。
+- [同提交 SDL 按键转换](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/ui/sdl2-input.c#L32)与 [SDL 事件处理](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/ui/sdl2.c#L400)：图形控制台使用扫描码事件，文本输入事件仅写入文本控制台；默认左 Ctrl + 左 Alt + G 切换捕获。
+- [同提交 USB HID 设备](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/hw/usb/dev-hid.c#L698)与 [HID 输入处理器](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/hw/input/hid.c#L514)：`usb-kbd` 注册并激活键盘事件处理器，`usb-tablet` 处理按钮和绝对坐标；[输入分发](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/ui/input.c#L48)按事件种类选择优先处理器。
+- [同提交 xHCI 端口](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/hw/usb/hcd-xhci.c#L3341)与 [USB 端口分配](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/hw/usb/bus.c#L391)：默认四组 USB 2/3 端口，未指定 `port` 时各自占用空闲端口，可在同一总线上附加平板和键盘。以上是固定源码依据，不代替发布二进制与客体的实测。
 - [QEMU v10.0.0 pc_sysfw.c](https://github.com/qemu/qemu/blob/v10.0.0/hw/i386/pc_sysfw.c)：`pflash0/pflash1` 属性和连续闪存映射，为单镜像及 split 映射的代码依据。
 
 主会话需要使用经核验的真实二进制另行验收：两个 profile 的实际参数解析及 ROM 查找、WHPX 客体执行、2D 桌面、完整安装和 ISO 拔除冷启动、磁盘与 UEFI 变量持久化、重启关机；分别检查 VirGL/Venus 的客体渲染器及宿主 GPU 负载，识别 llvmpipe/lavapipe 等软件渲染。视频硬解和 VMware 基线仍需独立验收。测试通过只证明本工具的编排和防覆盖行为。
