@@ -44,6 +44,18 @@
 
 以 `kernel-irqchip=on`、4 vCPU、4 GiB 和 VirGL SDL 启动可见桌面。QMP 点击文件管理器后，约 1.37 秒内的首次窗口截图已显示文件管理器，该时间含注入和截图开销。宿主 12 次采样观察到该 QEMU 进程在 RTX 4050 的 3D 引擎峰值为 2%。操作者在该桌面亲测并确认交互恢复流畅。结论适用于本机和该配置，客体渲染器、实体键盘专项、长期稳定性和持久化仍待验证。
 
+## 阶段 0 收尾复测
+
+在 Windows 11 x64 上使用 WINQ-EMU Alpha 10（QEMU 11.0.0）、WHPX `kernel-irqchip=on`、4 vCPU、4 GiB、VirGL SDL 和 Ubuntu 24.04.5.1 的离线 QCOW2 副本。长测和持久化使用两个独立副本。诊断工具通过 Ubuntu 软件源下载到渲染验收副本，并以普通桌面用户解包运行。
+
+| 项目 | 实测结果 |
+| --- | --- |
+| OpenGL | `glxinfo -B` 报告 `virgl (NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2)`，证据覆盖本次桌面会话的 GLX 路径。 |
+| Vulkan | 同一 VirGL 配置下，`vulkaninfo --summary` 枚举到 `llvmpipe (LLVM 20.1.2, 256 bits)`，属于软件渲染。Venus 专用配置的实际 Vulkan 渲染器仍待验证。 |
+| 文件持久化 | 客体在 `/dev/vda2` 的 ext4 上生成并同步 1,048,576 字节文件。正常关机后，原 QEMU 进程退出，离线 `qemu-img info` 显示盘未标记为 dirty 且无 backing 文件。使用同一张盘无 ISO 冷启动，Linux `boot_id` 已改变，文件路径、大小和 SHA-256 与关机前保存于宿主的记录完全一致。 |
+| 长时间运行 | 首轮在 15 分 58 秒观察到 QEMU 进程退出，采样中止，退出原因未能确认。第二轮连续采样 3,600.48 秒，共 118 个样本，最大样本间隔 38.20 秒，零异常，`completed=true`、`clean=true`。周期观察包含空闲时段，不能证明连续图形负载下的稳定性。 |
+| 实体键盘 | QMP 注入的 `echo stagezero` 在已安装客体的终端正确执行。实体键盘需操作者亲按并确认，仍待验证。 |
+
 ## 运行时与介质
 
 | 资产 | SHA-256 | 校验来源 |
