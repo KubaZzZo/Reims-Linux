@@ -20,6 +20,30 @@
 | 视频硬件解码 | 待验证 |
 | VMware 同机基线 | 待验证 |
 
+## 2026-12-07 · 独显优先复测
+
+| 项目 | 结果 |
+| --- | --- |
+| 显卡直通候选 | 当前 WINQ-EMU Alpha 10 的设备列表未提供 VFIO 直通设备，暂采用 VirGL 3D。 |
+| Windows 显卡偏好 | 将 QEMU EXE 的当前用户图形偏好设置为高性能 GPU（`GpuPreference=2`）。 |
+| VirGL 冷启动 | 离线复制已有 Ubuntu 系统盘和独立 UEFI 变量盘至新验收机，保留原系统盘。4 vCPU、8 GiB、WHPX `kernel-irqchip=off`、`virtio-vga-gl`、SDL OpenGL 已启动并显示 Ubuntu 桌面。 |
+| GPU 证据 | QEMU 加载 `nvoglv64.dll` 和 Intel 图形驱动模块。两轮共 22 次采样均出现 RTX 4050 与 Iris Xe 的 3D 引擎计数器，3D 利用率均为 0%。实际客体渲染器和有负载时的性能待验证。 |
+| 阶段 1 桌面 | Reims-Go v0.2.15 已在独立数据根启用 L3 驱动，但新建向导提示导入运行时。此轮 VirGL 已安装客体使用阶段 0 CLI 启动，不能计为阶段 1 界面验收通过。 |
+| 用户操作 | 操作者确认改用独显优先的 VirGL 后，点击仍严重迟缓。随后手测点击延迟约 1–3 秒，无法正常使用。交互性能验收未通过。 |
+| QMP 输入对照 | 独立 VirGL 副本中，QMP 查询确认客体 running，当前指针设备为 USB HID Tablet。直接注入键盘事件后可观察到 GNOME 总览和 Linux tty3 登录提示，证明部分客体输入及画面更新可达，但响应延迟仍存在。 |
+| Venus 冷启动 | 另一独立副本使用 `virtio-vga-gl,blob=on,hostmem=4G,venus=on`、SDL OpenGL、4 vCPU、4 GiB 内存，进入 Ubuntu 桌面并显示文件管理器、GNOME 总览和终端。QMP 接收输入成功，但画面响应有延迟，终端中的渲染器查询未获得结果。实际 Vulkan 渲染和桌面可用性仍待验证。 |
+
+## 2026-12-07 · WHPX 中断与交互延迟
+
+用同一离线系统盘的独立副本，对比 QMP 注入控制台切换按键到 QEMU 画面出现变化的时间。两组均使用 WINQ-EMU Alpha 10、4 vCPU、4 GiB、VirtIO 2D 和 `-display none`，通过 QMP 定期取帧。该时间包含注入、切换及取帧开销。
+
+| `kernel-irqchip` | 四轮结果 |
+| --- | --- |
+| `off` | 一次在 359 ms 捕获画面变化，三次在 8 秒内未捕获变化。 |
+| `on` | 四次均捕获画面变化，耗时 236、542、359、529 ms。 |
+
+以 `kernel-irqchip=on`、4 vCPU、4 GiB 和 VirGL SDL 启动可见桌面。QMP 点击文件管理器后，约 1.37 秒内的首次窗口截图已显示文件管理器，该时间含注入和截图开销。宿主 12 次采样观察到该 QEMU 进程在 RTX 4050 的 3D 引擎峰值为 2%。操作者在该桌面亲测并确认交互恢复流畅。结论适用于本机和该配置，客体渲染器、实体键盘专项、长期稳定性和持久化仍待验证。
+
 ## 运行时与介质
 
 | 资产 | SHA-256 | 校验来源 |

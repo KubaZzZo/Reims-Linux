@@ -266,7 +266,7 @@ func TestWizardOmittedDefaultsAndExplicitBlankMedia(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Settings.CPUs != 4 || r.Settings.MemoryMiB != 4096 || r.Settings.DiskGiB != 64 || r.Settings.GPU != "2d" || r.Settings.Display != "sdl" || r.Settings.SSHPort != 0 || phase(r) != "normal" {
+		if r.Settings.CPUs != 4 || r.Settings.MemoryMiB != 4096 || r.Settings.DiskGiB != 64 || r.Settings.GPU != "auto" || r.Settings.Display != "sdl" || r.Settings.SSHPort != 0 || phase(r) != "normal" {
 			t.Fatalf("wizard defaults: %+v", r.Settings)
 		}
 	}

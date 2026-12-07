@@ -26,7 +26,7 @@ git diff --check
 先由操作者准备并核验完整候选运行时目录（包括 DLL、ROM、固件），保存资产来源、发布者校验值及本地 SHA-256。复制以下模板到 `.debug/runs/runtime.json`，将 `C:/path/to/...` 替换为自己的运行时绝对路径并填入哈希：
 
 - [qemu-virgl-whpx v0.0.5 模板](../configs/qemu-virgl-whpx.example.json)：固定 `irqchip=off`，CPU 使用上游列出的模型/特性；不接受 `host`。其中 CPU 特性须按宿主核对，模板不是已通过本机验收的默认值。
-- [WINQ-EMU Alpha 10 模板](../configs/winq-emu-alpha10.example.json)：显式使用 `host` 和 `irqchip=on`，split 固件、`dataDir` 映射 `-L`。根据实测结果修改中断控制器设置，不继承旧候选的假设。
+- [WINQ-EMU Alpha 10 模板](../configs/winq-emu-alpha10.example.json)：显式使用 QEMU `11.0.0`、CPU `host` 和 `irqchip=on`，split 固件、`dataDir` 映射 `-L`，与本机用户已确认交互流畅的运行时组合一致。仍需填写可信的绝对路径与固定文件身份，不从模板占位值推断运行时可用。
 
 `version` 是 `qemu-system-x86_64.exe --version` 和 `qemu-img.exe --version` 共同报告的数字版本，例如 `11.0.0`，不是 `v0.0.5` 或 Alpha 发布标签。v0.0.5 源码构建脚本跟踪 QEMU master，不能从发布标签推导其数字版本。配置不会搜索 PATH，也不接受任意追加参数。
 
@@ -83,7 +83,7 @@ $pocArgs = @(
   'boot', '--config', '.debug/runs/runtime.json',
   '--data-root', $pocDataRoot, '--name', 'ubuntu',
   '--iso', $pocISO, '--iso-sha256', $pocISOHash,
-  '--gpu', '2d', '--memory', '4096', '--cpus', '4', '--disk', '64'
+  '--gpu', 'auto', '--memory', '4096', '--cpus', '4', '--disk', '64'
 )
 & ./.debug/runs/reims-poc.exe @pocArgs > .debug/runs/ubuntu-plan.json
 # 完成预览与外部程序执行授权核对后，由操作者运行：
@@ -94,7 +94,15 @@ $pocArgs = @(
 
 不加 `--run` 时只读取并校验文件，输出 JSON 的 `executable` 与逐项 `args`，不创建 VM 目录、不运行 QEMU。真实启动先获取 VM 锁，再对运行时、固件和 ISO 内容各校验一次；锁被占用时不读取大 ISO。单独执行预览和真实启动是两次独立调用，各自校验其输入。预览中的 `createDiskIfAbsent` 是仅在缺盘时执行的命令，不会对已有盘扩容。新盘必须带 ISO；ISO 必须为非空普通文件、`.iso` 扩展名、SHA-256 匹配且有 ISO9660 `CD001` 标识。该检查不证明介质是 Ubuntu、可启动或支持当前架构，还需核对官方来源并真机测试。
 
-启动时明确传入 `-accel whpx,kernel-irqchip=…`、Q35、CPU 型号、VirtIO 磁盘和用户态 NAT 网络。2D 为 `virtio-vga` 与 `sdl,gl=off`；VirGL 为 `virtio-vga-gl` 与 `sdl,gl=on`。WINQ 的 Venus 显式使用 `virtio-vga-gl,blob=on,hostmem=4G,venus=on` 和 `sdl,gl=on`，需要另行评估宿主内存占用。改 `--gpu virgl` 或 `--gpu venus` 并预览，再加 `--run`。
+`--gpu` 默认是 `auto`，省略参数与显式 `--gpu auto` 相同。程序在生成命令和检查模式能力之前解析选择：只有 `profile=winq-emu-alpha10`、`version=11.0.0`、`cpu=host`（不带追加特性）、`irqchip=on`、`firmware.layout=split` 与 SDL 全部匹配时才选 VirGL。旧 qemu-virgl profile、irqchip off、其他版本/CPU/固件布局均选 2D；L3 的 `display=none` 也选 2D。预览 JSON 的 `mode`、设备和 display 参数，以及真实准备日志，均写出实际选择的 `virgl` 或 `2d`，不会把 `auto` 原样传给 QEMU。
+
+本机用户曾报告 irqchip off 时约 1–3 秒输入延迟，确认 WINQ Alpha10/QEMU 11.0.0、CPU host、irqchip on、VirGL SDL OpenGL、4 vCPU、4096 MiB、split OVMF 和 USB HID 的人工交互流畅。这一窄配置是 `auto` 选择依据，不代表其他机器也有同样性能，不把平滑交互直接等同于已完成 GPU 硬件渲染验收。默认 CPU 数和内存仍为 4 和 4096，无额外资源调优或迁移。
+
+启动时明确传入 `-accel whpx,kernel-irqchip=…`、Q35、CPU 型号、VirtIO 磁盘和用户态 NAT 网络。2D 为 `virtio-vga` 与 `sdl,gl=off`；VirGL 为 `virtio-vga-gl` 与 `sdl,gl=on`。`--gpu 2d` 可明确选择 2D，`--gpu virgl` 会保留显式选择，哪怕不匹配 auto 条件（但仍须通过对应静态探测）。WINQ 的 `--gpu venus` 显式使用 `virtio-vga-gl,blob=on,hostmem=4G,venus=on` 和 `sdl,gl=on`，属于实验选择，需要另行评估宿主内存占用。`auto` 不是错误恢复：若所选 VirGL 缺少声明、参数解析或运行失败，会明确报错，绝不重试 2D/TCG。
+
+运行时 JSON 的 `irqchip=on/off` 始终按用户保存的值传入，不因 auto 而修改。PoC 不持久化 GPU 偏好；已有 PoC 实例在下一次启动可改用 `--gpu auto`，或保留原命令中的显式模式。先正常关机再更换启动参数，不对正在运行的 VM 生效。
+
+Windows 的“设置 → 系统 → 显示 → 图形”里针对**实际 QEMU EXE 路径**的高性能 GPU 首选项是本机外部配置，已由协调会话在本轮验收环境中配置。启动程序不写注册表、不自动调整该首选项，也不把它当作 GPU 直通；换运行时路径或机器时由操作者自行核对，auto 不检测或保证该系统设置。
 
 输入设备明确使用 `qemu-xhci,id=xhci`，在 `xhci.0` 总线上同时附加 `usb-tablet` 和 `usb-kbd`，让客体具备 USB 绝对指针与 USB HID 键盘。保留 Q35 默认的 PS/2 控制器供固件兼容使用；源码中 USB 键盘注册后会优先接收键盘事件，保留 PS/2 不代表输入故障时会自动回退。此变更需要下一次由操作者正常关机、重新启动后才会生效，不会改变已经运行的安装器。
 
@@ -108,8 +116,8 @@ $pocArgs = @(
 
 ```powershell
 $pocDataRoot = (Resolve-Path '.debug/runs/VM data,local').Path
-& ./.debug/runs/reims-poc.exe boot --config .debug/runs/runtime.json --data-root $pocDataRoot --name ubuntu --gpu 2d
-& ./.debug/runs/reims-poc.exe boot --config .debug/runs/runtime.json --data-root $pocDataRoot --name ubuntu --gpu 2d --run
+& ./.debug/runs/reims-poc.exe boot --config .debug/runs/runtime.json --data-root $pocDataRoot --name ubuntu --gpu auto
+& ./.debug/runs/reims-poc.exe boot --config .debug/runs/runtime.json --data-root $pocDataRoot --name ubuntu --gpu auto --run
 ```
 
 安装方式为只读 ISO、`order=d`；冷启动不附加光盘，使用 `order=c`。CLI 不检查客体安装进度，已有空盘仍可能进入固件界面。安装完成、关机和磁盘持久化均属于真机验收。
