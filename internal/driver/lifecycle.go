@@ -79,17 +79,12 @@ func parseSize(s string, memory bool) (int, error) {
 	}
 	return n * multiplier, nil
 }
-func (d *Driver) checkSettings(r Record) (poc.Config, error) {
+
+// loadSettings parses the request's pinned configuration without reading media.
+// Start leaves content and existing-disk validation to the locked PreparePlan.
+// Validation-only requests still use checkSettings for full content validation.
+func (d *Driver) loadSettings(r Record) (poc.Config, error) {
 	s := r.Settings
-	if r.Prepared {
-		dir, err := d.dir(r.Name)
-		if err != nil {
-			return poc.Config{}, err
-		}
-		if err := poc.CheckWritableFile(filepath.Join(dir, "disk.qcow2")); err != nil {
-			return poc.Config{}, fmt.Errorf("prepared VM disk is missing or unsafe; refusing recreation: %w", err)
-		}
-	}
 	if !filepath.IsAbs(s.RuntimeConfig) {
 		return poc.Config{}, fmt.Errorf("runtime_config must be an absolute pinned configuration path")
 	}
@@ -100,14 +95,21 @@ func (d *Driver) checkSettings(r Record) (poc.Config, error) {
 	if err != nil {
 		return c, err
 	}
-	if err = c.Validate(); err != nil {
-		return c, err
-	}
 	if s.Display != "sdl" && s.Display != "none" {
 		return c, fmt.Errorf("display must be sdl or none")
 	}
 	if s.SSHPort != 0 && (s.SSHPort < 1024 || s.SSHPort > 65535) {
 		return c, fmt.Errorf("ssh_port must be 0 (disabled) or 1024–65535")
+	}
+	return c, nil
+}
+func (d *Driver) checkSettings(r Record) (poc.Config, error) {
+	c, err := d.loadSettings(r)
+	if err != nil {
+		return c, err
+	}
+	if err := c.Validate(); err != nil {
+		return c, err
 	}
 	_, err = poc.BuildPlan(c, r.options(d.root))
 	return c, err
@@ -179,12 +181,15 @@ func (d *Driver) Create(ctx context.Context, req CreateRequest) (string, error) 
 	if err = writeExclusive(filepath.Join(dir, ".reims-go-driver"), []byte(ID)); err != nil {
 		return "", err
 	}
-	c, err := d.checkSettings(r)
+	c, err := d.loadSettings(r)
 	if err != nil {
 		return "", err
 	}
-	_, err = poc.Prepare(ctx, c, r.options(d.root), d.services.Runner, io.Discard)
+	logPath, err := poc.Prepare(ctx, c, r.options(d.root), d.services.Runner, io.Discard)
 	if err != nil {
+		if logPath != "" {
+			return dir, fmt.Errorf("VM preparation failed (log %s): %w", logPath, err)
+		}
 		return dir, err
 	}
 	r.Prepared = true
@@ -487,12 +492,15 @@ func (d *Driver) start(ctx context.Context, name string) error {
 	if err := d.checkPortReservation(r); err != nil {
 		return err
 	}
-	c, err := d.checkSettings(r)
+	c, err := d.loadSettings(r)
 	if err != nil {
 		return err
 	}
 	p, logPath, err := poc.PreparePlan(ctx, c, r.options(d.root), d.services.Runner, io.Discard)
 	if err != nil {
+		if logPath != "" {
+			return fmt.Errorf("VM preparation failed (log %s): %w", logPath, err)
+		}
 		return err
 	}
 	if !r.Prepared {
@@ -527,10 +535,16 @@ func (d *Driver) start(ctx context.Context, name string) error {
 		}
 	}
 	r.Lease = &Lease{Authority: d.services.Authority, Socket: socket}
+	if r.Settings.Display == "sdl" {
+		r.Lease.DisplayName = displayName(r.Name)
+	}
 	if err := d.save(r); err != nil {
 		return err
 	}
 	args := append([]string(nil), p.QEMU.Args...)
+	if r.Settings.Display == "sdl" {
+		args = append(args, "-name", r.Lease.DisplayName)
+	}
 	for i := 0; i+1 < len(args); i++ {
 		if args[i] == "-netdev" && r.Settings.SSHPort != 0 {
 			args[i+1] += fmt.Sprintf(",hostfwd=tcp:127.0.0.1:%d-:22", r.Settings.SSHPort)
@@ -572,7 +586,7 @@ func (d *Driver) start(ctx context.Context, name string) error {
 				}
 			}
 		}
-		return err
+		return fmt.Errorf("host VM launch failed (log %s): %w", logPath, err)
 	}
 	r.Lease.PID = pid
 	identity, _, identityErr := d.services.ProcessIdentity(pid)
@@ -585,8 +599,8 @@ func (d *Driver) start(ctx context.Context, name string) error {
 	}
 	d.appendLog(logPath, "host owns VMRef %s/%s pid=%d", ID, name, pid)
 	if err := d.ready(ctx, r); err != nil {
-		d.appendLog(logPath, "QMP startup failed; VM kept under host authority: %v", err)
-		return err
+		d.appendLog(logPath, "VM startup readiness failed; VM kept under host authority: %v", err)
+		return fmt.Errorf("VM startup readiness failed (pid %d; log %s): %w", pid, logPath, err)
 	}
 	return nil
 }
@@ -609,7 +623,7 @@ func (d *Driver) ready(ctx context.Context, r Record) error {
 	if status != "running" {
 		return fmt.Errorf("QMP startup state %q; VM retained, use explicit force stop if needed", status)
 	}
-	return nil
+	return d.restoreDisplay(ctx, r)
 }
 func qemuEscape(s string) string { return strings.ReplaceAll(s, ",", ",,") }
 func (d *Driver) appendLog(path, format string, args ...any) {

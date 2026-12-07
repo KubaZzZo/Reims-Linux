@@ -94,6 +94,10 @@ func InspectProcess(pid int) (string, bool, error) {
 		return "", false, err
 	}
 	defer syscall.CloseHandle(h)
+	return inspectProcessHandle(pid, h)
+}
+
+func inspectProcessHandle(pid int, h syscall.Handle) (string, bool, error) {
 	var code uint32
 	if err := syscall.GetExitCodeProcess(h, &code); err != nil {
 		return "", false, err

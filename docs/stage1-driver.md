@@ -1,6 +1,6 @@
 # 阶段 1 外部 Linux 客体驱动
 
-源码提供 Windows x64 L3 Sidecar、清单与基础 VM 管理，采用 `community.reims-linux` 插件和 `community.driver.reims-linux` 驱动标识。运行时为 `external`，不修改 Reims-Go macOS 路径，不接管阶段 0 目录。阶段 1 源码开发已获准开始；GPU、物理键盘、Ubuntu 图形安装和真实 WHPX 生命周期仍待操作者验收。
+源码提供 Windows x64 L3 Sidecar、清单与基础 VM 管理，采用 `community.reims-linux` 插件和 `community.driver.reims-linux` 驱动标识，运行时为 `external`。当前已通过 Ubuntu ISO 启动和已安装客体冷启动的[桌面真机验证](#桌面真机验证)。
 
 ## 固定来源与构建
 
@@ -45,7 +45,7 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 
 在插件私有数据根准备 `runtime.json`，结构沿用[阶段 0 文档](poc-cli.md)和已有两个 profile 模板。所有 EXE、固件、可选 ROM 目录都是经过校验的绝对路径；两个 EXE 与固件模板固定 SHA-256 和实际 QEMU 数字版本。该 JSON 不含密钥。也可通过创建 schema 的 `runtime_config` 指定外部绝对 JSON 路径；空值选择私有数据根内的默认文件。运行时和 ISO 输入必须在 VM 目录之外。
 
-启动前复用 PoC `PreparePlan`：重新验证运行时哈希和版本、WHPX/SDL/GPU 静态声明、固件身份、独立 QCOW2 头和 `qemu-img info`，直接返回这次准备所验证的启动参数，避免准备后为了重建参数再次读取整个 ISO。combined 固件使用每台 VM 的可写副本，split 使用固定只读 CODE 和独立 VARS。保留 USB xHCI、`usb-tablet` 与 `usb-kbd`。新 VM 可以先创建未安装空盘；手动安装建议在桌面创建时就填好 ISO，因为固定宿主尚无通用的 Linux 后续介质附加界面。已经完成准备的 VM 若磁盘丢失会拒绝重建，防止把丢盘错误伪装成新空盘。
+启动前复用 PoC `PreparePlan`：先解析运行时配置与设置，再在 VM `.lock` 内验证运行时哈希、ISO 期望摘要与 ISO9660 标识、版本、WHPX/SDL/GPU 静态声明、固件身份、独立 QCOW2 头和 `qemu-img info`。启动参数直接使用本次锁内准备返回的计划；一次停止状态的 Start 只计算一次 ISO 摘要，不复用其他请求的校验结果。combined 固件使用每台 VM 的可写副本，split 使用固定只读 CODE 和独立 VARS。保留 USB xHCI、`usb-tablet` 与 `usb-kbd`。新 VM 可以先创建未安装空盘；手动安装建议在桌面创建时就填好 ISO，因为固定宿主尚无通用的 Linux 后续介质附加界面。已经完成准备的 VM 若磁盘丢失会拒绝重建，防止把丢盘错误伪装成新空盘；该要求在锁内验证和实际创建分支都生效，包括磁盘在运行时探测期间消失的情况。
 
 注册表为 `driver.json`、独立所有权令牌 `.reims-linux-owner` 以及宿主 `.reims-go-driver` 标记；每次写注册表先同步临时文件，再原子替换。PoC `vm.json` 保留固件身份。已有注册表损坏、外来标记、链接、重定向目录、多硬链接可写文件均拒绝。插件实例持有操作系统文件锁，崩溃自动释放；磁盘准备另外沿用 PoC `.lock`，中断遗留锁要求人工核查。
 
@@ -53,7 +53,7 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 
 ## 命令与设置
 
-**日常运行使用同一个常驻桌面进程。** 开发链接并准备 `runtime.json` 后，用下面的单参数形式启动同一数据根的桌面；这里必须是 `--data-root=<path>`，空格分隔的 `--data-root <path>` 是 CLI 形式。下面命令由操作者在准备好验收环境后执行，本次审查未打开桌面或真实 QEMU。
+**日常运行使用同一个常驻桌面进程。** 开发链接并准备 `runtime.json` 后，用单参数形式 `--data-root=<path>` 启动同一数据根的桌面。CLI 使用空格分隔的 `--data-root <path>`。
 
 ```powershell
 & $hostExe "--data-root=$hostRoot"
@@ -118,6 +118,12 @@ ISO 附加要求绝对路径、官方期望 SHA-256、非空普通文件、`.iso
 
 显示可选 `sdl` 或 `none`。网络固定用户态 NAT；SSH 转发默认禁用，显式端口范围 1024–65535，并固定为 `127.0.0.1:<port>-:22`。插件注册表中端口唯一，启动前检查外部占用；检查与 QEMU 绑定间仍有 OS 竞争窗口，实际绑定失败会在 QMP 就绪检查中显式报错。不会安装 SSH 服务，也不会探测凭证或把端口存在当作客体就绪。
 
+固定宿主 `f080c63` 的 Windows VM spawn 使用 `HideWindow=true`；协调会话在真实 WINQ Alpha10 进程上观察到首个 SDL 窗口也被隐藏，宿主只枚举可见窗口的聚焦逻辑因而找不到客体窗口。插件为新启动的 `display=sdl` 进程传入 `-name reims-linux-<VM名>`，安全 ASCII 名称不含 QEMU 选项分隔符，并将此名称记录在本次宿主管理租约的可选 `display_name` 字段。QMP `query-status=running` 后再次按 VMRef 确认宿主管理状态，再最多等待三秒恢复首个显示；失败返回诊断与 `run-*.log` 路径，进程与租约保留，下一次 Start 重试同一进程。
+
+窗口标题依据 [WINQ QEMU 固定源码 `2ce303cf` 的 `ui/sdl2.c`](https://github.com/cmspam/winq-emu-qemu/blob/2ce303cfbbc8b0e4a7a3c66e27a094a980426d73/ui/sdl2.c)：`sdl_update_caption` 使用 `QEMU (%s-%d)%s`，显示编号来自 `scon->idx`。该提交为 Alpha10 发布时已存在的 QEMU 源码，发布说明固定 QEMU 11.0.0；标题规则另与协调会话命名 PoC 的 `QEMU (Ubuntu input test virgl-0)` / `-1` 观察相符。源码没有用于绕过宿主 Win32 startup 隐藏状态的 SDL 显示选项，本次保留固定 EXE 与 Broker 入口。
+
+恢复使用 Win32 `EnumWindows`，只读取租约 PID 的窗口；要求持续持有的查询进程句柄仍存活、创建时间与租约完全一致、类名为 `SDL_app`、标题恰好为 `QEMU (reims-linux-<VM名>-0)`。仅对该隐藏首窗调用一次 `ShowWindowAsync(SW_SHOWNOACTIVATE)`，然后确认可见；不抢焦点、不恢复已最小化窗口、不揭露 `-1` 辅助控制台、不遍历其他进程或子进程树。已可见首窗保持原状，允许固定 SDL 的三种精确键盘捕获提示后缀；同一 PID 出现多个精确候选、进程退出或身份变化都拒绝恢复。`display=none` 不命名、不操作窗口；旧租约缺少 `display_name` 时保守跳过，须正常停止后再从新进程获得命名窗口。非 Windows 实现保持无窗口操作；这些保护不构成对同账户恶意进程的安全隔离。
+
 协议实现 `driver/list`、`show`、`validateCreate`、`create`、`validateSet`、`set`、`start`、`stop`（`force`）、`delete`（`keep_files`）、`phase`、`logs`。`logs.serial` 分别读取有界串口日志或准备/QEMU 日志。`driver/invokeAction` 支持 `restart` 和停止后的 `eject`；宿主 GUI 的通用重启本来就执行正常 Stop 后 Start，无需发明 `driver/restart`。对非空启动 intents、未知设置和动作均明确报错，未声明快照、克隆、扩容、挂起、Guest Tools、cloud-init、hosted、宿主 QMP 控制台或控制台输入能力。
 
 `host/vm.finishInstall` 自动移除运行中介质的路径尚未实现；请使用上面的正常关机、离线 `vm eject` 与重新打开桌面流程。不能把本插件的 `driver/invokeAction: restart` 描述为已经新增了宿主 CLI `vm restart` 子命令。
@@ -132,7 +138,9 @@ QEMU 只经 `SpawnVMProcessWithRef` 启动，查询和强停分别使用 `IsVMPr
 
 QMP 为 VM 私有目录的 `qmp.sock`，采用本地 AF_UNIX，不开放 TCP，也不暴露任意 QMP 执行接口。客户端验证 greeting、协商 `qmp_capabilities`、过滤异步事件、按请求 ID 核对回应，通过 `query-status` 检查启动就绪。正常停止发送 `system_powerdown`，等待宿主确认进程退出，默认 45 秒超时且**不自动强停**；显式 force 才调用宿主强停。QMP 错误保留宿主进程和租约，供用户明确决定后续动作。
 
-AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对于固定的运行时工作目录或 Sidecar 工作目录连接，不修改进程级 cwd。两种形式仍超长会明确要求缩短数据/运行时路径。QEMU Windows pipe 后端仅建立一次连接，不适合作为 Sidecar 恢复通道，故未采用。QMP 日志使用 QEMU `-D`，串口使用文件 chardev；启动准备日志含计划、探测证据与错误，宿主 spawn API 不提供 QEMU stderr 重定向，因此失败时部分 stderr 可能只出现在宿主诊断而非插件文件中。
+AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对于固定的运行时工作目录或 Sidecar 工作目录连接，不修改进程级 cwd。两种形式仍超长会明确要求缩短数据/运行时路径。QEMU Windows pipe 后端仅建立一次连接，不适合作为 Sidecar 恢复通道，故未采用。QMP 日志使用 QEMU `-D`，串口使用文件 chardev；启动准备日志在读取运行时及 ISO 前记录校验阶段，并保留计划、探测证据与错误。Create/Start 的准备、宿主 spawn 和首次 QMP 就绪错误会给出相应 `run-*.log` 路径；读取日志和诊断不会自动强停或清除不确定租约。
+
+**固定宿主存在 QEMU 早退诊断缺口。** 只读核对固定源码 `internal/plugin/broker.go` 的 `SpawnManagedVMProcessWithRef`：`exec.Cmd` 未设置 `Stdout`/`Stderr`，Go 会把这两个流接到空设备；退出协程也丢弃 `cmd.Wait()` 的错误，仅审计 EXIT 事件。因此 SDL、WHPX 或参数错误的 stderr 可能完全丢失，不能承诺可从宿主诊断找回，QEMU `-D` 也不保证包含启动错误。插件仍保留准确启动参数、spawn 结果和 QMP 失败信息；真实宿主与 WINQ 的早退表现由操作者另外对照验收。本次未修改宿主、未添加任意命令包装器，也未改变 VMRef 进程权威。
 
 **宿主整进程重启是当前契约限制。** 固定版本 Broker 的进程表只在内存中；Windows VM job 未设置 KILL_ON_JOB_CLOSE，VM 可能在宿主退出后继续运行。插件租约保存宿主父 PID 加进程创建时间，以及所启动 VM 进程的 PID/创建时间。Sidecar 同宿主重启可恢复；不同宿主实例遇到残留租约则报 `broken`，拒绝启动、删除、强停和配置修改。同一宿主若遗失 broker 表，插件仍核对原进程创建身份，原进程仍活着时拒绝清理；PID 被其他进程复用则不会误杀或接管。短命、相互独立的 CLI 进程不能组成可靠 VM 管理会话，操作员须使用常驻桌面宿主。真实宿主测试覆盖此保守拒绝，未假装宿主具有持久进程权威。
 
@@ -152,12 +160,26 @@ AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对�
 
 图形策略回归使用隔离合成运行时，覆盖 CLI 省略/显式 auto 的预览命令、WINQ 版本/CPU/irqchip/固件/display 条件、L3 默认创建与停机改模式后真正经过 Host 接口的 spawn 参数、已有显式模式保留、日志实际 mode、auto 缺少 GL 声明或启动失败时不重试 2D；真实宿主隔离测试也核对 `vm set --gpu auto` 的持久化。以上自动测试不启动真实 QEMU，人工交互结果仍以主会话记录为准。
 
-审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 validate/create/set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化；一次 Start 的前置设置校验与锁内 PreparePlan 各读取一次 ISO，已移除准备后仅为重建命令的第三次整盘读取。读取重用只限本次 PreparePlan 的返回参数，不改变文件哈希、QCOW2、固件或锁内验证保证。本次未进行用户已暂停的额外真实介质/摘要手测。
+审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 ValidateCreate、ValidateSet、Create、Set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化。Create 保留首次注册前的完整检查与注册后的锁内准备，删除两者之间冗余的一轮内容校验；ValidateCreate/ValidateSet 的验证强度保持不变。Start 则去掉 PreparePlan 前重复的完整检查，所有介质和运行时内容验证集中在锁内；不引入跨请求缓存，也不持久化“已验证”摘要。
+
+生命周期回归另外覆盖：已有 `.lock` 时先拒绝加锁，再在解锁后的新请求中拒绝变更的 ISO/运行时并保留错误日志；ISO、QEMU、qemu-img、固件在验证与启动之间变更时，独立请求反复重新验摘要；匹配摘要但缺少 ISO9660 标识、缺少期望摘要、带 backing 的磁盘、硬链接磁盘、外来所有权、固件身份不符和 VM 目录内运行时都阻止 spawn；运行时探测期间丢失已准备磁盘时不创建替代盘；新建磁盘失败后保留未完成记录，Start 可恢复，随后 Restart、正常 Stop、Eject、系统盘 Start 和显式强停均保留同一磁盘。锁顺序和探测期间丢盘两项已在 `e8658c0` 原实现上运行并确认失败，再用修复验证通过。以上使用隔离合成文件与 Host/Runner，不构成真实 Ubuntu 安装或 WHPX 性能验收。
+
+SDL 窗口回归覆盖精确首窗、`-1`、其他 VM/PID/类、通用标题、已停止标题、可见捕获提示、歧义候选、异步显示失败与超时；Start 用例核对 QMP 成功后才恢复、headless/旧租约跳过、创建身份缺失和宿主变化时拒绝、失败保留租约、重复启动不 respawn。Windows 原生测试在本测试进程内创建三个测试窗口，实际调用枚举和异步恢复 API，确认仅 `SDL_app` 精确 `-0` 首窗可见、`-1` 与其他类窗口保持隐藏、创建身份不符时不显示、重复恢复不激活已可见窗口。这些测试不操作现有 QEMU 或用户窗口；固定宿主桌面与真实 WINQ/Ubuntu 验收仍由协调会话完成。
 
 Windows 清理失败已用原测试重复复现：80 次执行中 3 次 `ERROR_DIR_NOT_EMPTY`；独立标准库诊断在 250 次文件写入/读取/关闭/删除中出现 10 次，失败瞬间可见本程序未创建的 `OVMF.FD.tmp`、`QEMU-IMG.EXE.tmp` 等，10ms 后重试均成功。这定位到 Windows 环境的短暂外部占用/目录项变化，未证明具体占用进程。Go 1.26 的 testing 清理仅重试访问拒绝和共享冲突，未包含该错误。`internal/testutil.TempDir` 在原 testing 清理前，仅对测试私有目录有界重试 Windows 5/32/145 错误，最多约两秒；持久错误仍令测试失败，框架清理和全部原断言保留。单元测试验证永久错误不被吞掉、重试有界，修复后原两项用例重复 100 次各自通过。
 
 `TestHostRegistrationAndCreate` 另外启动**真实 Reims-Go CLI**，使用独立临时 DataRoot、真正发行 Sidecar 和本项目合成 runtime EXE；验证宿主 pack、link、enable、握手、创建、列表、配置、删除与 `keep_files`。审查测试通过生产 Set 路径给停机的合成 VM 附加测试 ISO，再调用真正宿主 `vm eject`，核对 ISO/哈希为空与 phase normal；附加步骤是合成夹具设置，不宣称存在 CLI attach 标志。测试还让真实 Broker 启动只说 QMP 的合成子进程，检查后续新宿主拒绝接管/删除遗留租约，最后只清理该测试拥有的进程。既不启动现有 QEMU，也不操作 PoC 数据或安装器。
 
-本机实际宿主为协调会话提供的 `reims-go-v0.2.15-windows-amd64.exe`，公开协议包与固定提交相同的证据由协调会话核对。测试默认检测 `.debug/runs/stage1-host/` 中该文件；可通过 `REIMS_LINUX_HOST_EXE` 指向其他经过核验的宿主。缺失时明确 skip，当前机器提供宿主，因此本次确实执行。更强验收应使用固定提交构建的常驻桌面，完成 GUI schema 交互、真实 QEMU/WHPX/UEFI/USB 输入、Ubuntu 安装与冷启动、正常关机/重启/强停和并发 VM，仍不属于本次结果。
+测试默认检测 `.debug/runs/stage1-host/` 中的 `reims-go-v0.2.15-windows-amd64.exe`，也可通过 `REIMS_LINUX_HOST_EXE` 指向核验过的宿主。缺失时明确跳过。本轮全量检查使用 `v0.2.16-dev-f080c63` 执行了真实宿主集成测试。
+
+### 桌面真机验证
+
+在 Windows 11 x64 上使用 Reims-Go `v0.2.16-dev-f080c63`、WINQ-EMU Alpha 10（QEMU 11.0.0）、WHPX 内核中断开启、4 vCPU、4 GiB、VirGL SDL 和 split OVMF。现有 PoC 虚拟机通过 QMP 状态检查。L3 生命周期在独立的数据根中验证。
+
+- 桌面新建向导接受 Ubuntu 24.04.5.1 ISO 与发布方 SHA-256。插件启动后显示安装器语言选择页。主 SDL 窗口 `-0` 自动可见，辅助窗口 `-1` 保持隐藏，宿主的「显示窗口」可以使用。
+- 桌面关机使 Ubuntu Live 进入卸载介质提示，确认 QEMU 退出后通过 `vm eject` 清空 ISO 和摘要，宿主列表显示 `phase=normal`。客体还在等待移除介质时，正常关机可能超过驱动的 45 秒等待时间。
+- 将既有 Ubuntu 系统盘与 UEFI 变量盘的离线副本用于隔离测试实例，从桌面完成两次无 ISO 冷启动。两次均显示已安装的 Ubuntu 桌面，中间通过 Reims-Go 正常关机，宿主记录原进程退出及第二次启动的新 PID。
+
+使用同一张新空盘完成图形安装再冷启动、物理键盘、宿主重启菜单、并发 VM、磁盘持久化和客体渲染器仍待验证。
 
 源码依据：固定提交的 `docs/plugin-architecture.md`、`docs/architecture.md`、`docs/testing.md`；`internal/driver/driver.go`、`sidecar_driver.go` 与 `endpoints.go`；`internal/plugin/types.go`、`package.go`、`broker.go`、`sidecar.go`、`sidecarproc/vmjob_windows.go`；`internal/app/lifecycle_flow.go`；`internal/cli/cli.go`、`plugin.go`；公开 `pkg/pluginproto`、`pkg/pluginsdk`、`pkg/drivertest`，以及实际宿主测试夹具 `internal/testutil/fakedriver`。QEMU pipe 行为依据 [v10.0.0 char-pipe.c](https://github.com/qemu/qemu/blob/v10.0.0/chardev/char-pipe.c)，运行时 profile 的原始依据继续见阶段 0 文档。

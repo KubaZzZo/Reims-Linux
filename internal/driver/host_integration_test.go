@@ -188,7 +188,19 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 			_, _ = p.Wait()
 		}
 	})
-	hostRun("vm", "create", "--driver", ID, "--memory", "2G", "--disk-size", "16G", "--start", "orphan")
+	hostRun("vm", "create", "--driver", ID, "--memory", "2G", "--disk-size", "16G", "orphan")
+	// This fixture deliberately has no SDL display. Configure its supported
+	// headless mode through the normal stopped-VM settings path before launch.
+	setup, err = Open(private, Services{Host: setupHost, Authority: "fixture-settings", Runner: syntheticRunner{}, Dial: func(context.Context, string, int) (Control, error) { return readinessControl{status: "running"}, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = setup.Set(context.Background(), SetRequest{Name: "orphan", Changes: map[string]any{"display": "none"}})
+	closeErr = setup.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("configure headless synthetic runtime: %v %v", err, closeErr)
+	}
+	hostRun("vm", "start", "--driver", ID, "orphan")
 	bytes, err = os.ReadFile(recordPath)
 	if err != nil {
 		t.Fatal(err)

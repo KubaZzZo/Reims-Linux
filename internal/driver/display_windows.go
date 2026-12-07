@@ -1,0 +1,113 @@
+//go:build windows
+
+package driver
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"syscall"
+	"unsafe"
+)
+
+var displayUser32 = syscall.NewLazyDLL("user32.dll")
+var enumDisplayWindows = displayUser32.NewProc("EnumWindows")
+var displayWindowPID = displayUser32.NewProc("GetWindowThreadProcessId")
+var displayWindowClass = displayUser32.NewProc("GetClassNameW")
+var displayWindowText = displayUser32.NewProc("GetWindowTextW")
+var displayWindowVisible = displayUser32.NewProc("IsWindowVisible")
+var showDisplayWindowAsync = displayUser32.NewProc("ShowWindowAsync")
+
+func readDisplayWindow(hwnd uintptr) (displayWindow, bool) {
+	var pid uint32
+	thread, _, _ := displayWindowPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if thread == 0 {
+		return displayWindow{}, false
+	}
+	var class [256]uint16
+	n, _, _ := displayWindowClass.Call(hwnd, uintptr(unsafe.Pointer(&class[0])), uintptr(len(class)))
+	if n == 0 {
+		return displayWindow{}, false
+	}
+	var title [1024]uint16
+	n, _, _ = displayWindowText.Call(hwnd, uintptr(unsafe.Pointer(&title[0])), uintptr(len(title)))
+	if n == 0 {
+		return displayWindow{}, false
+	}
+	visible, _, _ := displayWindowVisible.Call(hwnd)
+	return displayWindow{handle: hwnd, pid: int(pid), class: syscall.UTF16ToString(class[:]), title: syscall.UTF16ToString(title[:]), visible: visible != 0}, true
+}
+
+// One callback for the process, rather than leaking a syscall callback on every
+// Start. EnumWindows invokes it synchronously; callers serialize the result.
+var displayEnumMu sync.Mutex
+var displayEnumEntries []displayWindow
+var displayEnumCallback = syscall.NewCallback(func(hwnd, targetPID uintptr) uintptr {
+	var pid uint32
+	displayWindowPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if uintptr(pid) == targetPID {
+		if w, ok := readDisplayWindow(hwnd); ok {
+			displayEnumEntries = append(displayEnumEntries, w)
+		}
+	}
+	return 1
+})
+
+func listDisplayWindows(pid int) ([]displayWindow, error) {
+	displayEnumMu.Lock()
+	defer displayEnumMu.Unlock()
+	displayEnumEntries = nil
+	ok, _, err := enumDisplayWindows.Call(displayEnumCallback, uintptr(pid))
+	entries := displayEnumEntries
+	displayEnumEntries = nil
+	if ok == 0 {
+		return nil, fmt.Errorf("EnumWindows: %v", err)
+	}
+	return entries, nil
+}
+
+func restoreSDLDisplay(ctx context.Context, target DisplayTarget) (string, error) {
+	if target.PID <= 0 || uint64(target.PID) > uint64(^uint32(0)) || target.ProcessIdentity == "" || target.Title == "" {
+		return "", fmt.Errorf("SDL recovery requires a recorded process and display identity")
+	}
+	// Retain the handle for the complete attempt. Never search a child process
+	// tree or fall back to title-only matching when the recorded process exits.
+	h, err := syscall.OpenProcess(0x1000, false, uint32(target.PID))
+	if err != nil {
+		return "", fmt.Errorf("SDL process identity unavailable: %w", err)
+	}
+	defer syscall.CloseHandle(h)
+	check := func() error {
+		identity, alive, err := inspectProcessHandle(target.PID, h)
+		if err != nil {
+			return fmt.Errorf("SDL process identity unavailable: %w", err)
+		}
+		if !alive || identity != target.ProcessIdentity {
+			return fmt.Errorf("SDL process exited or creation identity changed; refusing window recovery")
+		}
+		return nil
+	}
+	show := func(hwnd uintptr) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := check(); err != nil {
+			return err
+		}
+		w, ok := readDisplayWindow(hwnd)
+		if !ok || !primarySDLWindow(w, target) {
+			return fmt.Errorf("SDL window identity changed before reveal")
+		}
+		if w.visible {
+			return nil
+		}
+		// SW_SHOWNOACTIVATE. Do not call SetForegroundWindow, BringWindowToTop,
+		// AttachThreadInput, restore minimized windows, or change other displays.
+		okResult, _, err := showDisplayWindowAsync.Call(hwnd, 4)
+		if okResult == 0 {
+			return fmt.Errorf("ShowWindowAsync(SW_SHOWNOACTIVATE): %v", err)
+		}
+		return nil
+	}
+	return waitSDLDisplay(ctx, target, check, func() ([]displayWindow, error) { return listDisplayWindows(target.PID) }, show)
+}

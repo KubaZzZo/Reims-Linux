@@ -25,6 +25,9 @@ type Options struct {
 	DiskGiB   int
 	// AllowBlankDisk permits creating a new uninstalled disk without an ISO.
 	AllowBlankDisk bool
+	// RequireExistingDisk prevents an already prepared VM from being recreated
+	// if its disk disappears, including while probes run under the VM lock.
+	RequireExistingDisk bool
 }
 
 type Plan struct {
@@ -273,6 +276,11 @@ func vmIdentity(c Config) identity {
 }
 
 func validateExisting(p Plan, c Config, o Options) error {
+	if o.RequireExistingDisk {
+		if err := CheckWritableFile(filepath.Join(p.VMDir, "disk.qcow2")); err != nil {
+			return fmt.Errorf("prepared VM disk is missing or unsafe; refusing recreation: %w", err)
+		}
+	}
 	manifest := filepath.Join(p.VMDir, "vm.json")
 	_, err := managedFile(manifest)
 	if errors.Is(err, os.ErrNotExist) {
@@ -454,9 +462,11 @@ func launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer, p
 		}
 	}()
 	w := io.MultiWriter(f, out)
+	fmt.Fprintln(w, "Validating pinned runtime content under the VM lock")
 	if err = c.Validate(); err != nil {
 		return logPath, err
 	}
+	fmt.Fprintln(w, "Validating installation media and existing VM data under the VM lock")
 	p, err := BuildPlan(c, o)
 	if err != nil {
 		return logPath, err
@@ -487,6 +497,9 @@ func launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer, p
 	}
 	disk := filepath.Join(p.VMDir, "disk.qcow2")
 	if _, statErr := os.Lstat(disk); errors.Is(statErr, os.ErrNotExist) {
+		if o.RequireExistingDisk {
+			return logPath, fmt.Errorf("prepared VM disk is missing; refusing recreation: %w", statErr)
+		}
 		pending := p.CreateDisk.Args[3]
 		if err = newFile(pending, func(*os.File) error { return nil }); err != nil {
 			return logPath, err
