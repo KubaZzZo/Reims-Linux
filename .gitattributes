@@ -1,0 +1,2 @@
+# This guest-side script must remain executable by Linux Bash after Windows checkout.
+/scripts/stage0-guest.sh text eol=lf

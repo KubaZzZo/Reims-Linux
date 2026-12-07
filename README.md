@@ -20,4 +20,5 @@ go build -o .debug/runs/reims-poc.exe ./cmd/reims-poc
 - [开发进度](docs/progress.md)
 - [实机验证记录](docs/poc-results.md)
 - [阶段 0 CLI 使用说明](docs/poc-cli.md)
+- [阶段 0 验收工具与判定方法](docs/stage0-acceptance.md)
 - [阶段 1 外部 Linux 客体驱动](docs/stage1-driver.md)
