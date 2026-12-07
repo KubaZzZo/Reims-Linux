@@ -4,7 +4,7 @@
 
 QEMU 与 WHPX 可以作为 Windows 11 上的 CPU 虚拟化路线。本机 Windows 11 企业版 Build 26300 已启用 Windows Hypervisor Platform，并检测到运行中的 Hypervisor。固件虚拟化 WMI 字段同时返回 `false`，因此以 QEMU 成功创建并运行 WHPX 客体作为验收依据。GPU 为 RTX 4050 Laptop 和 Intel Iris Xe，OpenGL、Vulkan 和视频解码均需分别实测。
 
-优先检查 WINQ-EMU Alpha 10 的构建配套。QEMU 分支在 GitHub Releases 没有直接可下载的发布包，源代码需要配套 virglrenderer 和 MSYS2 UCRT64。首轮可先用已有发布资产的 qemu-virgl-whpx v0.0.5 验证 2D 与 VirGL，随后测试 WINQ-EMU。v0.0.5 发布资产未提供 GitHub digest，须记录独立计算的 SHA-256，发布前仍需核对资产与实际构建来源。 [WINQ-EMU QEMU 固定源码](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/README.md) · [VirGL 固定源码](https://github.com/droidbakers/qemu-virgl-whpx/blob/89ff44be20e7afc51c636ca427988e827c30bfcb/README.md) · [VirGL v0.0.5 资产](https://github.com/droidbakers/qemu-virgl-whpx/releases/tag/v0.0.5)
+首轮选用 WINQ-EMU Alpha 10，发布仓库提供带 SHA-256 的 NSIS 安装包，可直接解包获取 QEMU、配套 virglrenderer、SDL 与固件。自行构建需要匹配的 virglrenderer 与 MSYS2 UCRT64。qemu-virgl-whpx v0.0.5 可作为 VirGL 备选，该发布资产未提供独立摘要。两套构建的 CPU、WHPX 中断控制器和固件参数分别记录。运行时发布前核对实际构建提交、补丁、二进制摘要与许可。 [Alpha 10 发布资产](https://github.com/cmspam/winq-emu/releases/tag/alpha10) · [WINQ-EMU QEMU 源码](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/README.md) · [WINQ-EMU virglrenderer 源码](https://github.com/cmspam/winq-emu-virglrenderer/tree/e80354b8f5a0dedc62374b905a181874682659cc) · [VirGL v0.0.5 资产](https://github.com/droidbakers/qemu-virgl-whpx/releases/tag/v0.0.5)
 
 ## Reims-Go 接入
 
