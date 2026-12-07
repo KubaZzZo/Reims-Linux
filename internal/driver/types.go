@@ -35,6 +35,7 @@ type Services struct {
 	Dial            func(context.Context, string, int) (Control, error)
 	ShutdownTimeout time.Duration
 	ProcessIdentity func(int) (string, bool, error)
+	RestoreDisplay  func(context.Context, DisplayTarget) (string, error)
 }
 type Settings struct {
 	RuntimeConfig string `json:"runtime_config"`
@@ -52,6 +53,7 @@ type Lease struct {
 	Socket          string `json:"socket"`
 	PID             int    `json:"pid"`
 	ProcessIdentity string `json:"process_identity,omitempty"`
+	DisplayName     string `json:"display_name,omitempty"`
 }
 type Record struct {
 	Version  int      `json:"version"`
@@ -115,6 +117,9 @@ func (s *Services) defaults() {
 	}
 	if s.ProcessIdentity == nil {
 		s.ProcessIdentity = InspectProcess
+	}
+	if s.RestoreDisplay == nil {
+		s.RestoreDisplay = restoreSDLDisplay
 	}
 }
 func copyOutput(w io.Writer, format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }

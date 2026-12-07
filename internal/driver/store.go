@@ -150,6 +150,9 @@ func (d *Driver) load(name string) (Record, error) {
 	if r.Lease != nil && r.Lease.Socket != filepath.Join(dir, "qmp.sock") {
 		return r, fmt.Errorf("foreign QMP socket in registry")
 	}
+	if r.Lease != nil && r.Lease.DisplayName != "" && r.Lease.DisplayName != displayName(name) {
+		return r, fmt.Errorf("foreign SDL display name in registry")
+	}
 	b, err := os.ReadFile(filepath.Join(dir, ".reims-linux-owner"))
 	if err != nil || string(b) != r.Token {
 		return r, fmt.Errorf("VM ownership token mismatch")

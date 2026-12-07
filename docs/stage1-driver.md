@@ -118,6 +118,12 @@ ISO 附加要求绝对路径、官方期望 SHA-256、非空普通文件、`.iso
 
 显示可选 `sdl` 或 `none`。网络固定用户态 NAT；SSH 转发默认禁用，显式端口范围 1024–65535，并固定为 `127.0.0.1:<port>-:22`。插件注册表中端口唯一，启动前检查外部占用；检查与 QEMU 绑定间仍有 OS 竞争窗口，实际绑定失败会在 QMP 就绪检查中显式报错。不会安装 SSH 服务，也不会探测凭证或把端口存在当作客体就绪。
 
+固定宿主 `f080c63` 的 Windows VM spawn 使用 `HideWindow=true`；协调会话在真实 WINQ Alpha10 进程上观察到首个 SDL 窗口也被隐藏，宿主只枚举可见窗口的聚焦逻辑因而找不到客体窗口。插件为新启动的 `display=sdl` 进程传入 `-name reims-linux-<VM名>`，安全 ASCII 名称不含 QEMU 选项分隔符，并将此名称记录在本次宿主管理租约的可选 `display_name` 字段。QMP `query-status=running` 后再次按 VMRef 确认宿主管理状态，再最多等待三秒恢复首个显示；失败返回诊断与 `run-*.log` 路径，进程与租约保留，下一次 Start 重试同一进程。
+
+窗口标题依据 [WINQ QEMU 固定源码 `2ce303cf` 的 `ui/sdl2.c`](https://github.com/cmspam/winq-emu-qemu/blob/2ce303cfbbc8b0e4a7a3c66e27a094a980426d73/ui/sdl2.c)：`sdl_update_caption` 使用 `QEMU (%s-%d)%s`，显示编号来自 `scon->idx`。该提交为 Alpha10 发布时已存在的 QEMU 源码，发布说明固定 QEMU 11.0.0；标题规则另与协调会话命名 PoC 的 `QEMU (Ubuntu input test virgl-0)` / `-1` 观察相符。源码没有用于绕过宿主 Win32 startup 隐藏状态的 SDL 显示选项，本次保留固定 EXE 与 Broker 入口。
+
+恢复使用 Win32 `EnumWindows`，只读取租约 PID 的窗口；要求持续持有的查询进程句柄仍存活、创建时间与租约完全一致、类名为 `SDL_app`、标题恰好为 `QEMU (reims-linux-<VM名>-0)`。仅对该隐藏首窗调用一次 `ShowWindowAsync(SW_SHOWNOACTIVATE)`，然后确认可见；不抢焦点、不恢复已最小化窗口、不揭露 `-1` 辅助控制台、不遍历其他进程或子进程树。已可见首窗保持原状，允许固定 SDL 的三种精确键盘捕获提示后缀；同一 PID 出现多个精确候选、进程退出或身份变化都拒绝恢复。`display=none` 不命名、不操作窗口；旧租约缺少 `display_name` 时保守跳过，须正常停止后再从新进程获得命名窗口。非 Windows 实现保持无窗口操作；这些保护不构成对同账户恶意进程的安全隔离。
+
 协议实现 `driver/list`、`show`、`validateCreate`、`create`、`validateSet`、`set`、`start`、`stop`（`force`）、`delete`（`keep_files`）、`phase`、`logs`。`logs.serial` 分别读取有界串口日志或准备/QEMU 日志。`driver/invokeAction` 支持 `restart` 和停止后的 `eject`；宿主 GUI 的通用重启本来就执行正常 Stop 后 Start，无需发明 `driver/restart`。对非空启动 intents、未知设置和动作均明确报错，未声明快照、克隆、扩容、挂起、Guest Tools、cloud-init、hosted、宿主 QMP 控制台或控制台输入能力。
 
 `host/vm.finishInstall` 自动移除运行中介质的路径尚未实现；请使用上面的正常关机、离线 `vm eject` 与重新打开桌面流程。不能把本插件的 `driver/invokeAction: restart` 描述为已经新增了宿主 CLI `vm restart` 子命令。
@@ -157,6 +163,8 @@ AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对�
 审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 ValidateCreate、ValidateSet、Create、Set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化。Create 保留首次注册前的完整检查与注册后的锁内准备，删除两者之间冗余的一轮内容校验；ValidateCreate/ValidateSet 的验证强度保持不变。Start 则去掉 PreparePlan 前重复的完整检查，所有介质和运行时内容验证集中在锁内；不引入跨请求缓存，也不持久化“已验证”摘要。
 
 生命周期回归另外覆盖：已有 `.lock` 时先拒绝加锁，再在解锁后的新请求中拒绝变更的 ISO/运行时并保留错误日志；ISO、QEMU、qemu-img、固件在验证与启动之间变更时，独立请求反复重新验摘要；匹配摘要但缺少 ISO9660 标识、缺少期望摘要、带 backing 的磁盘、硬链接磁盘、外来所有权、固件身份不符和 VM 目录内运行时都阻止 spawn；运行时探测期间丢失已准备磁盘时不创建替代盘；新建磁盘失败后保留未完成记录，Start 可恢复，随后 Restart、正常 Stop、Eject、系统盘 Start 和显式强停均保留同一磁盘。锁顺序和探测期间丢盘两项已在 `e8658c0` 原实现上运行并确认失败，再用修复验证通过。以上使用隔离合成文件与 Host/Runner，不构成真实 Ubuntu 安装或 WHPX 性能验收。
+
+SDL 窗口回归覆盖精确首窗、`-1`、其他 VM/PID/类、通用标题、已停止标题、可见捕获提示、歧义候选、异步显示失败与超时；Start 用例核对 QMP 成功后才恢复、headless/旧租约跳过、创建身份缺失和宿主变化时拒绝、失败保留租约、重复启动不 respawn。Windows 原生测试在本测试进程内创建三个测试窗口，实际调用枚举和异步恢复 API，确认仅 `SDL_app` 精确 `-0` 首窗可见、`-1` 与其他类窗口保持隐藏、创建身份不符时不显示、重复恢复不激活已可见窗口。这些测试不操作现有 QEMU 或用户窗口；固定宿主桌面与真实 WINQ/Ubuntu 验收仍由协调会话完成。
 
 Windows 清理失败已用原测试重复复现：80 次执行中 3 次 `ERROR_DIR_NOT_EMPTY`；独立标准库诊断在 250 次文件写入/读取/关闭/删除中出现 10 次，失败瞬间可见本程序未创建的 `OVMF.FD.tmp`、`QEMU-IMG.EXE.tmp` 等，10ms 后重试均成功。这定位到 Windows 环境的短暂外部占用/目录项变化，未证明具体占用进程。Go 1.26 的 testing 清理仅重试访问拒绝和共享冲突，未包含该错误。`internal/testutil.TempDir` 在原 testing 清理前，仅对测试私有目录有界重试 Windows 5/32/145 错误，最多约两秒；持久错误仍令测试失败，框架清理和全部原断言保留。单元测试验证永久错误不被吞掉、重试有界，修复后原两项用例重复 100 次各自通过。
 

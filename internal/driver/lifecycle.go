@@ -535,10 +535,16 @@ func (d *Driver) start(ctx context.Context, name string) error {
 		}
 	}
 	r.Lease = &Lease{Authority: d.services.Authority, Socket: socket}
+	if r.Settings.Display == "sdl" {
+		r.Lease.DisplayName = displayName(r.Name)
+	}
 	if err := d.save(r); err != nil {
 		return err
 	}
 	args := append([]string(nil), p.QEMU.Args...)
+	if r.Settings.Display == "sdl" {
+		args = append(args, "-name", r.Lease.DisplayName)
+	}
 	for i := 0; i+1 < len(args); i++ {
 		if args[i] == "-netdev" && r.Settings.SSHPort != 0 {
 			args[i+1] += fmt.Sprintf(",hostfwd=tcp:127.0.0.1:%d-:22", r.Settings.SSHPort)
@@ -593,8 +599,8 @@ func (d *Driver) start(ctx context.Context, name string) error {
 	}
 	d.appendLog(logPath, "host owns VMRef %s/%s pid=%d", ID, name, pid)
 	if err := d.ready(ctx, r); err != nil {
-		d.appendLog(logPath, "QMP startup failed; VM kept under host authority: %v", err)
-		return fmt.Errorf("QMP startup failed (pid %d; log %s): %w", pid, logPath, err)
+		d.appendLog(logPath, "VM startup readiness failed; VM kept under host authority: %v", err)
+		return fmt.Errorf("VM startup readiness failed (pid %d; log %s): %w", pid, logPath, err)
 	}
 	return nil
 }
@@ -617,7 +623,7 @@ func (d *Driver) ready(ctx context.Context, r Record) error {
 	if status != "running" {
 		return fmt.Errorf("QMP startup state %q; VM retained, use explicit force stop if needed", status)
 	}
-	return nil
+	return d.restoreDisplay(ctx, r)
 }
 func qemuEscape(s string) string { return strings.ReplaceAll(s, ",", ",,") }
 func (d *Driver) appendLog(path, format string, args ...any) {

@@ -656,7 +656,7 @@ func fixture(t *testing.T) (*Driver, *testHost, CreateRequest) {
 	h := &testHost{running: map[string]bool{}}
 	services := Services{Host: h, Runner: syntheticRunner{}, Authority: "synthetic-host:1", ShutdownTimeout: 30 * time.Millisecond, Dial: func(_ context.Context, path string, _ int) (Control, error) {
 		return testControl{host: h, name: filepath.Base(filepath.Dir(path))}, nil
-	}, ProcessIdentity: func(int) (string, bool, error) { return "", false, nil }}
+	}, ProcessIdentity: func(int) (string, bool, error) { return "synthetic-creation-identity", false, nil }, RestoreDisplay: func(context.Context, DisplayTarget) (string, error) { return "synthetic display; unchanged", nil }}
 	d, err := Open(filepath.Join(root, "private"), services)
 	if err != nil {
 		t.Fatal(err)
