@@ -177,6 +177,34 @@ func TestArgumentPlanAndLiteralWindowsPaths(t *testing.T) {
 	}
 }
 
+func TestPlanUSBKeyboardAndTablet(t *testing.T) {
+	c, o := fixture(t)
+	c.Profile, c.CPU, c.IRQChip = "winq-emu-alpha10", "host", "off"
+	for _, mode := range []string{"2d", "virgl", "venus"} {
+		t.Run(mode, func(t *testing.T) {
+			o.Mode = mode
+			p, err := BuildPlan(c, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			devices := map[string]int{}
+			for i, arg := range p.QEMU.Args {
+				if arg == "-device" && i+1 < len(p.QEMU.Args) {
+					devices[p.QEMU.Args[i+1]]++
+				}
+				if arg == "-nodefaults" || strings.Contains(arg, "i8042=off") {
+					t.Fatal("default PS/2 controller disabled:", p.QEMU.Args)
+				}
+			}
+			for _, device := range []string{"qemu-xhci,id=xhci", "usb-tablet,bus=xhci.0", "usb-kbd,bus=xhci.0"} {
+				if devices[device] != 1 {
+					t.Errorf("want one %s, got %d", device, devices[device])
+				}
+			}
+		})
+	}
+}
+
 func TestProfilesAndModes(t *testing.T) {
 	c, o := fixture(t)
 	o.Mode = "virgl"

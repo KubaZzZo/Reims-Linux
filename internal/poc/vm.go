@@ -146,7 +146,9 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 	if o.Mode == "venus" {
 		device, display = "virtio-vga-gl,blob=on,hostmem=4G,venus=on", "sdl,gl=on"
 	}
-	args = append(args, "-device", device, "-display", display, "-device", "qemu-xhci,id=xhci", "-device", "usb-tablet,bus=xhci.0", "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0", "-monitor", "none", "-serial", "none")
+	// Route guest keyboard input through USB HID alongside the absolute pointer,
+	// retaining q35's default PS/2 controller for firmware compatibility.
+	args = append(args, "-device", device, "-display", display, "-device", "qemu-xhci,id=xhci", "-device", "usb-tablet,bus=xhci.0", "-device", "usb-kbd,bus=xhci.0", "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0", "-monitor", "none", "-serial", "none")
 	p.QEMU = Command{c.QEMU, args}
 	if err := validateExisting(p, c, o); err != nil {
 		return Plan{}, err
