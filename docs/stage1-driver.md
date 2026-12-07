@@ -1,6 +1,6 @@
 # 阶段 1 外部 Linux 客体驱动
 
-源码提供 Windows x64 L3 Sidecar、清单与基础 VM 管理，采用 `community.reims-linux` 插件和 `community.driver.reims-linux` 驱动标识。运行时为 `external`，不修改 Reims-Go macOS 路径，不接管阶段 0 目录。阶段 1 源码开发已获准开始；GPU、物理键盘、Ubuntu 图形安装和真实 WHPX 生命周期仍待操作者验收。
+源码提供 Windows x64 L3 Sidecar、清单与基础 VM 管理，采用 `community.reims-linux` 插件和 `community.driver.reims-linux` 驱动标识，运行时为 `external`。当前已通过 Ubuntu ISO 启动和已安装客体冷启动的[桌面真机验证](#桌面真机验证)。
 
 ## 固定来源与构建
 
@@ -53,7 +53,7 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 
 ## 命令与设置
 
-**日常运行使用同一个常驻桌面进程。** 开发链接并准备 `runtime.json` 后，用下面的单参数形式启动同一数据根的桌面；这里必须是 `--data-root=<path>`，空格分隔的 `--data-root <path>` 是 CLI 形式。下面命令由操作者在准备好验收环境后执行，本次审查未打开桌面或真实 QEMU。
+**日常运行使用同一个常驻桌面进程。** 开发链接并准备 `runtime.json` 后，用单参数形式 `--data-root=<path>` 启动同一数据根的桌面。CLI 使用空格分隔的 `--data-root <path>`。
 
 ```powershell
 & $hostExe "--data-root=$hostRoot"
@@ -170,6 +170,16 @@ Windows 清理失败已用原测试重复复现：80 次执行中 3 次 `ERROR_D
 
 `TestHostRegistrationAndCreate` 另外启动**真实 Reims-Go CLI**，使用独立临时 DataRoot、真正发行 Sidecar 和本项目合成 runtime EXE；验证宿主 pack、link、enable、握手、创建、列表、配置、删除与 `keep_files`。审查测试通过生产 Set 路径给停机的合成 VM 附加测试 ISO，再调用真正宿主 `vm eject`，核对 ISO/哈希为空与 phase normal；附加步骤是合成夹具设置，不宣称存在 CLI attach 标志。测试还让真实 Broker 启动只说 QMP 的合成子进程，检查后续新宿主拒绝接管/删除遗留租约，最后只清理该测试拥有的进程。既不启动现有 QEMU，也不操作 PoC 数据或安装器。
 
-本机实际宿主为协调会话提供的 `reims-go-v0.2.15-windows-amd64.exe`，公开协议包与固定提交相同的证据由协调会话核对。测试默认检测 `.debug/runs/stage1-host/` 中该文件；可通过 `REIMS_LINUX_HOST_EXE` 指向其他经过核验的宿主。缺失时明确 skip，当前机器提供宿主，因此本次确实执行。更强验收应使用固定提交构建的常驻桌面，完成 GUI schema 交互、真实 QEMU/WHPX/UEFI/USB 输入、Ubuntu 安装与冷启动、正常关机/重启/强停和并发 VM，仍不属于本次结果。
+测试默认检测 `.debug/runs/stage1-host/` 中的 `reims-go-v0.2.15-windows-amd64.exe`，也可通过 `REIMS_LINUX_HOST_EXE` 指向核验过的宿主。缺失时明确跳过。本轮全量检查使用 `v0.2.16-dev-f080c63` 执行了真实宿主集成测试。
+
+### 桌面真机验证
+
+在 Windows 11 x64 上使用 Reims-Go `v0.2.16-dev-f080c63`、WINQ-EMU Alpha 10（QEMU 11.0.0）、WHPX 内核中断开启、4 vCPU、4 GiB、VirGL SDL 和 split OVMF。现有 PoC 虚拟机通过 QMP 状态检查。L3 生命周期在独立的数据根中验证。
+
+- 桌面新建向导接受 Ubuntu 24.04.5.1 ISO 与发布方 SHA-256。插件启动后显示安装器语言选择页。主 SDL 窗口 `-0` 自动可见，辅助窗口 `-1` 保持隐藏，宿主的「显示窗口」可以使用。
+- 桌面关机使 Ubuntu Live 进入卸载介质提示，确认 QEMU 退出后通过 `vm eject` 清空 ISO 和摘要，宿主列表显示 `phase=normal`。客体还在等待移除介质时，正常关机可能超过驱动的 45 秒等待时间。
+- 将既有 Ubuntu 系统盘与 UEFI 变量盘的离线副本用于隔离测试实例，从桌面完成两次无 ISO 冷启动。两次均显示已安装的 Ubuntu 桌面，中间通过 Reims-Go 正常关机，宿主记录原进程退出及第二次启动的新 PID。
+
+使用同一张新空盘完成图形安装再冷启动、物理键盘、宿主重启菜单、并发 VM、磁盘持久化和客体渲染器仍待验证。
 
 源码依据：固定提交的 `docs/plugin-architecture.md`、`docs/architecture.md`、`docs/testing.md`；`internal/driver/driver.go`、`sidecar_driver.go` 与 `endpoints.go`；`internal/plugin/types.go`、`package.go`、`broker.go`、`sidecar.go`、`sidecarproc/vmjob_windows.go`；`internal/app/lifecycle_flow.go`；`internal/cli/cli.go`、`plugin.go`；公开 `pkg/pluginproto`、`pkg/pluginsdk`、`pkg/drivertest`，以及实际宿主测试夹具 `internal/testutil/fakedriver`。QEMU pipe 行为依据 [v10.0.0 char-pipe.c](https://github.com/qemu/qemu/blob/v10.0.0/chardev/char-pipe.c)，运行时 profile 的原始依据继续见阶段 0 文档。
