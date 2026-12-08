@@ -157,4 +157,4 @@ QEMU 以前台方式运行。正常关机应在客体里操作；Ctrl+C 会取�
 - [同提交 xHCI 端口](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/hw/usb/hcd-xhci.c#L3341)与 [USB 端口分配](https://github.com/awemorris/qemu-win32-vulkan/blob/4dd4da5f15e6c105156c10fa1990c06191b2d324/hw/usb/bus.c#L391)：默认四组 USB 2/3 端口，未指定 `port` 时各自占用空闲端口，可在同一总线上附加平板和键盘。以上是固定源码依据，不代替发布二进制与客体的实测。
 - [QEMU v10.0.0 pc_sysfw.c](https://github.com/qemu/qemu/blob/v10.0.0/hw/i386/pc_sysfw.c)：`pflash0/pflash1` 属性和连续闪存映射，为单镜像及 split 映射的代码依据。
 
-主会话需要使用经核验的真实二进制另行验收：两个 profile 的实际参数解析及 ROM 查找、WHPX 客体执行、2D 桌面、完整安装和 ISO 拔除冷启动、磁盘与 UEFI 变量持久化、重启关机；分别检查 VirGL/Venus 的客体渲染器及宿主 GPU 负载，识别 llvmpipe/lavapipe 等软件渲染。视频硬解和 VMware 基线仍需独立验收。测试通过只证明本工具的编排和防覆盖行为。
+使用经核验的真实二进制检查运行时参数、WHPX 客体、桌面、安装冷启动、磁盘与 UEFI 持久化和启停。VirGL 和 Venus 分别检查客体渲染器、宿主 GPU 负载与软件回退，视频硬解单独验证。当前覆盖范围见[实机记录](poc-results.md)。自动测试覆盖工具的编排和防覆盖行为。
