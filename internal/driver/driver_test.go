@@ -654,7 +654,7 @@ func fixture(t *testing.T) (*Driver, *testHost, CreateRequest) {
 	b, _ := json.Marshal(c)
 	config, _ := write("runtime.json", b)
 	h := &testHost{running: map[string]bool{}}
-	services := Services{Host: h, Runner: syntheticRunner{}, Authority: "synthetic-host:1", ShutdownTimeout: 30 * time.Millisecond, Dial: func(_ context.Context, path string, _ int) (Control, error) {
+	services := Services{Host: h, Runner: syntheticRunner{}, Authority: "synthetic-host:1", ShutdownTimeout: 30 * time.Millisecond, BootGrace: -1, Dial: func(_ context.Context, path string, _ int) (Control, error) {
 		return testControl{host: h, name: filepath.Base(filepath.Dir(path))}, nil
 	}, ProcessIdentity: func(int) (string, bool, error) { return "synthetic-creation-identity", false, nil }, RestoreDisplay: func(context.Context, DisplayTarget) (string, error) { return "synthetic display; unchanged", nil }}
 	d, err := Open(filepath.Join(root, "private"), services)
@@ -946,10 +946,10 @@ func TestMissingPreparedDiskAndReentrantList(t *testing.T) {
 	if _, err := d.Create(ctx, req); err != nil {
 		t.Fatal(err)
 	}
-	d.mu.Lock()
-	if _, err := d.List(ctx); err == nil {
+	d.mu.lockFor(req.Name)
+	if vms, err := d.List(ctx); err != nil || len(vms) != 1 || vms[0].State == "stopped" {
 		d.mu.Unlock()
-		t.Fatal("reentrant list should return busy without waiting")
+		t.Fatalf("reentrant list must return coherent non-idle inventory: %+v %v", vms, err)
 	}
 	d.mu.Unlock()
 	dir, _ := d.dir(req.Name)

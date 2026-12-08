@@ -34,6 +34,9 @@ type Services struct {
 	Authority       string
 	Dial            func(context.Context, string, int) (Control, error)
 	ShutdownTimeout time.Duration
+	// BootGrace mitigates an early ACPI press before guest power-key handling
+	// is ready. Zero selects 90s; negative is for injected test services.
+	BootGrace       time.Duration
 	ProcessIdentity func(int) (string, bool, error)
 	RestoreDisplay  func(context.Context, DisplayTarget) (string, error)
 }
@@ -49,11 +52,12 @@ type Settings struct {
 	SSHPort       int    `json:"ssh_port"`
 }
 type Lease struct {
-	Authority       string `json:"authority"`
-	Socket          string `json:"socket"`
-	PID             int    `json:"pid"`
-	ProcessIdentity string `json:"process_identity,omitempty"`
-	DisplayName     string `json:"display_name,omitempty"`
+	Authority       string    `json:"authority"`
+	Socket          string    `json:"socket"`
+	PID             int       `json:"pid"`
+	ProcessIdentity string    `json:"process_identity,omitempty"`
+	DisplayName     string    `json:"display_name,omitempty"`
+	LaunchedAt      time.Time `json:"launched_at,omitzero"`
 }
 type Record struct {
 	Version  int      `json:"version"`
@@ -114,6 +118,9 @@ func (s *Services) defaults() {
 	}
 	if s.ShutdownTimeout == 0 {
 		s.ShutdownTimeout = 45 * time.Second
+	}
+	if s.BootGrace == 0 {
+		s.BootGrace = 90 * time.Second
 	}
 	if s.ProcessIdentity == nil {
 		s.ProcessIdentity = InspectProcess

@@ -108,7 +108,7 @@ func (d *Driver) checkSettings(r Record) (poc.Config, error) {
 	if err != nil {
 		return c, err
 	}
-	if err := c.Validate(); err != nil {
+	if err := d.validateRuntime(&c); err != nil {
 		return c, err
 	}
 	_, err = poc.BuildPlan(c, r.options(d.root))
@@ -158,7 +158,7 @@ func (d *Driver) ValidateCreate(ctx context.Context, req CreateRequest) []Issue 
 	return issue(err)
 }
 func (d *Driver) Create(ctx context.Context, req CreateRequest) (string, error) {
-	d.mu.Lock()
+	d.mu.lockCreate(req.Name, safeName.MatchString(req.Name) && !reserved.MatchString(req.Name))
 	defer d.mu.Unlock()
 	r, err := d.createRecord(req)
 	if err != nil {
@@ -169,7 +169,7 @@ func (d *Driver) Create(ctx context.Context, req CreateRequest) (string, error) 
 		return "", err
 	}
 	dir, _ := d.dir(r.Name)
-	if err = os.Mkdir(dir, 0700); err != nil {
+	if err = d.createInventoryDir(dir, r); err != nil {
 		return "", err
 	}
 	if err = writeExclusive(filepath.Join(dir, ".reims-linux-owner"), []byte(r.Token)); err != nil {
@@ -307,6 +307,9 @@ func (d *Driver) running(ctx context.Context, r *Record) (bool, error) {
 		return false, fmt.Errorf("host authority changed with an outstanding VM lease; verify old process exit before offline recovery")
 	}
 	running, err := d.services.Host.IsVMProcessRunningByRef(ctx, ref(r.Name))
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return false, ctxErr
+	}
 	if err != nil {
 		return false, err
 	}
@@ -372,10 +375,23 @@ func (d *Driver) show(ctx context.Context, name string) (VMInfo, error) {
 	}
 	if run {
 		v.State = "running"
-		if r.Lease.PID > 0 {
-			pid := r.Lease.PID
-			v.PID = &pid
+		if r.Lease.PID <= 0 {
+			v.DriverData["qmp_error"] = "running VM job has no confirmed process identity; preserving pending lease"
+			return v, nil
 		}
+		identity, alive, identityErr := d.services.ProcessIdentity(r.Lease.PID)
+		if identityErr != nil || !alive || r.Lease.ProcessIdentity == "" || identity != r.Lease.ProcessIdentity {
+			// The broker may still own children after QEMU exits, or the
+			// parent PID may already identify an unrelated process. Keep
+			// the job busy but never publish that PID or probe its QMP.
+			v.DriverData["qmp_error"] = "recorded process identity unavailable or exited; broker may still own VM job children"
+			if identityErr != nil {
+				v.DriverData["qmp_error"] = fmt.Sprintf("recorded process identity unavailable: %v", identityErr)
+			}
+			return v, nil
+		}
+		pid := r.Lease.PID
+		v.PID = &pid
 		qctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		ctl, err := d.services.Dial(qctx, r.Lease.Socket, r.Lease.PID)
 		if err == nil {
@@ -399,30 +415,6 @@ func (d *Driver) Show(ctx context.Context, name string) (VMInfo, error) {
 	defer d.mu.Unlock()
 	return d.show(ctx, name)
 }
-func (d *Driver) List(ctx context.Context) ([]VMInfo, error) {
-	// The host authorizes spawn/stop by Registry.Info, which synchronously
-	// re-enters driver/list via PluginInUseChecker. Never wait on a lifecycle
-	// operation here: an explicit busy error makes that checker fail closed
-	// without deadlocking the reverse Host API call that owns the mutex.
-	if !d.mu.TryLock() {
-		return nil, fmt.Errorf("VM operation in progress; inventory temporarily unavailable")
-	}
-	defer d.mu.Unlock()
-	names, err := d.names()
-	if err != nil {
-		return nil, err
-	}
-	vms := make([]VMInfo, 0, len(names))
-	for _, name := range names {
-		v, err := d.show(ctx, name)
-		if err != nil {
-			return nil, err
-		}
-		vms = append(vms, v)
-	}
-	return vms, nil
-}
-
 func (d *Driver) setRecord(ctx context.Context, req SetRequest) (Record, error) {
 	r, err := d.load(req.Name)
 	if err != nil {
@@ -461,7 +453,7 @@ func (d *Driver) ValidateSet(ctx context.Context, req SetRequest) []Issue {
 	return issue(err)
 }
 func (d *Driver) Set(ctx context.Context, req SetRequest) error {
-	d.mu.Lock()
+	d.mu.lockFor(req.Name)
 	defer d.mu.Unlock()
 	r, err := d.setRecord(ctx, req)
 	if err != nil {
@@ -471,7 +463,7 @@ func (d *Driver) Set(ctx context.Context, req SetRequest) error {
 }
 
 func (d *Driver) Start(ctx context.Context, name string) error {
-	d.mu.Lock()
+	d.mu.lockFor(name)
 	defer d.mu.Unlock()
 	return d.start(ctx, name)
 }
@@ -589,6 +581,9 @@ func (d *Driver) start(ctx context.Context, name string) error {
 		return fmt.Errorf("host VM launch failed (log %s): %w", logPath, err)
 	}
 	r.Lease.PID = pid
+	// The broker may have spent time launching before replying. Starting the
+	// grace here conservatively underestimates the guest's actual boot age.
+	r.Lease.LaunchedAt = time.Now()
 	identity, _, identityErr := d.services.ProcessIdentity(pid)
 	r.Lease.ProcessIdentity = identity
 	if err := d.save(r); err != nil {
@@ -638,31 +633,96 @@ func (d *Driver) appendLog(path, format string, args ...any) {
 }
 
 func (d *Driver) Stop(ctx context.Context, name string, force bool) error {
-	d.mu.Lock()
+	d.mu.lockFor(name, "stopping")
 	defer d.mu.Unlock()
 	return d.stop(ctx, name, force)
 }
 func (d *Driver) stop(ctx context.Context, name string, force bool) error {
+	started := time.Now()
+	grace := max(d.services.BootGrace, 0)
+	if force {
+		grace = 0
+	}
+	// Reserve a separate shutdown budget after boot grace, including QMP
+	// connect/negotiation. Every host call also has a bounded individual wait.
+	ctx, cancel := context.WithTimeout(ctx, grace+5*time.Second+d.services.ShutdownTimeout)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r, err := d.load(name)
 	if err != nil {
 		return err
 	}
-	run, err := d.running(ctx, &r)
+	checkRunning := func() (bool, error) {
+		check, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		return d.running(check, &r)
+	}
+	run, err := checkRunning()
 	if err != nil {
 		return err
 	}
 	if !run {
 		return nil
 	}
+	if !force && grace > 0 && !r.Lease.LaunchedAt.IsZero() {
+		until := r.Lease.LaunchedAt.Add(grace)
+		// Persisted wall time may be in the future after a clock adjustment.
+		// Never wait longer than one grace interval in this operation.
+		if limit := started.Add(grace); until.After(limit) {
+			until = limit
+		}
+		if remaining := time.Until(until); remaining > 0 {
+			// Convert persisted wall-clock age to a monotonic wait. Clock
+			// changes during this operation must not extend boot grace.
+			until = time.Now().Add(remaining)
+			timer := time.NewTimer(remaining)
+			defer timer.Stop()
+			poll := time.NewTicker(100 * time.Millisecond)
+			defer poll.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return fmt.Errorf("boot grace interrupted; VM retained, no force fallback: %w", ctx.Err())
+				case <-timer.C:
+				case <-poll.C:
+				}
+				// Check even at the grace boundary, but a query that crosses
+				// that boundary already provides this confirmation. Do not
+				// make a redundant final query before the single ACPI press.
+				run, err = checkRunning()
+				if err != nil || !run {
+					return err
+				}
+				if !time.Now().Before(until) {
+					break
+				}
+			}
+		}
+	}
+	// Legacy leases have unknown launch age and retain their single-request
+	// behavior. This fixed grace is a mitigation, not guest readiness or an
+	// acknowledgement: neither POWERDOWN nor query-status proves that.
+	wait, waitCancel := context.WithTimeout(ctx, d.services.ShutdownTimeout)
+	defer waitCancel()
+	if err := wait.Err(); err != nil {
+		return err
+	}
 	if force {
-		if err := d.services.Host.StopVMProcessByRef(ctx, ref(name)); err != nil {
+		if err := d.services.Host.StopVMProcessByRef(wait, ref(name)); err != nil {
 			return err
 		}
 	} else {
-		qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		qctx, cancel := context.WithTimeout(wait, 5*time.Second)
 		ctl, err := d.services.Dial(qctx, r.Lease.Socket, r.Lease.PID)
 		if err == nil {
-			err = ctl.Powerdown(qctx)
+			err = qctx.Err()
+			if err == nil {
+				// Exactly one press. A long ordered guest shutdown must never
+				// trigger another press or an automatic force fallback.
+				err = ctl.Powerdown(qctx)
+			}
 			_ = ctl.Close()
 		}
 		cancel()
@@ -670,10 +730,17 @@ func (d *Driver) stop(ctx context.Context, name string, force bool) error {
 			return err
 		}
 	}
-	wait, cancel := context.WithTimeout(ctx, d.services.ShutdownTimeout)
-	defer cancel()
 	for {
-		run, err := d.services.Host.IsVMProcessRunningByRef(wait, ref(name))
+		check, cancel := context.WithTimeout(wait, 5*time.Second)
+		run, err := d.services.Host.IsVMProcessRunningByRef(check, ref(name))
+		checkErr := check.Err()
+		cancel()
+		if wait.Err() != nil {
+			return fmt.Errorf("shutdown timed out; VM retained, no force fallback: %w", wait.Err())
+		}
+		if checkErr != nil {
+			return fmt.Errorf("cannot confirm VM exit; VM retained, no force fallback: %w", checkErr)
+		}
 		if err != nil {
 			return err
 		}
@@ -691,7 +758,7 @@ func (d *Driver) stop(ctx context.Context, name string, force bool) error {
 // Restart follows the host lifecycle contract: graceful Stop then Start. It does
 // not issue a recursive host/vm.restart request while holding the VM lock.
 func (d *Driver) Restart(ctx context.Context, name string) error {
-	d.mu.Lock()
+	d.mu.lockFor(name, "stopping")
 	defer d.mu.Unlock()
 	if err := d.stop(ctx, name, false); err != nil {
 		return err
@@ -700,7 +767,7 @@ func (d *Driver) Restart(ctx context.Context, name string) error {
 }
 
 func (d *Driver) Delete(ctx context.Context, name string, keepFiles bool) error {
-	d.mu.Lock()
+	d.mu.lockFor(name, "stopping")
 	defer d.mu.Unlock()
 	r, err := d.load(name)
 	if err != nil {
@@ -714,6 +781,7 @@ func (d *Driver) Delete(ctx context.Context, name string, keepFiles bool) error 
 		return fmt.Errorf("cannot delete a running VM; stop it first")
 	}
 	if keepFiles {
+		d.deletingInventory(r)
 		r.Detached = true
 		return d.save(r)
 	}
@@ -748,6 +816,7 @@ func (d *Driver) Delete(ctx context.Context, name string, keepFiles bool) error 
 		}
 	}
 	// Ownership metadata is removed last so an interrupted delete can be retried.
+	d.deletingInventory(r)
 	for _, e := range entries {
 		if e.Name() == "driver.json" || e.Name() == ".reims-linux-owner" {
 			continue
