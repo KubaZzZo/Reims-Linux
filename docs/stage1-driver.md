@@ -174,12 +174,24 @@ Windows 清理失败已用原测试重复复现：80 次执行中 3 次 `ERROR_D
 
 ### 桌面真机验证
 
-在 Windows 11 x64 上使用 Reims-Go `v0.2.16-dev-f080c63`、WINQ-EMU Alpha 10（QEMU 11.0.0）、WHPX 内核中断开启、4 vCPU、4 GiB、VirGL SDL 和 split OVMF。现有 PoC 虚拟机通过 QMP 状态检查。L3 生命周期在独立的数据根中验证。
+在 Windows 11 x64 上使用 Reims-Go `v0.2.16-dev-f080c63`、WINQ-EMU Alpha 10（QEMU 11.0.0）、WHPX 内核中断开启、4 vCPU、4 GiB、VirGL SDL 和 split OVMF。首轮在独立数据根验证 ISO 启动和已有系统盘副本。随后在同一个 Reims-Go 数据根中完成新盘安装和与既有 macOS VM 的共存验证。
 
 - 桌面新建向导接受 Ubuntu 24.04.5.1 ISO 与发布方 SHA-256。插件启动后显示安装器语言选择页。主 SDL 窗口 `-0` 自动可见，辅助窗口 `-1` 保持隐藏，宿主的「显示窗口」可以使用。
 - 桌面关机使 Ubuntu Live 进入卸载介质提示，确认 QEMU 退出后通过 `vm eject` 清空 ISO 和摘要，宿主列表显示 `phase=normal`。客体还在等待移除介质时，正常关机可能超过驱动的 45 秒等待时间。
 - 将既有 Ubuntu 系统盘与 UEFI 变量盘的离线副本用于隔离测试实例，从桌面完成两次无 ISO 冷启动。两次均显示已安装的 Ubuntu 桌面，中间通过 Reims-Go 正常关机，宿主记录原进程退出及第二次启动的新 PID。
 
-使用同一张新空盘完成图形安装再冷启动、物理键盘、宿主重启菜单、并发 VM、磁盘持久化和客体渲染器仍待验证。
+- 在 Reims-Go 向导新建的 64 GiB QCOW2 上完成 Ubuntu 24.04.5 LTS 图形安装。安装会话退出后，从托盘正常退出管理器以释放插件实例锁，使用 `vm eject` 卸载 ISO，再打开管理器。两次无 ISO 启动均进入桌面，根分区均为 `/dev/vda2`（ext4）。
+- 使用详情页「更多 → 重启」验证 Ubuntu 原 QEMU 进程退出并由新进程启动。同盘测试文件的 SHA-256 在重启前后相同，与宿主独立计算一致，Linux `boot_id` 已变化。
+- 现有 macOS VM 使用 `3731afd-p3` 运行时进入桌面。两台 VM 同时在 Reims-Go 显示运行中，QMP 均确认 `running`。Ubuntu 两次无 ISO 启动、重启和最终正常关机期间，macOS 始终使用同一个 QEMU 进程。macOS 启动时写入了自身的 VM 配置。共存验收结束后，操作者主动关闭该 VM 以释放内存。
+
+在同一张已安装的系统盘上复测客体渲染器。诊断工具从 Ubuntu 软件源下载，在普通桌面用户目录解包运行。会话类型为 Wayland。
+
+| 探针 | 实测结果 |
+| --- | --- |
+| `glxinfo -B` | `direct rendering: Yes`，渲染器为 `virgl (NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2)`。 |
+| `eglinfo -B` 的 Wayland 平台 | OpenGL 核心、兼容及 OpenGL ES 配置均报告同一 VirGL 渲染器。结果覆盖测试客户端的 EGL 路径，GNOME 合成器内部渲染器未单独测量。 |
+| `vulkaninfo --summary` | 只枚举到 `llvmpipe (LLVM 20.1.2, 256 bits)`，设备类型为 CPU。此结果适用于默认 VirGL 配置，Venus 配置未在本轮复测。 |
+
+操作者在 L3 驱动启动的 Ubuntu 桌面终端用实体键盘输入 `echo PHYSICAL-B` 并按 Enter。截图显示完整命令和输出 `PHYSICAL-B`，覆盖大小写字母、空格、连字符和回车。此次记录的输入范围为已安装系统的桌面终端。
 
 源码依据：固定提交的 `docs/plugin-architecture.md`、`docs/architecture.md`、`docs/testing.md`；`internal/driver/driver.go`、`sidecar_driver.go` 与 `endpoints.go`；`internal/plugin/types.go`、`package.go`、`broker.go`、`sidecar.go`、`sidecarproc/vmjob_windows.go`；`internal/app/lifecycle_flow.go`；`internal/cli/cli.go`、`plugin.go`；公开 `pkg/pluginproto`、`pkg/pluginsdk`、`pkg/drivertest`，以及实际宿主测试夹具 `internal/testutil/fakedriver`。QEMU pipe 行为依据 [v10.0.0 char-pipe.c](https://github.com/qemu/qemu/blob/v10.0.0/chardev/char-pipe.c)，运行时 profile 的原始依据继续见阶段 0 文档。

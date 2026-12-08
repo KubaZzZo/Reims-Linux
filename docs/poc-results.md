@@ -17,8 +17,8 @@
 | 客体正常关机与数据持久化 | 按操作者要求暂缓文件校验，优先解决桌面交互性能 |
 | 安装器键盘 | Alpha 10 确认同时枚举 QEMU USB Keyboard 和 USB Tablet。加挂 USB 键盘后，操作者仍报告实体键盘无法输入。前台 Windows 键盘消息成功填入安装器表单，实体键盘输入待验证 |
 | qemu-virgl-whpx v0.0.5 | QEMU 10.0.50 声明 WHPX 和 SDL。使用单镜像 OVMF、`kernel-irqchip=off` 和示例 CPU 启动 2D 时，WHPX 初始化后报 `Failed to emulate MMIO access with EmulatorReturnStatus: 2`，进程退出码为 3 |
-| 视频硬件解码 | 待验证 |
-| VMware 同机基线 | 待验证 |
+| 视频硬件解码 | 见[后续复测](#2026-12-08--venus-与视频解码复测)。 |
+| VMware 同机基线 | 操作者确认跳过。 |
 
 ## 2026-12-07 · 独显优先复测
 
@@ -51,10 +51,67 @@
 | 项目 | 实测结果 |
 | --- | --- |
 | OpenGL | `glxinfo -B` 报告 `virgl (NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2)`，证据覆盖本次桌面会话的 GLX 路径。 |
-| Vulkan | 同一 VirGL 配置下，`vulkaninfo --summary` 枚举到 `llvmpipe (LLVM 20.1.2, 256 bits)`，属于软件渲染。Venus 专用配置的实际 Vulkan 渲染器仍待验证。 |
+| Vulkan | 同一 VirGL 配置下，`vulkaninfo --summary` 枚举到 `llvmpipe (LLVM 20.1.2, 256 bits)`，属于软件渲染。独立 Venus 配置的实测见下节。 |
 | 文件持久化 | 客体在 `/dev/vda2` 的 ext4 上生成并同步 1,048,576 字节文件。正常关机后，原 QEMU 进程退出，离线 `qemu-img info` 显示盘未标记为 dirty 且无 backing 文件。使用同一张盘无 ISO 冷启动，Linux `boot_id` 已改变，文件路径、大小和 SHA-256 与关机前保存于宿主的记录完全一致。 |
-| 长时间运行 | 首轮在 15 分 58 秒观察到 QEMU 进程退出，采样中止，退出原因未能确认。第二轮连续采样 3,600.48 秒，共 118 个样本，最大样本间隔 38.20 秒，零异常，`completed=true`、`clean=true`。周期观察包含空闲时段，不能证明连续图形负载下的稳定性。 |
-| 实体键盘 | 操作者在已安装的 Ubuntu 桌面终端用实体键盘输入 `echo PHYSICAL-7a9x` 并按 Enter，提交的截图显示输出 `PHYSICAL-7a9x`。已验证大小写、数字、连字符与回车。安装器输入框和其他键盘布局仍待验证。 |
+| 长时间运行 | 操作者确认首轮在 15 分 58 秒时因误关虚拟机而中止。第二轮连续采样 3,600.48 秒，共 118 个样本，最大样本间隔 38.20 秒，零异常，`completed=true`、`clean=true`。采样包含空闲时段。 |
+| 实体键盘 | 操作者在已安装的 Ubuntu 桌面终端用实体键盘输入 `echo PHYSICAL-7a9x` 并按 Enter，截图显示预期输出。阶段 1 的桌面终端已另行复测通过。现有截图覆盖桌面终端输入，早期安装器输入框的观察保留在上文。 |
+
+## 2026-12-08 · Venus 与视频解码复测
+
+在同一台 Windows 11 x64 宿主上，以 WINQ-EMU Alpha 10、WHPX `kernel-irqchip=on`、4 vCPU、4 GiB、SDL OpenGL 启动已安装 Ubuntu 的独立 QCOW2 副本。Venus 使用 `virtio-vga-gl,blob=on,hostmem=4G,venus=on`。另从该副本正常关机后的磁盘复制出默认 VirGL 对照，两个探针实例依次运行。
+
+| 项目 | 实测结果 |
+| --- | --- |
+| Venus 设备枚举 | `vulkaninfo --summary` 枚举到 RTX 4050 Laptop GPU、Intel Iris Xe 的 Virtio-GPU Venus 设备，以及 `llvmpipe` CPU 软件设备。 |
+| Venus 硬件 Vulkan 渲染 | `vkcube-wayland --gpu_number 0 --c 300 --width 480 --height 360` 选择 RTX 4050 的 Venus 设备，完成 300 帧并以 `0` 退出。结果覆盖该应用的 Wayland Vulkan 渲染。 |
+| VA-API 视频解码 | 在客体普通用户目录解包 `vainfo`、libva 和 Ubuntu 的 Mesa VA 驱动及匹配的 Gallium 25.2.8。VirGL 和 Venus 启动配置下，`vainfo --display drm --device /dev/dri/renderD128` 都成功初始化 RTX 4050 对应的 VirtIO Gallium 驱动，仅报告 `VAProfileNone : VAEntrypointVideoProc`。没有任何编解码 profile 的 `VAEntrypointVLD`，因此未进入实际硬解阶段。 |
+| Vulkan Video | Venus 实例的完整 `vulkaninfo` 以 `0` 退出，结果中没有 `VK_KHR_video_queue` 或 `VK_KHR_video_decode*`。当前配置未暴露客体 Vulkan 视频解码接口。 |
+
+视频硬件解码在这一组运行时和客体配置上未通过。两台探针实例均正常关机并以 `0` 退出。
+
+### VirGL VA-API 硬解诊断
+
+WINQ-EMU Alpha 10 在 D3D11 视频后端初始化时检查 `WINQ_VAAPI`。该变量默认未设置，客体因此只看到 `VAProfileNone : VAEntrypointVideoProc`。在独立 Ubuntu 副本的 QEMU 启动环境中设置 `WINQ_VAAPI=1` 后，宿主成功初始化 D3D11 并公布视频能力，客体 `vainfo` 报告 H.264 Main、HEVC Main 等 `VAEntrypointVLD`。Venus 单独按扩展表向客体公布 Vulkan 扩展，其中没有启用 Vulkan Video。 [Alpha 10 视频初始化](https://github.com/cmspam/winq-emu-virglrenderer/blob/e80354b8f5a0dedc62374b905a181874682659cc/src/vrend/virgl_video_win32.c#L546-L562) · [Venus 扩展表](https://github.com/cmspam/winq-emu-virglrenderer/blob/e80354b8f5a0dedc62374b905a181874682659cc/src/venus/vkr_common.c#L17)
+
+FFmpeg 6.1.1 使用 `/dev/dri/renderD128` 和 `-hwaccel_output_format vaapi`，通过 `hwdownload` 回读像素。用同一输入的软解输出作对照。两套客体 VA 驱动分别在普通用户目录解包，桌面继续使用系统 Mesa。
+
+| 客体 VA 驱动与样本 | 实测结果 |
+| --- | --- |
+| Mesa 25.2.8，H.264 Main 与 Constrained Baseline | 四组样本各输出 120 帧。宿主反复报告 `vrend_clear_surface` 的 `Illegal surface 0`。回读帧与软解明显不同，平均 PSNR 约 5.1 dB。 |
+| Mesa 24.0.5，H.264 Main 与全帧内 Baseline | 宿主到达 D3D11 解码器创建和逐帧处理。两组各输出 120 帧，但像素与软解不同，平均 PSNR 约 7.3 dB。 |
+| Mesa 24.0.5，HEVC Main 640×368、30 fps、全 IDR | 首轮输出 120 帧。按实时速率重放三遍输出 360 帧，零解码错误。两轮各自的 NV12 硬解与软解输出 SHA-256 完全一致。重放期间 Windows 的 QEMU 进程 Video Decode 引擎利用率峰值为 8.88%。 |
+| Mesa 24.0.5，普通 HEVC Main 与无 B 帧 HEVC Main | 两组各输出 120 帧。部分帧与软解一致，整段平均 PSNR 分别为 17.70 dB 和 16.71 dB。全 IDR 样本通过，帧间预测路径仍待定位。 |
+| Mesa 24.0.5，VP9 Profile 2 与 AV1 Main | VP9 输出 120 帧，但平均 PSNR 为 5.13 dB。AV1 在回读时报 I/O 错误。宿主记录了 `SubmitDecoderBuffers` 返回 `0x80070057`。 |
+
+通过的 HEVC 样本由 FFmpeg 的 `testsrc2` 和 `libx265` 生成，编码参数为 `-profile:v main -x265-params pools=2:open-gop=0 -force_key_frames 'expr:1' -bf 0 -pix_fmt yuv420p`。通用视频硬解验收仍未通过。浏览器零拷贝待验证。探针实例正常关机，QEMU 以 `0` 退出，离线 QCOW2 的 `dirty-flag` 为 `false`。
+
+### Mesa 26.0 复测
+
+使用同一独立 Ubuntu 24.04.5 副本和 WINQ-EMU Alpha 10，设置 `WINQ_VAAPI=1`。从 Ubuntu 26.04 官方快照提取 Mesa `26.0.3-1ubuntu1`、配套库和 FFmpeg `8.0.1-3ubuntu2`，仅在测试进程中装载。`vainfo` 确认 `/dev/dri/renderD128` 使用 Mesa 26.0.3 的 VirGL VA 驱动，公布 H.264 Main、High、HEVC Main 和 Main10 的解码入口。宿主没有再报告 `Illegal surface 0`。 [Ubuntu 软件源快照](https://snapshot.ubuntu.com/ubuntu/20260424T000000Z/)
+
+| 输入 | `yuv420p` VA-API 回读与软解的逐帧比较 |
+| --- | --- |
+| H.264 Main，640×360，含 P/B 帧 | 360 帧均输出，从首帧起不匹配，0 帧与软解一致。 |
+| HEVC Main，640×368，含 P/B 帧 | 以实时速率重放三遍，360 帧均与软解一致，零解码错误。 |
+| HEVC Main，640×368，全 IDR | 以实时速率重放三遍，360 帧均与软解一致，零解码错误。 |
+
+同一轮测试中，`hwdownload,format=nv12` 对三个样本均回读出全零像素。改用 `hwdownload,format=yuv420p` 后，HEVC 的帧内容通过校验。Windows 的 RTX 4050 Video Decode 引擎在两段 HEVC 的实时重放期间记录到该 QEMU 进程的活动，整轮采样峰值为 7.87%。当前结果覆盖 FFmpeg 的复制回读路径，H.264 输出和浏览器零拷贝仍待验证。
+
+### H.264 首帧诊断与复测
+
+沿用 Ubuntu 副本、Mesa 26.0.3 和 FFmpeg 8.0.1，通过 VA-API 下载 `yuv420p` 并逐帧比较像素摘要。Alpha 10 固定选择第 0 个 D3D11 decoder config。RTX 4050 在第 0 项返回 `ConfigBitstreamRaw=1`，即 H.264 long 格式，宿主仍提交 `DXVA_Slice_H264_Short`。首个 IDR 在宿主回读时已经是黑色。Intel Iris Xe 的第 0 项是 `Raw=2`，原版通过同一批样本。单独给位流增加 128 字节对齐后，RTX 4050 的四组样本仍有 0/300 帧与软解一致。 [Alpha 10 配置选择](https://github.com/cmspam/winq-emu-virglrenderer/blob/e80354b8f5a0dedc62374b905a181874682659cc/src/vrend/virgl_video_win32.c#L1102-L1131) · [FFmpeg 对 H.264 short 格式的判断](https://github.com/FFmpeg/FFmpeg/blob/n8.0.1/libavcodec/dxva2_h264.c#L195-L200)
+
+以 Alpha 10 对应提交 `e80354b8f5a0dedc62374b905a181874682659cc` 构建独立测试 DLL。H.264 枚举 D3D11 配置并要求 `ConfigBitstreamRaw=2` 与 `DXVA_NoEncrypt`。RTX 4050 选中第 1 项。测试 DLL 使用 LLVM MinGW，启用 VirGL、EGL 和视频，构建时关闭 Venus，并补齐 QEMU 使用的 DXGI 导出。
+
+| 运行时和样本 | 与软件解码逐帧一致 |
+| --- | --- |
+| 原版 Alpha 10，Intel Iris Xe，四组 H.264 | 300/300 |
+| 修正配置选择，RTX 4050，H.264 Main 640×360，含 P/B 帧 | 120/120 |
+| 修正配置选择，RTX 4050，H.264 Main、High、Constrained Baseline 640×368 | 各 60/60 |
+| 修正配置选择，RTX 4050，H.264 High 1920×1080，30 fps，四切片，含 P/B 帧 | 180/180 |
+| 修正配置选择，RTX 4050，HEVC Main 640×368，含 P/B 帧 | 120/120 |
+
+Windows 在修复版测试期间记录到 RTX 4050 为该 QEMU 进程执行 Video Decode，峰值 14.33%。本轮覆盖 `yuv420p` 复制回读，NV12 和浏览器零拷贝未重测。修复在本机实验运行时中验证，尚未进入 Reims-Go 发布运行时。
 
 ## 运行时与介质
 
