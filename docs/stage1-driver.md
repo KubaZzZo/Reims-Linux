@@ -134,9 +134,9 @@ QEMU 只经 `SpawnVMProcessWithRef` 启动，查询和强停分别使用 `IsVMPr
 
 固定 SDK 将真正收到的 RPC 错误解码成 `*pluginsdk.Error`，与超时、流写入或结果解码错误有区别。仅 `-32601`（方法未分派）和 `-32602`（参数解码拒绝）能证明未执行 spawn；插件还要求宿主按 VMRef 确认无进程且本地无 socket，才清除这次 pending 租约，允许重试。通用 `-32000` 即使文本写着“拒绝”也不解析或猜测其副作用，继续保留 pending 租约。已有 Broker 进程的 Start 重试也必须重新通过 QMP greeting/协商和 `query-status=running`，不会仅因进程存在而返回成功，也不会再创建进程。
 
-固定宿主授权 `host/vm.spawn` 或 `host/vm.stop` 时，会经 `Broker.Authorize → Registry.Info → PluginInUseChecker` 同步重入 `driver/list`。插件在生命周期操作持锁期间让列表立即返回明确 busy 错误，宿主按已有逻辑把插件视为 in-use 后继续授权，避免反向 RPC 相互等待；普通轮询下一次重试。真实宿主进程测试覆盖该行为，未靠模拟宿主掩盖此重入。
+固定宿主授权 `host/vm.spawn` 或 `host/vm.stop` 时，会经 `Broker.Authorize → Registry.Info → PluginInUseChecker` 同步重入 `driver/list`。空闲清单保留宿主进程查询、QMP 状态和已退出租约的协调清理；外国宿主租约、结果未知的 pending spawn 与宿主遗失仍存活原进程的租约保留既有 broken 诊断，不因记录中有 PID 就改为 running。宿主确认仍拥有 VM job 时，即使父进程已退出或 PID 被复用，仍报告 running，但未核对原进程创建身份时省略 PID 和 QMP。生命周期操作或另一轮查询持锁时，重入与并发清单改为读取独立保护的本地注册记录，不等待操作锁，不反向调用宿主、进程身份探测或 QMP，始终省略 PID。过渡状态只覆盖真实操作目标，普通详情或验证调用不添加操作状态或占位实例。实际 Create 在昂贵的首次验证前保留合法目标的 starting 占位；创建发布、回滚、删除收尾和 keep_files 脱离均保护目标直到解锁，Stop/Restart 全程保持 stopping；解锁后重新读取真实注册记录。其他实例仍逐一核对所有权与注册表，损坏继续报错。固定宿主卸载检查被任意 VM 记录阻止，停用检查把 broken 视为空闲，未另设 Broker job 兜底；因此仅在活动操作与本地未协调租约的回退视图中保守维持 busy，不全局改写空闲诊断。测试使用真实宿主和合成运行时覆盖授权重入，未启动真实客体。
 
-QMP 为 VM 私有目录的 `qmp.sock`，采用本地 AF_UNIX，不开放 TCP，也不暴露任意 QMP 执行接口。客户端验证 greeting、协商 `qmp_capabilities`、过滤异步事件、按请求 ID 核对回应，通过 `query-status` 检查启动就绪。正常停止发送 `system_powerdown`，等待宿主确认进程退出，默认 45 秒超时且**不自动强停**；显式 force 才调用宿主强停。QMP 错误保留宿主进程和租约，供用户明确决定后续动作。
+QMP 为 VM 私有目录的 `qmp.sock`，采用本地 AF_UNIX，不开放 TCP，也不暴露任意 QMP 执行接口。客户端验证 greeting、协商 `qmp_capabilities`、过滤异步事件、按请求 ID 核对回应，通过 `query-status` 检查 QEMU 运行状态。新启动成功后在租约持久化 `launched_at`；正常停止先等待距该时间满 90 秒，期间轮询宿主进程权威并响应取消，成熟 VM 不额外等待。这是缓解客体启动早期电源键处理尚未就绪的固定宽限，**不代表客体就绪**：隔离 Ubuntu/WHPX 测量在启动 49.9 秒仍为 OVMF、59.6 秒显示 Ubuntu 启动画面、74.6 秒进入桌面，原 35 秒宽限不足；成熟状态下正常关机约 6.3 秒退出。这些测量不保证所有客体均在 90 秒内准备好。旧租约缺少时间时启动年龄未知，保留立即发送单次请求的兼容行为。宽限后只发送一次 `system_powerdown`，不重按；QEMU 的 `POWERDOWN` 在 ACPI 通知之前发出，`query-status=running` 也不能证明客体已确认或忽略关机。实际关机独立使用默认 45 秒预算，包含最多 5 秒的 QMP 连接、协商及请求，以及等待宿主确认退出；每次宿主查询最多 5 秒。正常 Stop 总预算默认最多 140 秒，且服从调用方更短的期限；适配器仅对 `stop` 和 `invokeAction` 的 `restart` 使用 3 分钟上限，给直接 Restart 后续启动保留约 40 秒，其余方法仍为 2 分钟。桌面普通重启分别调用 Stop 和 Start，上游调用链未额外施加更短的固定时限。超时、取消或 QMP 错误保留进程与租约，**不自动强停**；仅显式 force 才绕过启动宽限并调用宿主强停。
 
 AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对于固定的运行时工作目录或 Sidecar 工作目录连接，不修改进程级 cwd。两种形式仍超长会明确要求缩短数据/运行时路径。QEMU Windows pipe 后端仅建立一次连接，不适合作为 Sidecar 恢复通道，故未采用。QMP 日志使用 QEMU `-D`，串口使用文件 chardev；启动准备日志在读取运行时及 ISO 前记录校验阶段，并保留计划、探测证据与错误。Create/Start 的准备、宿主 spawn 和首次 QMP 就绪错误会给出相应 `run-*.log` 路径；读取日志和诊断不会自动强停或清除不确定租约。
 
@@ -183,6 +183,8 @@ Windows 清理失败已用原测试重复复现：80 次执行中 3 次 `ERROR_D
 - 在 Reims-Go 向导新建的 64 GiB QCOW2 上完成 Ubuntu 24.04.5 LTS 图形安装。安装会话退出后，从托盘正常退出管理器以释放插件实例锁，使用 `vm eject` 卸载 ISO，再打开管理器。两次无 ISO 启动均进入桌面，根分区均为 `/dev/vda2`（ext4）。
 - 使用详情页「更多 → 重启」验证 Ubuntu 原 QEMU 进程退出并由新进程启动。同盘测试文件的 SHA-256 在重启前后相同，与宿主独立计算一致，Linux `boot_id` 已变化。
 - 现有 macOS VM 使用 `3731afd-p3` 运行时进入桌面。两台 VM 同时在 Reims-Go 显示运行中，QMP 均确认 `running`。Ubuntu 两次无 ISO 启动、重启和最终正常关机期间，macOS 始终使用同一个 QEMU 进程。macOS 启动时写入了自身的 VM 配置。共存验收结束后，操作者主动关闭该 VM 以释放内存。
+
+列表与冷启动重启修复使用隔离数据根中的既有 Ubuntu 副本复测。界面显示运行中后分别立即点击重启和等待约 14 秒再重启，两次均正常退出旧 QEMU 并启动新进程，耗时约 94 秒和 83 秒。两轮共 81 次列表查询均成功。随后从界面正常关机，确认 QEMU 已退出、租约和 QMP 套接字已清理且系统盘保留。复测期间既有 macOS VM 未被操作，配置和固件变量文件摘要、系统盘大小和修改时间与基线一致。
 
 在同一张已安装的系统盘上复测客体渲染器。诊断工具从 Ubuntu 软件源下载，在普通桌面用户目录解包运行。会话类型为 Wayland。
 

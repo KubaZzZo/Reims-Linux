@@ -19,7 +19,7 @@ func TestSidecarFixture(t *testing.T) {
 	s := pluginsdk.New()
 	a := Register(s)
 	a.open = func(info pluginsdk.InitInfo) (*Driver, error) {
-		return Open(info.DataDir, Services{Host: s, Runner: syntheticRunner{}, Authority: "drivertest-host:1", Dial: func(_ context.Context, _ string, _ int) (Control, error) { return wireControl{s: s}, nil }, ShutdownTimeout: time.Second, ProcessIdentity: func(int) (string, bool, error) { return "synthetic-creation-identity", false, nil }, RestoreDisplay: func(context.Context, DisplayTarget) (string, error) { return "synthetic display; unchanged", nil }})
+		return Open(info.DataDir, Services{Host: s, Runner: syntheticRunner{}, Authority: "drivertest-host:1", BootGrace: -1, Dial: func(_ context.Context, _ string, _ int) (Control, error) { return wireControl{s: s}, nil }, ShutdownTimeout: time.Second, ProcessIdentity: func(int) (string, bool, error) { return "synthetic-creation-identity", false, nil }, RestoreDisplay: func(context.Context, DisplayTarget) (string, error) { return "synthetic display; unchanged", nil }})
 	}
 	err := s.Serve(context.Background())
 	_ = a.Close()
