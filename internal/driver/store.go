@@ -11,18 +11,18 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 
 	"reims-linux/internal/poc"
 )
 
 type Driver struct {
-	root     string
-	services Services
-	mu       sync.Mutex
-	unlock   func() error
-	remove   func(string) error
-	rename   func(string, string) error
+	root            string
+	services        Services
+	mu              operationMutex
+	unlock          func() error
+	remove          func(string) error
+	rename          func(string, string) error
+	validateRuntime func(*poc.Config) error
 }
 
 var safeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
@@ -60,7 +60,7 @@ func Open(dataDir string, services Services) (*Driver, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Driver{root: root, services: services, unlock: unlock, remove: os.Remove, rename: os.Rename}, nil
+	return &Driver{root: root, services: services, unlock: unlock, remove: os.Remove, rename: os.Rename, validateRuntime: (*poc.Config).Validate}, nil
 }
 func (d *Driver) Close() error {
 	if d.unlock != nil {
@@ -206,7 +206,14 @@ func (d *Driver) save(r Record) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return d.rename(pending, target)
+	finish := d.savingInventory(r)
+	published := false
+	defer func() { finish(published) }()
+	if err := d.rename(pending, target); err != nil {
+		return err
+	}
+	published = true
+	return nil
 }
 func randomToken() (string, error) {
 	b := make([]byte, 16)

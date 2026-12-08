@@ -82,14 +82,15 @@ func decode(raw json.RawMessage, out any) error {
 	}
 	return nil
 }
-func (a *Adapter) handle(ctx context.Context, method string, raw json.RawMessage) (any, error) {
-	// SDK inbound calls have no deadline. Keep all reverse host calls bounded.
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	d, err := a.get()
-	if err != nil {
-		return nil, err
+
+func driverCallTimeout(method, action string) time.Duration {
+	if method == "stop" || (method == "invokeAction" && action == "restart") {
+		return 3 * time.Minute
 	}
+	return 2 * time.Minute
+}
+
+func (a *Adapter) handle(ctx context.Context, method string, raw json.RawMessage) (any, error) {
 	var request struct {
 		Name      string            `json:"name"`
 		Ref       *pluginsdk.VMRef  `json:"ref"`
@@ -101,6 +102,14 @@ func (a *Adapter) handle(ctx context.Context, method string, raw json.RawMessage
 		Intents   []json.RawMessage `json:"intents"`
 	}
 	if err := decode(raw, &request); err != nil {
+		return nil, err
+	}
+	// SDK inbound calls have no deadline. The cold-boot Stop allowance also
+	// applies to Restart's Stop phase; unrelated operations keep their bound.
+	ctx, cancel := context.WithTimeout(ctx, driverCallTimeout(method, request.Action))
+	defer cancel()
+	d, err := a.get()
+	if err != nil {
 		return nil, err
 	}
 	if request.Ref != nil {
