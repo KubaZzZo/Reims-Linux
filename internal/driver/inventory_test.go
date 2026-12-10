@@ -213,6 +213,9 @@ func TestGraphicsInventorySnapshotClonesNestedEvidence(t *testing.T) {
 
 func TestInventoryReentrantLifecycleAndValidation(t *testing.T) {
 	d, h, req := fixture(t)
+	// This test includes disk-backed reentrant inventory calls inside host
+	// callbacks. Deadline/retained-lease behavior has separate bounded tests.
+	d.services.ShutdownTimeout = 2 * time.Second
 	ctx := context.Background()
 	if _, err := d.Create(ctx, req); err != nil {
 		t.Fatal(err)

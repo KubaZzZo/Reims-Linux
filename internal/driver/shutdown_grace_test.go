@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Nwflower/reims-go/pkg/pluginsdk"
@@ -390,35 +391,47 @@ func TestColdBootCancelledHostReplyCannotRetireLease(t *testing.T) {
 }
 
 func TestColdBootGraceAuthorityReplyCrossesTimer(t *testing.T) {
-	d, h, name, _ := runningShutdownFixture(t)
-	d.services.BootGrace = 120 * time.Millisecond
-	d.services.ShutdownTimeout = 40 * time.Millisecond
-	checks, presses := 0, 0
-	d.services.Host = shutdownHost{testHost: h, check: func(ctx context.Context, ref pluginsdk.VMRef) (bool, error) {
-		checks++
-		if checks == 2 {
-			// The grace timer becomes ready during the last authority query.
-			timer := time.NewTimer(80 * time.Millisecond)
-			defer timer.Stop()
-			select {
-			case <-timer.C:
-			case <-ctx.Done():
-				return false, ctx.Err()
+	synctest.Test(t, func(t *testing.T) {
+		d, h, name, _ := runningShutdownFixture(t)
+		// File preparation and graphics logging must not consume the grace this
+		// test exercises. Fake time makes the last query cross it deterministically.
+		r, err := d.load(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Lease.LaunchedAt = time.Now()
+		if err := d.save(r); err != nil {
+			t.Fatal(err)
+		}
+		d.services.BootGrace = 120 * time.Millisecond
+		d.services.ShutdownTimeout = 40 * time.Millisecond
+		checks, presses := 0, 0
+		d.services.Host = shutdownHost{testHost: h, check: func(ctx context.Context, ref pluginsdk.VMRef) (bool, error) {
+			checks++
+			if checks == 2 {
+				// The grace timer becomes ready during the last authority query.
+				timer := time.NewTimer(80 * time.Millisecond)
+				defer timer.Stop()
+				select {
+				case <-timer.C:
+				case <-ctx.Done():
+					return false, ctx.Err()
+				}
 			}
+			return h.IsVMProcessRunningByRef(ctx, ref)
+		}}
+		d.services.Dial = func(context.Context, string, int) (Control, error) {
+			if checks != 2 {
+				return nil, errors.New("redundant authority query after grace boundary")
+			}
+			return shutdownControl{powerdown: func(context.Context) error {
+				presses++
+				h.running[name] = false
+				return nil
+			}}, nil
 		}
-		return h.IsVMProcessRunningByRef(ctx, ref)
-	}}
-	d.services.Dial = func(context.Context, string, int) (Control, error) {
-		if checks != 2 {
-			return nil, errors.New("redundant authority query after grace boundary")
+		if err := d.Stop(context.Background(), name, false); err != nil || presses != 1 || h.stops != 0 || h.spawns != 1 {
+			t.Fatalf("stop=%v presses=%d force=%d spawns=%d", err, presses, h.stops, h.spawns)
 		}
-		return shutdownControl{powerdown: func(context.Context) error {
-			presses++
-			h.running[name] = false
-			return nil
-		}}, nil
-	}
-	if err := d.Stop(context.Background(), name, false); err != nil || presses != 1 || h.stops != 0 || h.spawns != 1 {
-		t.Fatalf("stop=%v presses=%d force=%d spawns=%d", err, presses, h.stops, h.spawns)
-	}
+	})
 }
