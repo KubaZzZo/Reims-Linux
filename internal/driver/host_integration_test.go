@@ -121,6 +121,36 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 	if !strings.Contains(listed, `"gpu": "auto"`) {
 		t.Fatalf("host GPU auto setting not retained: %s", listed)
 	}
+	// Exercise the manifest-to-registry-to-command/invoke path with actual
+	// host CLI processes. These stopped commands must never modify VM data.
+	beforeGraphics := make(map[string][32]byte)
+	for _, name := range []string{"disk.qcow2", "firmware.fd", "vm.json", ".reims-linux-owner", ".reims-go-driver"} {
+		b, err := os.ReadFile(filepath.Join(private, "vms", "smoke", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		beforeGraphics[name] = sha256.Sum256(b)
+	}
+	diagnosed := hostRun("plugin", "run", PluginID, "graphics-diagnose", "name=smoke", "symptom=black-screen")
+	if !strings.Contains(diagnosed, "operator-reported-black-screen") || !strings.Contains(diagnosed, "rendering") || !strings.Contains(diagnosed, "graphics_log") {
+		t.Fatalf("real host graphics diagnostic contract missing: %s", diagnosed)
+	}
+	hostRun("plugin", "run", PluginID, "graphics-downgrade", "name=smoke")
+	listed = hostRun("vm", "list")
+	if !strings.Contains(listed, `"gpu": "2d"`) || !strings.Contains(listed, "recovery-configured") {
+		t.Fatalf("real host downgrade not persisted: %s", listed)
+	}
+	for name, want := range beforeGraphics {
+		b, err := os.ReadFile(filepath.Join(private, "vms", "smoke", name))
+		if err != nil || sha256.Sum256(b) != want {
+			t.Fatalf("real host graphics recovery changed %s: %v", name, err)
+		}
+	}
+	badCommand := exec.Command(host, "--data-root", hostRoot, "plugin", "run", PluginID, "graphics-downgrade", "name=smoke", "force=true")
+	badCommand.Dir = repo
+	if out, err := badCommand.CombinedOutput(); err == nil || !strings.Contains(string(out), "unknown graphics command argument") {
+		t.Fatalf("host command accepted unknown unsafe option: %v %s", err, out)
+	}
 	// The pinned CLI has no generic ISO attach flag and its desktop consumes
 	// only create_schema. Seed a stopped fixture through the production Set
 	// path, then verify the actual supported host action for cold-boot eject.
@@ -219,5 +249,5 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 	if err == nil || !strings.Contains(strings.ToLower(string(out)), "host authority changed") {
 		t.Fatalf("new host deleted orphan: %v %s", err, out)
 	}
-	t.Log("Real host manifest/handshake/create/list/set/eject/phase-normal/delete/keep-files and broker spawn/local QMP/orphan refusal passed using synthetic fixture; no guest or graphical acceptance was attempted")
+	t.Log("Real host manifest/handshake/create/list/set/graphics-diagnose/downgrade/data-preservation/eject/phase-normal/delete/keep-files and broker spawn/local QMP/orphan refusal passed using synthetic fixture; no guest or graphical acceptance was attempted")
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"reims-linux/internal/graphics"
 	"reims-linux/internal/poc"
 )
 
@@ -47,6 +48,9 @@ func graphicsFixture(t *testing.T, change func(*poc.Config)) (*Driver, *testHost
 		t.Fatal(err)
 	}
 	d.services.Runner = graphicsRunner{version: c.Version}
+	d.services.DetectGraphics = func(context.Context) graphics.Host {
+		return graphics.Host{Source: "injected", Adapters: []graphics.Adapter{{Description: "NVIDIA GeForce RTX 4050 Laptop GPU", HardwareID: `PCI\VEN_10DE&DEV_28A1`, VendorID: "10DE", DeviceID: "28A1", DriverVersion: "synthetic-driver"}}}
+	}
 	return d, h, req
 }
 func assertGraphicsSpawn(t *testing.T, h *testHost, mode, display, irqchip string) {
@@ -58,6 +62,11 @@ func assertGraphicsSpawn(t *testing.T, h *testHost, mode, display, irqchip strin
 	}
 	if mode == "venus" {
 		device = "virtio-vga-gl,blob=on,hostmem=4G,venus=on"
+	}
+	// New Alpha10 VMs receive an initial 1080p display hint. The QEMU test
+	// plan validates the same properties that are passed to the host broker.
+	if strings.Contains(args, ",xres=") {
+		device += ",xres=1920,yres=1080"
 	}
 	for _, want := range []string{"-device " + device + " ", "-display " + display + " ", "whpx,kernel-irqchip=" + irqchip, "-m 4096", "-smp 4", "usb-kbd,bus=xhci.0", "usb-tablet,bus=xhci.0"} {
 		if !strings.Contains(args, want) {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Nwflower/reims-go/pkg/pluginsdk"
+	"reims-linux/internal/graphics"
 	"reims-linux/internal/poc"
 )
 
@@ -39,17 +40,22 @@ type Services struct {
 	BootGrace       time.Duration
 	ProcessIdentity func(int) (string, bool, error)
 	RestoreDisplay  func(context.Context, DisplayTarget) (string, error)
+	DetectGraphics  graphics.Detector
 }
 type Settings struct {
-	RuntimeConfig string `json:"runtime_config"`
-	CPUs          int    `json:"cpus"`
-	MemoryMiB     int    `json:"memory_mib"`
-	DiskGiB       int    `json:"disk_gib"`
-	ISO           string `json:"iso"`
-	ISOSHA256     string `json:"iso_sha256"`
-	GPU           string `json:"gpu"`
-	Display       string `json:"display"`
-	SSHPort       int    `json:"ssh_port"`
+	RuntimeConfig    string `json:"runtime_config"`
+	CPUs             int    `json:"cpus"`
+	MemoryMiB        int    `json:"memory_mib"`
+	DiskGiB          int    `json:"disk_gib"`
+	ISO              string `json:"iso"`
+	ISOSHA256        string `json:"iso_sha256"`
+	GPU              string `json:"gpu"`
+	Display          string `json:"display"`
+	SSHPort          int    `json:"ssh_port"`
+	GraphicsRecovery string `json:"graphics_recovery"`
+	DisplayWidth     int    `json:"display_width"`
+	DisplayHeight    int    `json:"display_height"`
+	SDLScaling       string `json:"sdl_scaling"`
 }
 type Lease struct {
 	Authority       string    `json:"authority"`
@@ -60,14 +66,15 @@ type Lease struct {
 	LaunchedAt      time.Time `json:"launched_at,omitzero"`
 }
 type Record struct {
-	Version  int      `json:"version"`
-	DriverID string   `json:"driver_id"`
-	Name     string   `json:"name"`
-	Token    string   `json:"token"`
-	Settings Settings `json:"settings"`
-	Prepared bool     `json:"prepared"`
-	Detached bool     `json:"detached,omitempty"`
-	Lease    *Lease   `json:"lease,omitempty"`
+	Version  int            `json:"version"`
+	DriverID string         `json:"driver_id"`
+	Name     string         `json:"name"`
+	Token    string         `json:"token"`
+	Settings Settings       `json:"settings"`
+	Prepared bool           `json:"prepared"`
+	Detached bool           `json:"detached,omitempty"`
+	Lease    *Lease         `json:"lease,omitempty"`
+	Graphics *GraphicsState `json:"graphics,omitempty"`
 }
 type VMInfo struct {
 	Name         string                 `json:"name"`
@@ -110,7 +117,7 @@ func phase(r Record) string {
 	return "normal"
 }
 func (r Record) options(root string) poc.Options {
-	return poc.Options{Root: root, Name: r.Name, ISO: r.Settings.ISO, ISOSHA256: r.Settings.ISOSHA256, Mode: r.Settings.GPU, Display: r.Settings.Display, MemoryMiB: r.Settings.MemoryMiB, CPUs: r.Settings.CPUs, DiskGiB: r.Settings.DiskGiB, AllowBlankDisk: true, RequireExistingDisk: r.Prepared}
+	return poc.Options{Root: root, Name: r.Name, ISO: r.Settings.ISO, ISOSHA256: r.Settings.ISOSHA256, Mode: r.Settings.GPU, Display: r.Settings.Display, Width: r.Settings.DisplayWidth, Height: r.Settings.DisplayHeight, Scaling: r.Settings.SDLScaling, MemoryMiB: r.Settings.MemoryMiB, CPUs: r.Settings.CPUs, DiskGiB: r.Settings.DiskGiB, AllowBlankDisk: true, RequireExistingDisk: r.Prepared}
 }
 func (s *Services) defaults() {
 	if s.Runner == nil {
@@ -127,6 +134,9 @@ func (s *Services) defaults() {
 	}
 	if s.RestoreDisplay == nil {
 		s.RestoreDisplay = restoreSDLDisplay
+	}
+	if s.DetectGraphics == nil {
+		s.DetectGraphics = graphics.Detect
 	}
 }
 func copyOutput(w io.Writer, format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }

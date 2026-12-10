@@ -258,7 +258,7 @@ func TestStaticProbeIsNotRuntimeProof(t *testing.T) {
 	if err != nil || !p.Declared["2d"] || p.Declared["virgl"] || p.Declared["venus"] {
 		t.Fatalf("wrong optional capability handling: %+v %v", p, err)
 	}
-	if err := requireMode(p, "virgl"); err == nil {
+	if err := requireMode(p, "virgl", "sdl"); err == nil {
 		t.Fatal("silently downgraded")
 	}
 	if _, err := Probe(context.Background(), c, &fakeRunner{version: "11.0.0"}); err == nil {

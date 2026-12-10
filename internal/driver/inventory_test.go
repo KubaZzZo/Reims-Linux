@@ -2,10 +2,13 @@ package driver
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +17,64 @@ import (
 	"github.com/Nwflower/reims-go/pkg/pluginsdk"
 	"reims-linux/internal/poc"
 )
+
+func TestGraphicsDiagnoseReentrantInventoryPreservesLifecycle(t *testing.T) {
+	for _, running := range []bool{false, true} {
+		t.Run(fmt.Sprintf("running-%t", running), func(t *testing.T) {
+			d, h, req := graphicsFixture(t, nil)
+			ctx := context.Background()
+			if _, err := d.Create(ctx, req); err != nil {
+				t.Fatal(err)
+			}
+			if running {
+				if err := d.Start(ctx, req.Name); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, err := d.load(req.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			spawns, stops := h.spawns, h.stops
+			files := []string{"disk.qcow2", "vars.fd", "vm.json", ".reims-linux-owner", ".reims-go-driver"}
+			hashes := map[string][32]byte{}
+			for _, name := range files {
+				b, err := os.ReadFile(filepath.Join(d.root, req.Name, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				hashes[name] = sha256.Sum256(b)
+			}
+			guard := &inventoryHost{Host: h}
+			d.services.Host = guard
+			guard.callback = func() {
+				vms, err := shortInventory(t, d)
+				state := "stopped"
+				if running {
+					state = "running"
+				}
+				if err != nil || len(vms) != 1 || vms[0].State != state || vms[0].DriverData["operation_in_progress"] != nil {
+					t.Fatalf("diagnostic invented lifecycle transition: %+v %v", vms, err)
+				}
+			}
+			for _, symptom := range []string{"", "black-screen"} {
+				if _, err := d.GraphicsDiagnose(ctx, req.Name, symptom); err != nil {
+					t.Fatal(err)
+				}
+			}
+			after, err := d.load(req.Name)
+			if err != nil || !reflect.DeepEqual(before.Lease, after.Lease) || h.spawns != spawns || h.stops != stops || guard.queries != 2 {
+				t.Fatalf("diagnostic changed lease/process state: before=%+v after=%+v error=%v", before.Lease, after.Lease, err)
+			}
+			for _, name := range files {
+				b, err := os.ReadFile(filepath.Join(d.root, req.Name, name))
+				if err != nil || sha256.Sum256(b) != hashes[name] {
+					t.Fatalf("diagnostic changed %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
 
 // Model Registry.Info calling the checker while the host owns its process
 // mutex. Any reverse host call from List would deadlock this path.
@@ -102,6 +163,51 @@ func TestInventoryBusyViewNeverCallsHostOrQMP(t *testing.T) {
 	vms[0].DriverData["settings"] = Settings{}
 	if got, err := d.List(context.Background()); err != nil || got[0].Capabilities[0] != Capabilities[0] || got[0].DriverData["settings"] == (Settings{}) {
 		t.Fatalf("inventory results alias driver data: %+v %v", got, err)
+	}
+}
+
+func TestGraphicsInventorySnapshotClonesNestedEvidence(t *testing.T) {
+	d, _, req := graphicsFixture(t, nil)
+	ctx := context.Background()
+	if _, err := d.Create(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	r, err := d.load(req.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := inventoryRecord(r)
+	r.Graphics.Health = "mutated-current-health"
+	r.Graphics.Declared["virgl"] = false
+	r.Graphics.Host.Adapters[0].Description = "mutated-current-adapter"
+	if snapshot.Graphics.Health == r.Graphics.Health || !snapshot.Graphics.Declared["virgl"] || snapshot.Graphics.Host.Adapters[0].Description == r.Graphics.Host.Adapters[0].Description {
+		t.Fatal("inventoryRecord aliased nested graphics state")
+	}
+	d.mu.Lock()
+	d.mu.view.Lock()
+	d.mu.txn = &snapshot
+	d.mu.view.Unlock()
+	vms, err := d.List(ctx)
+	if err != nil || len(vms) != 1 {
+		d.mu.Unlock()
+		t.Fatalf("local graphics inventory missing %+v %v", vms, err)
+	}
+	g, ok := vms[0].DriverData["graphics"].(*GraphicsState)
+	if !ok || !g.Declared["virgl"] {
+		d.mu.Unlock()
+		t.Fatal("graphics missing from localInfo")
+	}
+	g.Health = "mutated-client-health"
+	g.Declared["virgl"] = false
+	g.Host.Adapters[0].Description = "mutated-client-adapter"
+	second, err := d.List(ctx)
+	d.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := second[0].DriverData["graphics"].(*GraphicsState)
+	if got.Health == g.Health || !got.Declared["virgl"] || got.Host.Adapters[0].Description == g.Host.Adapters[0].Description {
+		t.Fatal("published graphics metadata aliased inventory snapshot")
 	}
 }
 
