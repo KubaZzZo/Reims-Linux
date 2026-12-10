@@ -46,6 +46,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Check Go source
         run: |
           $goExe = (Get-Command go.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -56,6 +61,16 @@ jobs:
         run: |
           python scripts/stage2-browser-server-test.py
           if ($LASTEXITCODE) { throw 'Browser evidence server tests failed' }
+
+      - name: Test browser timeline and summaries
+        timeout-minutes: 2
+        run: |
+          python scripts/stage2-summary-test.py
+          if ($LASTEXITCODE) { throw 'Browser summary tests failed' }
+          python scripts/stage2-repeat-test.py
+          if ($LASTEXITCODE) { throw 'Browser trial cleanup tests failed' }
+          node scripts/stage2-browser-test.cjs
+          if ($LASTEXITCODE) { throw 'Browser timeline tests failed' }
 
       - name: Test SSH client operation bounds
         timeout-minutes: 2
