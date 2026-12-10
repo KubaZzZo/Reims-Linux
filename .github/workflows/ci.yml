@@ -48,7 +48,7 @@ jobs:
 
       - name: Check Go source
         run: |
-          $goExe = (Get-Command go.exe -CommandType Application -ErrorAction Stop).Source
+          $goExe = (Get-Command go.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
           ./scripts/stage1.ps1 check -Go $goExe
 
       - name: Test browser evidence server
