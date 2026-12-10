@@ -8,7 +8,7 @@
 
 新建 Alpha10 VM 提供 1080p 初始显示提示与 SDL 2D 缩放设置，旧 VM 不迁移。黑屏或 device-loss 报告可以持久记录并在确认停机后降级到 2D；固定宿主丢弃 QEMU stderr，不能保证自动检测运行中图形故障。QMP running、窗口或截图均不等于客体渲染验证。
 
-2026-12-10 已在同一张已安装 Ubuntu 的 80 GiB 系统盘完成 GNOME、KDE、XFCE 与三种模式的九组 1080p Firefox 像素验证，以及真实常驻宿主的自动 VirGL 启动、停机降级和同盘 2D 冷启动。VirGL 的 OpenGL/浏览器路径使用 Intel Iris Xe；Venus 的 Intel 有界工作负载完成，NVIDIA 负载超时，KDE 仍有明显长帧。动态缩放、物理输入延迟及实际 GPU 丢失注入尚未验收，详见[阶段 2 实测与限制](docs/graphics-acceptance.md#2026-12-10-实机结果)。
+2026-12-10 已在同一张已安装 Ubuntu 的 80 GiB 系统盘完成 GNOME、KDE、XFCE 与三种模式的九组 1080p Firefox 像素验证，以及真实常驻宿主的自动 VirGL 启动、停机降级和同盘 2D 冷启动。后续四组、每组交错六页的重复采样仍出现 KDE 长帧，未定位根因或证明稳定 60 fps。OpenGL/浏览器实际使用 Intel Iris Xe；Intel Venus 的 180 帧应用完成且补有无遮挡画面，NVIDIA Venus 在当前 Alpha10/QEMU 11.0.0 上重复超时，明确排除在本轮支持保证之外。受控分辨率往返及2D活动浏览器期间的SDL缩放通过；VirGL同步缩放、DPI切换、物理输入延迟及真实GPU丢失未测，详见[补充复测](docs/graphics-acceptance.md#补充复测与重复性能对照)。
 
 阶段 0 CLI 继续提供固定文件和 SHA-256 的静态能力探测、QEMU 参数预览，以及显式 WHPX 的 Ubuntu ISO/已有系统盘启动。其 `auto` 为配置级策略，不执行 L3 宿主 GPU 检测。
 

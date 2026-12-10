@@ -27,6 +27,8 @@ L3 新 VM 默认 `gpu=auto`。只有以下条件同时满足才选择 VirGL：
 
 `gpu=2d|virgl|venus` 始终保留用户显式选择。缺少设备声明或参数初始化失败会报错，不静默改成另一个显式模式。Venus 仅对 WINQ profile 提供 `virtio-vga-gl,blob=on,hostmem=4G,venus=on`，永不被自动选择。历史 PoC 已验证 RTX 4050 上特定 Wayland Vulkan 应用，但这不构成通用 Vulkan、各桌面环境或浏览器兼容性保证。
 
+当前 2026-12-10 Alpha10/QEMU 11.0.0、NVIDIA `31.0.15.3210`、Intel `31.0.101.3959` 的 X11 复测中，NVIDIA Venus 默认与 immediate present 对照均超时，未证实修复，明确排除在本轮支持保证之外。Intel Venus 的同一 180 帧应用在 NVIDIA 测试前后均完成，补有可见输出；这是特定设备/应用证据，不扩大为通用 Vulkan 保证。OpenGL/VirGL 的本轮渲染器为 Intel Iris Xe；NVIDIA 枚举和历史成功不能替代当前渲染通过。完整边界见[补充复测](graphics-acceptance.md#补充复测与重复性能对照)。
+
 阶段 0 `reims-poc` 的 `auto` 仍为配置级预览策略，不执行 L3 的宿主设备检测；不要用它的预览结果推断 L3 最终模式。
 
 ## 1080p、缩放与兼容

@@ -122,3 +122,8 @@ Windows 在修复版测试期间记录到 RTX 4050 为该 QEMU 进程执行 Vide
 | qemu-virgl-whpx v0.0.5 ZIP | `90b4db77173a1cf18d5494b1a8a9d31bd6dda58f32d781e11e6357d52e3e609e` | 本地实测，发布资产无独立摘要 |
 
 Alpha 10 使用 `edk2-x86_64-code.fd` 与 `edk2-i386-vars.fd`。QMP `screendump` 使用 PPM 格式，该构建没有启用 PNG 截图。 [Alpha 10 资产](https://github.com/cmspam/winq-emu/releases/tag/alpha10) · [Ubuntu 校验清单](https://releases.ubuntu.com/24.04/SHA256SUMS) · [VirGL 备选资产](https://github.com/droidbakers/qemu-virgl-whpx/releases/tag/v0.0.5)
+
+
+## 2026-12-10 补充复测边界
+
+当前 Alpha10/QEMU 11.0.0 的 NVIDIA Venus 默认和 immediate present 两轮有界样本均超时，明确排除在本轮支持保证之外；Intel 180 帧应用前后均完成，补有无遮挡画面。四套各六页重复性能对照保留逐帧和负载，KDE 仍有长帧，GNOME 旧 1515 ms 未复现不等于修复，未证明稳定 60 fps。显式添加 720p 模式后的两次分辨率往返，以及 2D 活动浏览器期间的 SDL 缩放通过；VirGL 同步缩放、DPI、实体输入到光子及真实 GPU 丢失未测。固定宿主局部 SDL 初始化失败后停机降级、同盘 2D 恢复及持久文件验证完成；额外 harness 的遗留租约经精确授权清理，修正后的真实 API 补测确认运行中拒绝降级、正常退出后清除租约。最终恢复 gpu=auto 与 SSH 2226，无租约或套接字，离线磁盘检查零错误且 dirty/corrupt=false。详见[重复采样及证据](graphics-acceptance.md#补充复测与重复性能对照)。

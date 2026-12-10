@@ -6,7 +6,9 @@
 <script>
 // A visible browser workload. Frame intervals are rAF scheduling observations,
 // not GPU timestamps, display scanout, or physical input-to-photon latency.
-const mode = new URLSearchParams(location.search).get('mode') || 'unknown';
+const params = new URLSearchParams(location.search);
+const mode = params.get('mode') || 'unknown';
+const workload = params.get('workload') === 'webgl' ? 'webgl' : 'mixed';
 const glCanvas = document.querySelector('#gl');
 const canvas = document.querySelector('#canvas');
 for (const c of [glCanvas,canvas]) {c.width=1920;c.height=1080;}
@@ -30,20 +32,27 @@ if(gl){
   webgl.drawProgram='compiled and linked';
  }catch(error){webgl.drawError=String(error);program=null;}
 }
-const intervals=[], inputSamples=[];
+const intervals=[], frames=[], inputSamples=[], resizeEvents=[], longTasks=[];
+function geometry(){return {width:innerWidth,height:innerHeight,dpr:devicePixelRatio,screenWidth:screen.width,screenHeight:screen.height};}
+addEventListener('resize',()=>resizeEvents.push({time:performance.now(),...geometry()}));
+let longTaskSupported=false;
+try {if(PerformanceObserver.supportedEntryTypes.includes('longtask')){new PerformanceObserver(list=>{for(const e of list.getEntries())longTasks.push({start:e.startTime,duration:e.duration,name:e.name});}).observe({type:'longtask',buffered:true});longTaskSupported=true;}}catch(_){}
 const visibilityChanges=[{time:performance.now(),state:document.visibilityState}];
 document.addEventListener('visibilitychange',()=>visibilityChanges.push({time:performance.now(),state:document.visibilityState}));
 let start=null,last=null,finished=false;
-document.addEventListener('keydown',e=>requestAnimationFrame(t=>inputSamples.push({key:e.key,eventTimestamp:e.timeStamp,nextRAF:t,dispatchToRAFMs:Math.max(0,t-e.timeStamp)})));
+document.addEventListener('keydown',e=>{const received=performance.now();requestAnimationFrame(t=>{const callback=performance.now();inputSamples.push({key:e.key,isTrusted:e.isTrusted,source:params.get('inputSource')||'unspecified',eventTimestamp:e.timeStamp,handlerReceived:received,nextRAF:t,nextRAFCallback:callback,eventToRAFMs:callback-e.timeStamp,handlerToRAFMs:callback-received});});});
 function percentile(values,p){const s=[...values].sort((a,b)=>a-b);return s[Math.max(0,Math.ceil(s.length*p)-1)]??null;}
 function frame(t){
  if(start===null)start=t;
- if(last!==null && t-start>2000)intervals.push(t-last);
+ const interval=last===null?null:t-last;
+ if(interval!==null && t-start>2000)intervals.push(interval);
  last=t;
+ const drawStart=performance.now();
  const phase=t/1000;
  if(gl){gl.clearColor(.08+.05*Math.sin(phase),.12,.2+.1*Math.cos(phase),1);gl.clear(gl.COLOR_BUFFER_BIT);if(program){gl.uniform1f(phaseUniform,phase);gl.drawArrays(gl.TRIANGLES,0,3);}}
  ctx.clearRect(0,0,1920,1080);
- for(let i=0;i<250;i++){ctx.fillStyle=`hsl(${(i*13+phase*30)%360} 70% 60% / .8)`;ctx.beginPath();ctx.arc((i*137+phase*100)%1920,200+(i*83)%800+30*Math.sin(phase+i),8+i%20,0,Math.PI*2);ctx.fill();}
+ if(workload==='mixed')for(let i=0;i<250;i++){ctx.fillStyle=`hsl(${(i*13+phase*30)%360} 70% 60% / .8)`;ctx.beginPath();ctx.arc((i*137+phase*100)%1920,200+(i*83)%800+30*Math.sin(phase+i),8+i%20,0,Math.PI*2);ctx.fill();}
+ frames.push({index:frames.length,raf:t,callbackStart:drawStart,interval,drawMs:performance.now()-drawStart,measured:t-start>2000,visibility:document.visibilityState,...geometry()});
  document.querySelector('#status').textContent=`Stage 2 · ${mode}\n1920 × 1080 backing canvas · ${innerWidth} × ${innerHeight} viewport · DPR ${devicePixelRatio}\nWebGL: ${webgl.unmaskedRenderer||webgl.renderer||'unavailable'}\nElapsed ${(t-start).toFixed(0)} ms · samples ${intervals.length}`;
  if(t-start<22000){requestAnimationFrame(frame);return;}
  if(finished)return;finished=true;
@@ -55,6 +64,9 @@ function frame(t){
  const result={mode,utc:new Date().toISOString(),viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio,screenWidth:screen.width,screenHeight:screen.height},canvas:{width:1920,height:1080},visibility:document.visibilityState,webgl,frameIntervals:{count:intervals.length,p50:percentile(intervals,.5),p95:percentile(intervals,.95),p99:percentile(intervals,.99),max:Math.max(...intervals),over33ms:intervals.filter(x=>x>33.333).length,samples:intervals},inputSamples,limitations:'rAF intervals measure browser scheduling for a mixed Canvas2D/WebGL triangle workload; no physical input latency, compositor frame timing, GPU completion or scanout measurement.'};
  document.querySelector('#status').textContent+=`\nComplete · p50 ${result.frameIntervals.p50?.toFixed(2)} · p95 ${result.frameIntervals.p95?.toFixed(2)} · p99 ${result.frameIntervals.p99?.toFixed(2)} ms`;
  result.visibilityChanges=visibilityChanges;
+ result.schemaVersion=2;result.workload=workload;result.timeOrigin=performance.timeOrigin;
+ result.frames=frames;result.resizeEvents=resizeEvents;result.longTasks=longTasks;result.longTaskSupported=longTaskSupported;
+ result.longFrameContexts=frames.flatMap((f,i)=>f.measured&&f.interval>100?[{index:i,interval:f.interval,neighbors:frames.slice(Math.max(0,i-2),i+3)}]:[]);
  result.validVisibleRun=visibilityChanges.every(e=>e.state==='visible');
  fetch('/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)}).then(response=>{if(!response.ok)throw Error(`HTTP ${response.status}`);document.querySelector('#status').textContent+='\nEvidence saved';}).catch(e=>document.querySelector('#status').textContent+='\nSave failed: '+e);
  window.stage2Result=result;
