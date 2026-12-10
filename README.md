@@ -8,6 +8,8 @@
 
 新建 Alpha10 VM 提供 1080p 初始显示提示与 SDL 2D 缩放设置，旧 VM 不迁移。黑屏或 device-loss 报告可以持久记录并在确认停机后降级到 2D；固定宿主丢弃 QEMU stderr，不能保证自动检测运行中图形故障。QMP running、窗口或截图均不等于客体渲染验证。
 
+2026-12-10 已在同一张已安装 Ubuntu 的 80 GiB 系统盘完成 GNOME、KDE、XFCE 与三种模式的九组 1080p Firefox 像素验证，以及真实常驻宿主的自动 VirGL 启动、停机降级和同盘 2D 冷启动。VirGL 的 OpenGL/浏览器路径使用 Intel Iris Xe；Venus 的 Intel 有界工作负载完成，NVIDIA 负载超时，KDE 仍有明显长帧。动态缩放、物理输入延迟及实际 GPU 丢失注入尚未验收，详见[阶段 2 实测与限制](docs/graphics-acceptance.md#2026-12-10-实机结果)。
+
 阶段 0 CLI 继续提供固定文件和 SHA-256 的静态能力探测、QEMU 参数预览，以及显式 WHPX 的 Ubuntu ISO/已有系统盘启动。其 `auto` 为配置级策略，不执行 L3 宿主 GPU 检测。
 
 历史 PoC 中，本机用户确认上述 WINQ 组合在 4 vCPU、4096 MiB、USB HID 和 Windows 高性能 GPU 首选项下交互流畅，相比 `irqchip=off` 的 1–3 秒延迟明显改善。GPU API 和持久化的实测边界见[实机记录](docs/poc-results.md)，该历史反馈不代替阶段 2 的 1080p 帧时间、桌面环境和浏览器验收。启动程序不会修改 Windows GPU 首选项。
@@ -27,4 +29,4 @@ go build -o .debug/runs/reims-poc.exe ./cmd/reims-poc
 - [阶段 0 验收工具与判定方法](docs/stage0-acceptance.md)
 - [阶段 1 外部 Linux 客体驱动](docs/stage1-driver.md)
 - [阶段 2 图形模式、诊断与恢复](docs/graphics.md)
-- [阶段 2 图形验收方法](docs/graphics-acceptance.md)
+- [阶段 2 图形验收与实测结果](docs/graphics-acceptance.md)
