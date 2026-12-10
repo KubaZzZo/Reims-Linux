@@ -12,7 +12,7 @@ try {
     $env:TMP = $env:TEMP
     $env:GOCACHE = Join-Path (Resolve-Path .debug/cache).Path 'go-build'
     $env:GOTOOLCHAIN = 'local'
-    $goExe = (Get-Command $Go -ErrorAction Stop).Source
+    $goExe = (Get-Command $Go -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $env:GOROOT = Split-Path -Parent (Split-Path -Parent $goExe)
     $env:PATH = (Split-Path -Parent $goExe) + [IO.Path]::PathSeparator + $env:PATH
     if ($HostExe) {

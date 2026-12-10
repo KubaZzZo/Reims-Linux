@@ -26,7 +26,31 @@ func Register(server *pluginsdk.Server) *Adapter {
 		method := method
 		server.Handle("driver/"+method, func(ctx context.Context, raw json.RawMessage) (any, error) { return a.handle(ctx, method, raw) })
 	}
+	server.Handle("command/invoke", a.graphicsCommand)
 	return a
+}
+
+func (a *Adapter) graphicsCommand(ctx context.Context, raw json.RawMessage) (any, error) {
+	var req struct {
+		Command string            `json:"command"`
+		Args    map[string]string `json:"args"`
+	}
+	if err := decode(raw, &req); err != nil {
+		return nil, err
+	}
+	if req.Command != "graphics-diagnose" && req.Command != "graphics-downgrade" {
+		return nil, fmt.Errorf("unsupported command %q", req.Command)
+	}
+	for k := range req.Args {
+		if k != "name" && !(req.Command == "graphics-diagnose" && k == "symptom") {
+			return nil, fmt.Errorf("unknown graphics command argument %q", k)
+		}
+	}
+	if req.Args["name"] == "" {
+		return nil, fmt.Errorf("graphics command requires name=<plugin-owned VM name>")
+	}
+	request, _ := json.Marshal(map[string]any{"action": req.Command, "vm_name": req.Args["name"], "symptom": req.Args["symptom"]})
+	return a.handle(ctx, "invokeAction", request)
 }
 func (a *Adapter) Close() error {
 	a.mu.Lock()
@@ -92,14 +116,18 @@ func driverCallTimeout(method, action string) time.Duration {
 
 func (a *Adapter) handle(ctx context.Context, method string, raw json.RawMessage) (any, error) {
 	var request struct {
-		Name      string            `json:"name"`
-		Ref       *pluginsdk.VMRef  `json:"ref"`
-		Force     bool              `json:"force"`
-		KeepFiles bool              `json:"keep_files"`
-		Serial    bool              `json:"serial"`
-		VMName    string            `json:"vm_name"`
-		Action    string            `json:"action"`
-		Intents   []json.RawMessage `json:"intents"`
+		Name      string           `json:"name"`
+		Ref       *pluginsdk.VMRef `json:"ref"`
+		Force     bool             `json:"force"`
+		KeepFiles bool             `json:"keep_files"`
+		Serial    bool             `json:"serial"`
+		VMName    string           `json:"vm_name"`
+		Action    string           `json:"action"`
+		Symptom   string           `json:"symptom"`
+		Params    struct {
+			Symptom string `json:"symptom"`
+		} `json:"params"`
+		Intents []json.RawMessage `json:"intents"`
 	}
 	if err := decode(raw, &request); err != nil {
 		return nil, err
@@ -165,6 +193,24 @@ func (a *Adapter) handle(ctx context.Context, method string, raw json.RawMessage
 		logs, err := d.Logs(ctx, request.Name, request.Serial)
 		return map[string]any{"content": logs}, err
 	case "invokeAction":
+		if request.VMName != "" && request.Name != "" && request.VMName != request.Name {
+			return nil, fmt.Errorf("action VM name mismatch")
+		}
+		if request.VMName == "" {
+			request.VMName = request.Name
+		}
+		if request.Action == "graphics-diagnose" {
+			if request.Symptom != "" && request.Params.Symptom != "" && request.Symptom != request.Params.Symptom {
+				return nil, fmt.Errorf("graphics symptom mismatch")
+			}
+			if request.Symptom == "" {
+				request.Symptom = request.Params.Symptom
+			}
+			return d.GraphicsDiagnose(ctx, request.VMName, request.Symptom)
+		}
+		if request.Action == "graphics-downgrade" {
+			return nil, d.GraphicsDowngrade(ctx, request.VMName)
+		}
 		if request.Action == "eject" {
 			return nil, d.Set(ctx, SetRequest{Name: request.VMName, Changes: map[string]any{"iso": "", "iso_sha256": ""}})
 		}

@@ -29,16 +29,18 @@ type testHost struct {
 	mu       sync.Mutex
 	running  map[string]bool
 	args     []string
+	env      []string
 	refs     []pluginsdk.VMRef
 	stops    int
 	spawnErr error
 	spawns   int
 }
 
-func (h *testHost) SpawnVMProcessWithRef(_ context.Context, r pluginsdk.VMRef, _ string, args []string, _ string, _ []string) (int, error) {
+func (h *testHost) SpawnVMProcessWithRef(_ context.Context, r pluginsdk.VMRef, _ string, args []string, _ string, env []string) (int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.args = append([]string(nil), args...)
+	h.env = append([]string(nil), env...)
 	h.spawns++
 	h.refs = append(h.refs, r)
 	if h.spawnErr != nil {

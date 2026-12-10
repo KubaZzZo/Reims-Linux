@@ -3,12 +3,16 @@
   "id": "community.reims-linux",
   "version": "0.1.0",
   "name": {"en-US": "Reims Linux", "zh-CN": "Reims Linux"},
-  "description": {"en-US": "Windows x64 QEMU/WHPX Linux guest driver. Automatic graphics for the tested WINQ profile; manual ISO installation.", "zh-CN": "Windows x64 QEMU/WHPX Linux 客体驱动，按已验证 WINQ 配置自动选择图形模式，手动 ISO 安装。"},
+  "description": {"en-US": "Windows x64 QEMU/WHPX Linux guest driver with conservative host-aware graphics, explicit VirGL/experimental Venus and stopped-VM recovery.", "zh-CN": "Windows x64 QEMU/WHPX Linux 客体驱动，保守检测宿主图形，支持显式 VirGL、实验性 Venus 和停机降级恢复。"},
   "engines": {"pluginApi": ">=1.3.0 <2.0.0"},
   "platforms": ["windows-x64"],
   "entry": {"sidecar": "bin/reims-linux-driver.exe"},
   "permissions": ["driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir", "vm:read"],
   "contributes": {
+    "commands": [
+      {"id": "graphics-diagnose", "title": {"en-US": "Diagnose Linux graphics", "zh-CN": "诊断 Linux 图形"}, "description": {"en-US": "Arguments: name=<VM>, optional symptom=black-screen|device-loss. Reports execution status without assuming rendering health or stopping the guest.", "zh-CN": "参数 name=<VM>，可选 symptom=black-screen|device-loss。记录报告并查询执行状态，不判断画面健康或停止客体。"}},
+      {"id": "graphics-downgrade", "title": {"en-US": "Configure 2D recovery (stopped VM)", "zh-CN": "配置 2D 恢复（需停机）"}, "description": {"en-US": "Argument: name=<VM>. Requires confirmed stopped ownership, persists gpu=2d, preserves data and does not start the VM.", "zh-CN": "参数 name=<VM>。确认已停止后保存 gpu=2d，保留数据，需另外启动。"}}
+    ],
     "guestDrivers": [{
       "id": "community.driver.reims-linux",
       "name": {"en-US": "Linux (QEMU/WHPX)", "zh-CN": "Linux（QEMU/WHPX）"},
@@ -23,11 +27,15 @@
           "disk_gib": {"type": "integer", "title": "New QCOW2 disk (GiB)", "default": 64, "minimum": 8, "maximum": 1048576},
           "iso": {"type": "string", "title": "Installation ISO (absolute path)", "default": ""},
           "iso_sha256": {"type": "string", "title": "ISO SHA-256 from trusted publisher", "default": ""},
-          "gpu": {"type": "string", "title": "Graphics", "default": "auto", "enum": ["auto", "2d", "virgl", "venus"], "x-enumLabels": ["Automatic (tested WINQ profile)", "2D", "VirGL (explicit)", "Venus (experimental)"]},
+          "gpu": {"type": "string", "title": "Graphics", "default": "auto", "enum": ["auto", "2d", "virgl", "venus"], "x-enumLabels": ["Automatic (detected PoC GPU/profile or 2D)", "2D", "OpenGL / VirGL (explicit)", "Vulkan / Venus (experimental)"]},
+          "graphics_recovery": {"type": "string", "title": "Graphics recovery policy", "default": "manual", "enum": ["manual", "auto_2d"], "description": "auto_2d latches 2D for subsequent gpu=auto Starts after a specific graphics failure and confirmed process exit; launching an explicit GPU mode resets it. No automatic stop or respawn."},
+          "display_width": {"type": "integer", "title": "Initial display width (Alpha10: default 1920)", "minimum": 0, "maximum": 3840, "description": "0 with height=0 preserves runtime default; otherwise 640–3840. Existing VMs remain unchanged."},
+          "display_height": {"type": "integer", "title": "Initial display height (Alpha10: default 1080)", "minimum": 0, "maximum": 2160, "description": "0 with width=0 preserves runtime default; otherwise 480–2160."},
+          "sdl_scaling": {"type": "string", "title": "SDL 2D scaling hint (Alpha10: default linear)", "enum": ["", "linear", "nearest"], "description": "SDL_RENDER_SCALE_QUALITY; controls the SDL renderer path, not guest resolution, DPI or VirGL frame pacing. Empty preserves inherited behavior."},
           "display": {"type": "string", "title": "Display", "default": "sdl", "enum": ["sdl", "none"]},
           "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "default": 0, "minimum": 0, "maximum": 65535}
         },
-        "x-order": ["runtime_config", "cpus", "memory_mib", "disk_gib", "iso", "iso_sha256", "gpu", "display", "ssh_port"]
+        "x-order": ["runtime_config", "cpus", "memory_mib", "disk_gib", "iso", "iso_sha256", "gpu", "graphics_recovery", "display", "display_width", "display_height", "sdl_scaling", "ssh_port"]
       },
       "settingsSchema": {
         "properties": {
@@ -35,7 +43,11 @@
           "memory_mib": {"type": "integer", "title": "Memory (MiB)", "minimum": 1024, "maximum": 1048576, "x-effect": "next_start"},
           "iso": {"type": "string", "title": "ISO (empty detaches; stopped VM required)", "x-effect": "next_start"},
           "iso_sha256": {"type": "string", "title": "ISO SHA-256 (empty when detached)", "x-effect": "next_start"},
-          "gpu": {"type": "string", "title": "Graphics", "enum": ["auto", "2d", "virgl", "venus"], "x-enumLabels": ["Automatic (tested WINQ profile)", "2D", "VirGL (explicit)", "Venus (experimental)"], "x-effect": "next_start"},
+          "gpu": {"type": "string", "title": "Graphics", "enum": ["auto", "2d", "virgl", "venus"], "x-enumLabels": ["Automatic (detected PoC GPU/profile or 2D)", "2D", "OpenGL / VirGL (explicit)", "Vulkan / Venus (experimental)"], "x-effect": "next_start"},
+          "graphics_recovery": {"type": "string", "title": "Graphics recovery policy", "enum": ["manual", "auto_2d"], "x-effect": "next_start"},
+          "display_width": {"type": "integer", "title": "Initial display width (0 with height=0: runtime default)", "minimum": 0, "maximum": 3840, "x-effect": "next_start"},
+          "display_height": {"type": "integer", "title": "Initial display height (0 with width=0: runtime default)", "minimum": 0, "maximum": 2160, "x-effect": "next_start"},
+          "sdl_scaling": {"type": "string", "title": "SDL 2D scaling hint", "enum": ["", "linear", "nearest"], "x-effect": "next_start"},
           "display": {"type": "string", "title": "Display", "enum": ["sdl", "none"], "x-effect": "next_start"},
           "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "minimum": 0, "maximum": 65535, "x-effect": "next_start"}
         }

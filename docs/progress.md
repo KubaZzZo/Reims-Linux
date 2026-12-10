@@ -16,6 +16,7 @@
 | 阶段 1 双机共存 | 本机通过 | Ubuntu 与已有 macOS VM 在同一个 Reims-Go 中同时运行。在 Ubuntu 启动、重启和正常关机前后的采样中，macOS QMP 均报告运行中，进程身份保持一致。共存验收后，操作者主动关闭 macOS VM 以释放内存。 |
 | 阶段 1 客体渲染器 | 本机复测完成 | 已安装的 Ubuntu Wayland 会话中，GLX 与 Wayland EGL 的 OpenGL 路径使用 VirGL 和 RTX 4050。Vulkan 仅枚举到 `llvmpipe` CPU 设备。见[桌面真机验证](stage1-driver.md#桌面真机验证)。 |
 | 阶段 1 实体键盘 | 本机通过 | 操作者在 L3 驱动启动的 Ubuntu 桌面终端用实体键盘输入 `echo PHYSICAL-B` 并按 Enter，截图显示命令和预期输出 `PHYSICAL-B`。 |
-| 阶段 2 至 4 | 待开始 | GPU 加速与桌面性能、宿客交互和发布验证 |
+| 阶段 2 图形集成 | 集成与本机矩阵完成，部分性能及故障场景未验收 | 同一已安装 Ubuntu 系统盘完成 GNOME/KDE/XFCE × 2D/VirGL/Venus 的九组 1080p 浏览器像素验证；常驻宿主自动 VirGL、停机诊断/降级、同盘 2D 冷启动与正常关机通过。Venus/Intel 有界负载完成，NVIDIA 超时，KDE 长帧仍明显；物理输入延迟、动态缩放和实际 GPU 丢失注入未验收。见[实测与限制](graphics-acceptance.md#2026-12-10-实机结果) |
+| 阶段 3 至 4 | 待开始 | 宿客交互和发布验证 |
 
-阶段 0 的本机 PoC 和阶段 1 的基础虚拟机管理均已通过验收。PoC CLI 和新建 L3 VM 采用自动图形选择。匹配本机验证的 WINQ-EMU 配置时使用 VirGL，其余配置使用 2D。阶段 1 实测环境和覆盖范围见[驱动说明](stage1-driver.md#桌面真机验证)。
+阶段 0 的本机 PoC 和阶段 1 的基础虚拟机管理均已通过验收。阶段 2 L3 图形策略增加物理显卡/驱动检测和运行时声明检查，匹配历史 PoC 的 WINQ-EMU 配置及 RTX 4050 型号时才自动选择 VirGL，未知结果选择 2D，永不自动选择 Venus；提供持久诊断和停止后的降级操作。实现见[图形说明](graphics.md)，本轮实测全部使用同一张 80 GiB 系统盘，最终停止、无租约且磁盘检查零错误。该轮 OpenGL 实际使用 Intel Iris Xe，不能根据 NVIDIA 枚举或历史 PoC 推断本轮 NVIDIA 负载成功；也没有建立所有桌面稳定 60 fps 的结论。PoC CLI 保留原配置级自动策略。阶段 1 实测环境和覆盖范围见[驱动说明](stage1-driver.md#桌面真机验证)。

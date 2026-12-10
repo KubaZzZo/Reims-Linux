@@ -1,12 +1,18 @@
 # Reims-Linux
 
-面向 Windows 11 x86-64 的独立社区项目，通过 QEMU 和 WHPX 管理完整 Linux 桌面虚拟机，并探索 VirGL 或 Venus 宿主 GPU 路径。现已提供阶段 0 PoC CLI 和阶段 1 Reims-Go 外部 L3 客体驱动源码；真实图形与 GPU 验收仍在继续。
+面向 Windows 11 x86-64 的独立社区项目，通过 QEMU 和 WHPX 管理完整 Linux 桌面虚拟机，支持 VirtIO 2D、OpenGL/VirGL 和实验性 Vulkan/Venus。现已提供阶段 0 PoC CLI、阶段 1 Reims-Go 外部 L3 客体驱动，以及阶段 2 的保守图形检测、选择、诊断和停机恢复；真实桌面和性能覆盖范围由验收记录单独说明。
 
 阶段 1 使用固定 Reims-Go 公开 SDK，提供独立 VM 注册表、宿主 VMRef 进程托管、创建/配置/启停/删除、受限本地 QMP、UEFI/QCOW2、用户态 NAT 与可选回环 SSH 转发。安装和开发入口、能力限制与验证证据见[阶段 1 驱动说明](docs/stage1-driver.md)。
 
-已提供使用 Go 标准库的阶段 0 CLI：固定文件和 SHA-256 的静态能力探测、QEMU 参数预览，以及显式 WHPX 的 Ubuntu ISO/已有系统盘启动。CLI 和新建 L3 VM 默认 `gpu=auto`：仅已验证的 WINQ-EMU Alpha10/QEMU 11.0.0、CPU `host`、`irqchip=on`、split OVMF 与 SDL 组合选择 VirGL，其余选择 2D；运行失败不会换模式重试。显式 `2d`、`virgl`、`venus` 和已有 VM 设置均保留原义。
+阶段 2 L3 VM 默认 `gpu=auto`：将 Windows present/started 物理显卡及驱动、固定运行时声明和历史客体实测分开记录；仅已验证的 WINQ-EMU Alpha10/QEMU 11.0.0、CPU `host`、`irqchip=on`、split OVMF、SDL 与检测到的 PoC RTX 4050 型号、VirGL 声明同时匹配时选择 VirGL，其余选 2D。混合显卡的 render-only NVIDIA 设备也参与检测。自动模式永不选择 Venus，显式模式和已有 VM 设置保持原义；不自动强停或重复 spawn。模式、原因、健康记录与恢复命令见[阶段 2 图形说明](docs/graphics.md)。
 
-本机用户已确认上述 WINQ 组合在 4 vCPU、4096 MiB、USB HID 和 Windows 高性能 GPU 首选项下交互流畅，相比 `irqchip=off` 的 1–3 秒延迟明显改善。这是特定配置的人工使用反馈，不代替独立 GPU 渲染器/性能验收；Windows 首选项已由协调会话在本轮验收环境中配置，启动程序不会自动修改它。可按[PoC 启动说明](docs/poc-cli.md)预览同一组合，或在[新建 Linux VM](docs/stage1-driver.md)时保留 `auto`。
+新建 Alpha10 VM 提供 1080p 初始显示提示与 SDL 2D 缩放设置，旧 VM 不迁移。黑屏或 device-loss 报告可以持久记录并在确认停机后降级到 2D；固定宿主丢弃 QEMU stderr，不能保证自动检测运行中图形故障。QMP running、窗口或截图均不等于客体渲染验证。
+
+2026-12-10 已在同一张已安装 Ubuntu 的 80 GiB 系统盘完成 GNOME、KDE、XFCE 与三种模式的九组 1080p Firefox 像素验证，以及真实常驻宿主的自动 VirGL 启动、停机降级和同盘 2D 冷启动。VirGL 的 OpenGL/浏览器路径使用 Intel Iris Xe；Venus 的 Intel 有界工作负载完成，NVIDIA 负载超时，KDE 仍有明显长帧。动态缩放、物理输入延迟及实际 GPU 丢失注入尚未验收，详见[阶段 2 实测与限制](docs/graphics-acceptance.md#2026-12-10-实机结果)。
+
+阶段 0 CLI 继续提供固定文件和 SHA-256 的静态能力探测、QEMU 参数预览，以及显式 WHPX 的 Ubuntu ISO/已有系统盘启动。其 `auto` 为配置级策略，不执行 L3 宿主 GPU 检测。
+
+历史 PoC 中，本机用户确认上述 WINQ 组合在 4 vCPU、4096 MiB、USB HID 和 Windows 高性能 GPU 首选项下交互流畅，相比 `irqchip=off` 的 1–3 秒延迟明显改善。GPU API 和持久化的实测边界见[实机记录](docs/poc-results.md)，该历史反馈不代替阶段 2 的 1080p 帧时间、桌面环境和浏览器验收。启动程序不会修改 Windows GPU 首选项。
 
 ```powershell
 # 需 Go 1.26.0+，-Go 可指定精确工具链的 go.exe。
@@ -22,3 +28,5 @@ go build -o .debug/runs/reims-poc.exe ./cmd/reims-poc
 - [阶段 0 CLI 使用说明](docs/poc-cli.md)
 - [阶段 0 验收工具与判定方法](docs/stage0-acceptance.md)
 - [阶段 1 外部 Linux 客体驱动](docs/stage1-driver.md)
+- [阶段 2 图形模式、诊断与恢复](docs/graphics.md)
+- [阶段 2 图形验收与实测结果](docs/graphics-acceptance.md)

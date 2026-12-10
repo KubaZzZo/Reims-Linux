@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Stage 2 browser graphics probe</title>
+<style>html,body{margin:0;background:#101826;color:#e7edf8;font:20px system-ui}canvas{position:absolute;inset:0;width:100%;height:100%}#status{position:fixed;top:16px;left:24px;white-space:pre;background:#101826dd;padding:16px}</style>
+<canvas id="gl"></canvas><canvas id="canvas"></canvas><pre id="status">Measuring…</pre>
+<script>
+// A visible browser workload. Frame intervals are rAF scheduling observations,
+// not GPU timestamps, display scanout, or physical input-to-photon latency.
+const mode = new URLSearchParams(location.search).get('mode') || 'unknown';
+const glCanvas = document.querySelector('#gl');
+const canvas = document.querySelector('#canvas');
+for (const c of [glCanvas,canvas]) {c.width=1920;c.height=1080;}
+const ctx=canvas.getContext('2d');
+const gl=glCanvas.getContext('webgl2') || glCanvas.getContext('webgl');
+let webgl={available:!!gl}, program=null, phaseUniform=null;
+if(gl){
+ const debug=gl.getExtension('WEBGL_debug_renderer_info');
+ webgl={available:true,version:gl.getParameter(gl.VERSION),vendor:gl.getParameter(gl.VENDOR),renderer:gl.getParameter(gl.RENDERER),unmaskedVendor:debug?gl.getParameter(debug.UNMASKED_VENDOR_WEBGL):null,unmaskedRenderer:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null};
+ gl.viewport(0,0,1920,1080);
+ const is2=webgl.version.includes('WebGL 2');
+ const vertexSource=is2?'#version 300 es\nin vec2 position;uniform float phase;void main(){gl_Position=vec4(position.x*.45+.4*sin(phase),position.y*.45,0.,1.);}':'attribute vec2 position;uniform float phase;void main(){gl_Position=vec4(position.x*.45+.4*sin(phase),position.y*.45,0.,1.);}';
+ const fragmentSource=is2?'#version 300 es\nprecision mediump float;out vec4 color;void main(){color=vec4(.95,.45,.12,1.);}':'precision mediump float;void main(){gl_FragColor=vec4(.95,.45,.12,1.);}';
+ function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+ try{
+  program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertexSource));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragmentSource));gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);phaseUniform=gl.getUniformLocation(program,'phase');
+  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,.8,-.8,-.8,.8,-.8]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  webgl.drawProgram='compiled and linked';
+ }catch(error){webgl.drawError=String(error);program=null;}
+}
+const intervals=[], inputSamples=[];
+const visibilityChanges=[{time:performance.now(),state:document.visibilityState}];
+document.addEventListener('visibilitychange',()=>visibilityChanges.push({time:performance.now(),state:document.visibilityState}));
+let start=null,last=null,finished=false;
+document.addEventListener('keydown',e=>requestAnimationFrame(t=>inputSamples.push({key:e.key,eventTimestamp:e.timeStamp,nextRAF:t,dispatchToRAFMs:Math.max(0,t-e.timeStamp)})));
+function percentile(values,p){const s=[...values].sort((a,b)=>a-b);return s[Math.max(0,Math.ceil(s.length*p)-1)]??null;}
+function frame(t){
+ if(start===null)start=t;
+ if(last!==null && t-start>2000)intervals.push(t-last);
+ last=t;
+ const phase=t/1000;
+ if(gl){gl.clearColor(.08+.05*Math.sin(phase),.12,.2+.1*Math.cos(phase),1);gl.clear(gl.COLOR_BUFFER_BIT);if(program){gl.uniform1f(phaseUniform,phase);gl.drawArrays(gl.TRIANGLES,0,3);}}
+ ctx.clearRect(0,0,1920,1080);
+ for(let i=0;i<250;i++){ctx.fillStyle=`hsl(${(i*13+phase*30)%360} 70% 60% / .8)`;ctx.beginPath();ctx.arc((i*137+phase*100)%1920,200+(i*83)%800+30*Math.sin(phase+i),8+i%20,0,Math.PI*2);ctx.fill();}
+ document.querySelector('#status').textContent=`Stage 2 · ${mode}\n1920 × 1080 backing canvas · ${innerWidth} × ${innerHeight} viewport · DPR ${devicePixelRatio}\nWebGL: ${webgl.unmaskedRenderer||webgl.renderer||'unavailable'}\nElapsed ${(t-start).toFixed(0)} ms · samples ${intervals.length}`;
+ if(t-start<22000){requestAnimationFrame(frame);return;}
+ if(finished)return;finished=true;
+ if(gl){
+  if(program){gl.uniform1f(phaseUniform,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);}
+  const pixel=new Uint8Array(4);gl.readPixels(960,540,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);webgl.centerPixel=Array.from(pixel);webgl.finalError=gl.getError();webgl.contextLost=gl.isContextLost();
+  webgl.pixelPass=!!program && webgl.finalError===0 && !webgl.contextLost && Math.abs(pixel[0]-242)<=2 && Math.abs(pixel[1]-115)<=2 && Math.abs(pixel[2]-31)<=2 && pixel[3]===255;
+ }
+ const result={mode,utc:new Date().toISOString(),viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio,screenWidth:screen.width,screenHeight:screen.height},canvas:{width:1920,height:1080},visibility:document.visibilityState,webgl,frameIntervals:{count:intervals.length,p50:percentile(intervals,.5),p95:percentile(intervals,.95),p99:percentile(intervals,.99),max:Math.max(...intervals),over33ms:intervals.filter(x=>x>33.333).length,samples:intervals},inputSamples,limitations:'rAF intervals measure browser scheduling for a mixed Canvas2D/WebGL triangle workload; no physical input latency, compositor frame timing, GPU completion or scanout measurement.'};
+ document.querySelector('#status').textContent+=`\nComplete · p50 ${result.frameIntervals.p50?.toFixed(2)} · p95 ${result.frameIntervals.p95?.toFixed(2)} · p99 ${result.frameIntervals.p99?.toFixed(2)} ms`;
+ result.visibilityChanges=visibilityChanges;
+ result.validVisibleRun=visibilityChanges.every(e=>e.state==='visible');
+ fetch('/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)}).then(response=>{if(!response.ok)throw Error(`HTTP ${response.status}`);document.querySelector('#status').textContent+='\nEvidence saved';}).catch(e=>document.querySelector('#status').textContent+='\nSave failed: '+e);
+ window.stage2Result=result;
+}
+requestAnimationFrame(frame);
+</script>

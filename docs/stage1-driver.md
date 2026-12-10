@@ -101,9 +101,9 @@ ISO 附加要求绝对路径、官方期望 SHA-256、非空普通文件、`.iso
 {"method":"driver/set","params":{"name":"ubuntu","changes":{"iso":"","iso_sha256":""}}}
 ```
 
-`phase` 由当前介质配置推导为 `installer` 或 `normal`，不猜测安装是否完成。新 VM 的 `gpu` 默认 `auto`，与 PoC 共用 `ResolveGraphics`：仅 WINQ Alpha10/QEMU `11.0.0`、CPU 恰为 `host`、`irqchip=on`、split OVMF、SDL 全部满足才选 VirGL，其余选 2D。`display=none` 的 auto 必选 2D。实际模式在 PoC 准备计划和日志中记录；持久化 `driver_data.settings.gpu` 保留用户的 `auto` 偏好，不回写为解析后的结果。显式 `2d`、`virgl`、实验性 `venus`、显式 irqchip on/off 均保持原义；失败不重试其他图形模式。
+`phase` 由当前介质配置推导为 `installer` 或 `normal`，不猜测安装是否完成。新 VM 的 `gpu` 默认 `auto`。阶段 2 在原 WINQ Alpha10/QEMU `11.0.0`、CPU 恰为 `host`、`irqchip=on`、split OVMF、SDL 条件上，增加 present/started 物理 GPU、已安装驱动和实际运行时声明检查；只有匹配历史 PoC RTX 4050 型号与 VirGL 声明才选 VirGL，其他或未知结果选择 2D。`display=none` 的 auto 必选 2D。`driver_data.graphics` 和日志记录选择及原因，`driver_data.settings.gpu` 保留用户偏好。显式模式不静默改变，自动模式永不选实验 Venus。完整证据边界、1080p 设置与恢复策略见[阶段 2 图形说明](graphics.md)。
 
-这使本机已确认流畅的 4 vCPU/4096 MiB、host CPU、WHPX irqchip on、VirGL SDL OpenGL、split OVMF 与 USB HID 组合成为可重复的普通选择；人工响应改善不等于完整 GPU 性能验收。Windows 针对 QEMU EXE 的高性能 GPU 首选项已由协调会话在本轮验收环境中配置，插件不检测或修改注册表，不做 GPU 直通，也不迁移已有 VM。
+本机历史确认流畅的组合为 4 vCPU/4096 MiB、host CPU、WHPX irqchip on、VirGL SDL OpenGL、split OVMF 与 USB HID；人工响应改善不等于完整 GPU 性能验收。Windows 针对 QEMU EXE 的高性能 GPU 首选项曾由操作者配置；插件只读设备驱动身份，不修改 GPU 注册表策略，不做 GPU 直通，也不迁移已有 VM。
 
 已有 VM 保存的显式 `gpu=2d/virgl/venus` 不因升级自动改变。若要改为 auto，先从常驻桌面正常关机并完全退出（包括托盘），再运行固定宿主已经支持的停止后设置命令，然后重开同一桌面数据根：
 
@@ -124,7 +124,7 @@ ISO 附加要求绝对路径、官方期望 SHA-256、非空普通文件、`.iso
 
 恢复使用 Win32 `EnumWindows`，只读取租约 PID 的窗口；要求持续持有的查询进程句柄仍存活、创建时间与租约完全一致、类名为 `SDL_app`、标题恰好为 `QEMU (reims-linux-<VM名>-0)`。仅对该隐藏首窗调用一次 `ShowWindowAsync(SW_SHOWNOACTIVATE)`，然后确认可见；不抢焦点、不恢复已最小化窗口、不揭露 `-1` 辅助控制台、不遍历其他进程或子进程树。已可见首窗保持原状，允许固定 SDL 的三种精确键盘捕获提示后缀；同一 PID 出现多个精确候选、进程退出或身份变化都拒绝恢复。`display=none` 不命名、不操作窗口；旧租约缺少 `display_name` 时保守跳过，须正常停止后再从新进程获得命名窗口。非 Windows 实现保持无窗口操作；这些保护不构成对同账户恶意进程的安全隔离。
 
-协议实现 `driver/list`、`show`、`validateCreate`、`create`、`validateSet`、`set`、`start`、`stop`（`force`）、`delete`（`keep_files`）、`phase`、`logs`。`logs.serial` 分别读取有界串口日志或准备/QEMU 日志。`driver/invokeAction` 支持 `restart` 和停止后的 `eject`；宿主 GUI 的通用重启本来就执行正常 Stop 后 Start，无需发明 `driver/restart`。对非空启动 intents、未知设置和动作均明确报错，未声明快照、克隆、扩容、挂起、Guest Tools、cloud-init、hosted、宿主 QMP 控制台或控制台输入能力。
+协议实现 `driver/list`、`show`、`validateCreate`、`create`、`validateSet`、`set`、`start`、`stop`（`force`）、`delete`（`keep_files`）、`phase`、`logs`。`logs.serial` 分别读取有界串口日志或准备/QEMU 日志。`driver/invokeAction` 支持 `restart`、停止后的 `eject`，以及阶段 2 的 `graphics-diagnose` 和停止后的 `graphics-downgrade`；后两项也通过清单命令与 `command/invoke` 供 `plugin run` 调用。宿主 GUI 的通用重启本来就执行正常 Stop 后 Start，无需发明 `driver/restart`。对非空启动 intents、未知设置和动作均明确报错，未声明快照、克隆、扩容、挂起、Guest Tools、cloud-init、hosted、宿主 QMP 控制台或控制台输入能力。
 
 `host/vm.finishInstall` 自动移除运行中介质的路径尚未实现；请使用上面的正常关机、离线 `vm eject` 与重新打开桌面流程。不能把本插件的 `driver/invokeAction: restart` 描述为已经新增了宿主 CLI `vm restart` 子命令。
 
@@ -158,7 +158,7 @@ AF_UNIX 地址限制为 100 UTF-8 字节；优先绝对路径，超长时相对�
 
 `TestRealLocalSocketReconnect` 使用真正 Windows AF_UNIX 与 QMP greeting/回应验证重复连接。其他针对性测试覆盖关机超时无强停、端口冲突、保留文件、外国标记与路径、实例锁、注册表损坏、Sidecar 恢复、宿主身份改变、spawn 不确定结果和磁盘数据保护。
 
-图形策略回归使用隔离合成运行时，覆盖 CLI 省略/显式 auto 的预览命令、WINQ 版本/CPU/irqchip/固件/display 条件、L3 默认创建与停机改模式后真正经过 Host 接口的 spawn 参数、已有显式模式保留、日志实际 mode、auto 缺少 GL 声明或启动失败时不重试 2D；真实宿主隔离测试也核对 `vm set --gpu auto` 的持久化。以上自动测试不启动真实 QEMU，人工交互结果仍以主会话记录为准。
+图形策略回归使用隔离合成运行时，覆盖 CLI 省略/显式 auto 的预览命令、WINQ 版本/CPU/irqchip/固件/display 条件、L3 默认创建与停机改模式后真正经过 Host 接口的 spawn 参数、已有显式模式保留和日志实际 mode。阶段 2 增加混合显卡/断开/虚拟适配器、保守声明选择、1080p/缩放实际参数与环境、未知 spawn 不重复、具体失败及退出权威约束、持久恢复、数据保持和快照隔离回归；真实宿主隔离测试还调用清单注册的 `plugin run graphics-diagnose/graphics-downgrade`。以上自动测试不启动真实 QEMU，客体图形与性能仍以独立实机验收为准。
 
 审查回归新增首次 QMP dial/status/paused 失败、同租约失败重试和稍后成功重试、确定 RPC 拒绝与未知 delivery、创建首次发布失败回滚、删除 owner/目录收尾失败后可重试，以及仅停机 eject 同时清空两个字段。ISO 内容仍在每次独立 ValidateCreate、ValidateSet、Create、Set 和实际准备阶段校验，避免跨请求缓存掩盖文件变化。Create 保留首次注册前的完整检查与注册后的锁内准备，删除两者之间冗余的一轮内容校验；ValidateCreate/ValidateSet 的验证强度保持不变。Start 则去掉 PreparePlan 前重复的完整检查，所有介质和运行时内容验证集中在锁内；不引入跨请求缓存，也不持久化“已验证”摘要。
 

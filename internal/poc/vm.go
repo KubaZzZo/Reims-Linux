@@ -20,9 +20,15 @@ type Options struct {
 	ISOSHA256 string
 	Mode      string
 	Display   string // empty means SDL; none is used by the headless L3 driver.
-	MemoryMiB int
-	CPUs      int
-	DiskGiB   int
+	Width     int
+	Height    int
+	Scaling   string // SDL_RENDER_SCALE_QUALITY; empty preserves inherited behavior.
+	// SelectGraphics lets the L3 driver combine host inventory and declarations
+	// before planning. It runs under the VM lock, before any disk preparation.
+	SelectGraphics func(ProbeReport) (string, error)
+	MemoryMiB      int
+	CPUs           int
+	DiskGiB        int
 	// AllowBlankDisk permits creating a new uninstalled disk without an ISO.
 	AllowBlankDisk bool
 	// RequireExistingDisk prevents an already prepared VM from being recreated
@@ -31,13 +37,14 @@ type Options struct {
 }
 
 type Plan struct {
-	VMDir          string  `json:"vmDir"`
-	Mode           string  `json:"mode"`
-	Boot           string  `json:"boot"`
-	CreateDisk     Command `json:"createDiskIfAbsent"`
-	QEMU           Command `json:"qemu"`
-	FirmwareLayout string  `json:"firmwareLayout"`
-	Notice         string  `json:"notice"`
+	VMDir          string   `json:"vmDir"`
+	Mode           string   `json:"mode"`
+	Boot           string   `json:"boot"`
+	CreateDisk     Command  `json:"createDiskIfAbsent"`
+	QEMU           Command  `json:"qemu"`
+	QEMUEnv        []string `json:"qemuEnv,omitempty"`
+	FirmwareLayout string   `json:"firmwareLayout"`
+	Notice         string   `json:"notice"`
 }
 
 var vmName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$`)
@@ -87,6 +94,15 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 	}
 	if o.Mode == "venus" && c.Profile != "winq-emu-alpha10" {
 		return p, fmt.Errorf("此 profile 没有已定义的 Venus 参数，请明确选用 winq-emu-alpha10；不降级")
+	}
+	if (o.Width != 0 || o.Height != 0) && (o.Width < 640 || o.Width > 3840 || o.Height < 480 || o.Height > 2160) {
+		return p, fmt.Errorf("display_width/display_height must both be set: 640–3840 by 480–2160")
+	}
+	if o.Scaling != "" && o.Scaling != "linear" && o.Scaling != "nearest" {
+		return p, fmt.Errorf("sdl_scaling must be empty, linear or nearest")
+	}
+	if (o.Width != 0 || o.Scaling != "") && (c.Profile != "winq-emu-alpha10" || c.Version != "11.0.0") {
+		return p, fmt.Errorf("resolution/scaling settings require the pinned WINQ Alpha10/QEMU 11.0.0 profile")
 	}
 	if o.MemoryMiB < 1024 || o.MemoryMiB > 1048576 || o.CPUs < 1 || o.CPUs > 256 || o.DiskGiB < 8 || o.DiskGiB > 1048576 {
 		return p, fmt.Errorf("资源范围错误：memory 1024–1048576 MiB，cpus 1–256，disk 8–1048576 GiB")
@@ -146,24 +162,35 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 	} else {
 		args = append(args, "-boot", "order=c,menu=on")
 	}
-	device, display := "virtio-vga", "sdl,gl=off"
+	device, display := graphicsArguments(o)
+	// Route guest keyboard input through USB HID alongside the absolute pointer,
+	// retaining q35's default PS/2 controller for firmware compatibility.
+	args = append(args, "-device", device, "-display", display, "-device", "qemu-xhci,id=xhci", "-device", "usb-tablet,bus=xhci.0", "-device", "usb-kbd,bus=xhci.0", "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0", "-monitor", "none", "-serial", "none")
+	p.QEMU = Command{Executable: c.QEMU, Args: args}
+	if o.Display != "none" && o.Scaling != "" {
+		p.QEMUEnv = []string{"SDL_RENDER_SCALE_QUALITY=" + o.Scaling}
+	}
+	if err := validateExisting(p, c, o); err != nil {
+		return Plan{}, err
+	}
+	return p, nil
+}
+
+func graphicsArguments(o Options) (device, display string) {
+	device, display = "virtio-vga", "sdl,gl=off"
 	if o.Mode == "virgl" {
 		device, display = "virtio-vga-gl", "sdl,gl=on"
 	}
 	if o.Mode == "venus" {
 		device, display = "virtio-vga-gl,blob=on,hostmem=4G,venus=on", "sdl,gl=on"
 	}
+	if o.Width != 0 {
+		device += fmt.Sprintf(",xres=%d,yres=%d", o.Width, o.Height)
+	}
 	if o.Display == "none" {
 		display = "none"
 	}
-	// Route guest keyboard input through USB HID alongside the absolute pointer,
-	// retaining q35's default PS/2 controller for firmware compatibility.
-	args = append(args, "-device", device, "-display", display, "-device", "qemu-xhci,id=xhci", "-device", "usb-tablet,bus=xhci.0", "-device", "usb-kbd,bus=xhci.0", "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0", "-monitor", "none", "-serial", "none")
-	p.QEMU = Command{c.QEMU, args}
-	if err := validateExisting(p, c, o); err != nil {
-		return Plan{}, err
-	}
-	return p, nil
+	return
 }
 
 // JSON blockdev bypasses both QEMU's comma option parser and filename protocol
@@ -474,15 +501,38 @@ func launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer, p
 	if p.VMDir != dir {
 		return logPath, fmt.Errorf("加锁期间 VM 根目录发生改变")
 	}
-	b, _ := json.MarshalIndent(p, "", "  ")
-	fmt.Fprintln(w, string(b))
+	// Probe is a declaration check, never proof of hardware or guest rendering.
 	probe, probeErr := Probe(ctx, c, r)
-	b, _ = json.MarshalIndent(probe, "", "  ")
+	b, _ := json.MarshalIndent(probe, "", "  ")
 	fmt.Fprintln(w, string(b))
 	if probeErr != nil {
 		return logPath, probeErr
 	}
-	if err = requireMode(probe, p.Mode); err != nil {
+	if o.SelectGraphics != nil {
+		o.Mode, err = o.SelectGraphics(probe)
+		if err != nil {
+			return logPath, err
+		}
+		if o.Mode != "2d" && o.Mode != "virgl" && o.Mode != "venus" {
+			return logPath, fmt.Errorf("graphics policy returned invalid mode %q", o.Mode)
+		}
+		if o.Mode == "venus" && c.Profile != "winq-emu-alpha10" {
+			return logPath, fmt.Errorf("graphics policy selected unsupported Venus profile")
+		}
+		p.Mode = o.Mode
+		device, display := graphicsArguments(o)
+		for i := 0; i+1 < len(p.QEMU.Args); i++ {
+			if p.QEMU.Args[i] == "-device" && strings.HasPrefix(p.QEMU.Args[i+1], "virtio-vga") {
+				p.QEMU.Args[i+1] = device
+			}
+			if p.QEMU.Args[i] == "-display" {
+				p.QEMU.Args[i+1] = display
+			}
+		}
+	}
+	b, _ = json.MarshalIndent(p, "", "  ")
+	fmt.Fprintln(w, string(b))
+	if err = requireMode(probe, p.Mode, o.Display); err != nil {
 		return logPath, err
 	}
 	if err = ensureIdentity(p, c); err != nil {
@@ -545,7 +595,16 @@ func launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer, p
 		return logPath, nil
 	}
 	fmt.Fprintln(w, "启动 QEMU：以下仅记录进程退出状态；客体桌面、WHPX 与 GPU 的真实验收需单独记录。")
-	if err = r.Run(ctx, p.QEMU, w); err != nil {
+	if len(p.QEMUEnv) != 0 {
+		runner, ok := r.(EnvironmentRunner)
+		if !ok {
+			return logPath, fmt.Errorf("runner cannot apply planned QEMU environment")
+		}
+		err = runner.RunEnv(ctx, p.QEMU, p.QEMUEnv, w)
+	} else {
+		err = r.Run(ctx, p.QEMU, w)
+	}
+	if err != nil {
 		return logPath, fmt.Errorf("QEMU 启动或运行失败（GPU 不降级）: %w", err)
 	}
 	fmt.Fprintln(w, "QEMU 进程退出码为 0；这不构成客体启动或硬件加速成功的证明。")

@@ -98,6 +98,9 @@ func (d *Driver) loadSettings(r Record) (poc.Config, error) {
 	if s.Display != "sdl" && s.Display != "none" {
 		return c, fmt.Errorf("display must be sdl or none")
 	}
+	if s.GraphicsRecovery != "" && s.GraphicsRecovery != "manual" && s.GraphicsRecovery != "auto_2d" {
+		return c, fmt.Errorf("graphics_recovery must be manual or auto_2d (empty preserves manual recovery)")
+	}
 	if s.SSHPort != 0 && (s.SSHPort < 1024 || s.SSHPort > 65535) {
 		return c, fmt.Errorf("ssh_port must be 0 (disabled) or 1024–65535")
 	}
@@ -129,7 +132,7 @@ func (d *Driver) createRecord(req CreateRequest) (Record, error) {
 	if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
 		return r, fmt.Errorf("VM directory exists or cannot be inspected; refusing adoption")
 	}
-	s, err := settings(Settings{RuntimeConfig: filepath.Join(filepath.Dir(d.root), "runtime.json"), CPUs: 4, MemoryMiB: 4096, DiskGiB: 64, GPU: "auto", Display: "sdl"}, req.Options)
+	s, err := settings(Settings{RuntimeConfig: filepath.Join(filepath.Dir(d.root), "runtime.json"), CPUs: 4, MemoryMiB: 4096, DiskGiB: 64, GPU: "auto", Display: "sdl", GraphicsRecovery: "manual"}, req.Options)
 	if err != nil {
 		return r, err
 	}
@@ -137,6 +140,18 @@ func (d *Driver) createRecord(req CreateRequest) (Record, error) {
 		s.RuntimeConfig = filepath.Join(filepath.Dir(d.root), "runtime.json")
 	}
 	r = Record{Version: 1, DriverID: ID, Name: req.Name, Settings: s}
+	// Apply the responsive presentation profile only to newly created WINQ
+	// Alpha10 VMs. Old records retain zero/empty settings and identical flags.
+	if c, err := d.loadSettings(r); err == nil && c.Profile == "winq-emu-alpha10" && c.Version == "11.0.0" {
+		_, widthSet := req.Options["display_width"]
+		_, heightSet := req.Options["display_height"]
+		if !widthSet && !heightSet {
+			r.Settings.DisplayWidth, r.Settings.DisplayHeight = 1920, 1080
+		}
+		if _, set := req.Options["sdl_scaling"]; !set {
+			r.Settings.SDLScaling = "linear"
+		}
+	}
 	if _, err := d.checkSettings(r); err != nil {
 		return r, err
 	}
@@ -185,8 +200,14 @@ func (d *Driver) Create(ctx context.Context, req CreateRequest) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	logPath, err := poc.Prepare(ctx, c, r.options(d.root), d.services.Runner, io.Discard)
+	logPath, err := poc.Prepare(ctx, c, d.graphicsOptions(ctx, c, &r), d.services.Runner, io.Discard)
 	if err != nil {
+		if r.Graphics != nil {
+			r.Graphics.Health, r.Graphics.FailureClass, r.Graphics.FailureReason = "preflight-failed", graphicsFailure(err.Error()), diagnosticReason(err.Error())
+		}
+		if saveErr := d.save(r); saveErr != nil {
+			return dir, errors.Join(err, saveErr)
+		}
 		if logPath != "" {
 			return dir, fmt.Errorf("VM preparation failed (log %s): %w", logPath, err)
 		}
@@ -364,6 +385,7 @@ func (d *Driver) show(ctx context.Context, name string) (VMInfo, error) {
 	}
 	dir, _ := d.dir(name)
 	v := VMInfo{Name: name, DriverID: ID, State: "stopped", CPUs: r.Settings.CPUs, Memory: fmt.Sprintf("%dM", r.Settings.MemoryMiB), DiskSummary: fmt.Sprintf("%dG QCOW2", r.Settings.DiskGiB), Directory: dir, DiskPath: filepath.Join(dir, "disk.qcow2"), Network: true, SSHPort: r.Settings.SSHPort, Capabilities: append([]string(nil), Capabilities...), GuestOS: pluginsdk.GuestOSInfo{Family: "linux", Arch: "x86_64"}, Phase: phase(r), DriverData: map[string]any{"settings": r.Settings}}
+	v.DriverData["graphics"] = graphicsData(r)
 	if r.Settings.SSHPort > 0 {
 		v.Endpoints = []pluginsdk.VMEndpoint{{Kind: "ssh", Host: "127.0.0.1", Port: r.Settings.SSHPort, Ready: false}}
 	}
@@ -479,7 +501,11 @@ func (d *Driver) start(ctx context.Context, name string) error {
 	if run {
 		// A broker-owned process may still be initializing or have failed QMP.
 		// Retry readiness against that same lease, never spawn a replacement.
-		return d.ready(ctx, r)
+		err := d.ready(ctx, r)
+		if err != nil {
+			return errors.Join(err, d.graphicsFailed(ctx, &r, err, r.Lease == nil || r.Lease.PID <= 0))
+		}
+		return d.graphicsReady(r)
 	}
 	if err := d.checkPortReservation(r); err != nil {
 		return err
@@ -488,8 +514,14 @@ func (d *Driver) start(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	p, logPath, err := poc.PreparePlan(ctx, c, r.options(d.root), d.services.Runner, io.Discard)
+	p, logPath, err := poc.PreparePlan(ctx, c, d.graphicsOptions(ctx, c, &r), d.services.Runner, io.Discard)
 	if err != nil {
+		if r.Graphics != nil {
+			r.Graphics.Health, r.Graphics.FailureClass, r.Graphics.FailureReason = "preflight-failed", graphicsFailure(err.Error()), diagnosticReason(err.Error())
+			if saveErr := d.save(r); saveErr != nil {
+				return errors.Join(err, saveErr)
+			}
+		}
 		if logPath != "" {
 			return fmt.Errorf("VM preparation failed (log %s): %w", logPath, err)
 		}
@@ -556,9 +588,12 @@ func (d *Driver) start(ctx context.Context, name string) error {
 	if command, err := json.Marshal(poc.Command{Executable: p.QEMU.Executable, Args: args}); err == nil {
 		d.appendLog(logPath, "host launch arguments: %s", command)
 	}
+	if graphics, err := json.Marshal(r.Graphics); err == nil {
+		d.appendLog(logPath, "graphics selection: %s; environment: %v", graphics, p.QEMUEnv)
+	}
 	d.appendLog(logPath, "requesting host/vm.spawn for VMRef %s/%s", ID, name)
 	spawnCtx, spawnCancel := context.WithTimeout(ctx, 15*time.Second)
-	pid, err := d.services.Host.SpawnVMProcessWithRef(spawnCtx, ref(name), p.QEMU.Executable, args, filepath.Dir(p.QEMU.Executable), nil)
+	pid, err := d.services.Host.SpawnVMProcessWithRef(spawnCtx, ref(name), p.QEMU.Executable, args, filepath.Dir(p.QEMU.Executable), p.QEMUEnv)
 	spawnCancel()
 	if err != nil {
 		d.appendLog(logPath, "host/vm.spawn failed: %v", err)
@@ -578,7 +613,7 @@ func (d *Driver) start(ctx context.Context, name string) error {
 				}
 			}
 		}
-		return fmt.Errorf("host VM launch failed (log %s): %w", logPath, err)
+		return errors.Join(fmt.Errorf("host VM launch failed (log %s): %w", logPath, err), d.graphicsFailed(ctx, &r, err, true))
 	}
 	r.Lease.PID = pid
 	// The broker may have spent time launching before replying. Starting the
@@ -590,14 +625,15 @@ func (d *Driver) start(ctx context.Context, name string) error {
 		return err
 	}
 	if identityErr != nil {
-		return fmt.Errorf("spawned process retained but identity unavailable: %w", identityErr)
+		failure := fmt.Errorf("spawned process retained but identity unavailable: %w", identityErr)
+		return errors.Join(failure, d.graphicsFailed(ctx, &r, failure, false))
 	}
 	d.appendLog(logPath, "host owns VMRef %s/%s pid=%d", ID, name, pid)
 	if err := d.ready(ctx, r); err != nil {
 		d.appendLog(logPath, "VM startup readiness failed; VM kept under host authority: %v", err)
-		return fmt.Errorf("VM startup readiness failed (pid %d; log %s): %w", pid, logPath, err)
+		return errors.Join(fmt.Errorf("VM startup readiness failed (pid %d; log %s): %w", pid, logPath, err), d.graphicsFailed(ctx, &r, err, false))
 	}
-	return nil
+	return d.graphicsReady(r)
 }
 
 func (d *Driver) ready(ctx context.Context, r Record) error {
