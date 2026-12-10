@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOTOOLCHAIN: local
+      GOCACHE: ${{ github.workspace }}/.debug/cache/go-build
+      GOMODCACHE: ${{ github.workspace }}/.debug/cache/go-mod
+      PYTHONPYCACHEPREFIX: ${{ github.workspace }}/.debug/cache/python
+      TEMP: ${{ github.workspace }}/.debug/tmp
+      TMP: ${{ github.workspace }}/.debug/tmp
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare validation directories
+        run: New-Item -ItemType Directory -Force .debug/tmp, .debug/cache, .debug/runs | Out-Null
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check Go source
+        run: |
+          $goExe = (Get-Command go.exe -CommandType Application -ErrorAction Stop).Source
+          ./scripts/stage1.ps1 check -Go $goExe
+
+      - name: Test browser evidence server
+        timeout-minutes: 2
+        run: |
+          python scripts/stage2-browser-server-test.py
+          if ($LASTEXITCODE) { throw 'Browser evidence server tests failed' }
+
+      - name: Test SSH client operation bounds
+        timeout-minutes: 2
+        run: ./scripts/stage2-process-test.ps1
