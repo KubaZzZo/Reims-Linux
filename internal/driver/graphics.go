@@ -32,6 +32,7 @@ type GraphicsState struct {
 	Recovery        string          `json:"recovery"`
 	Pending2D       bool            `json:"pending_2d,omitempty"`
 	UpdatedAt       time.Time       `json:"updated_at"`
+	ProcessLogs     *ProcessLogs    `json:"process_logs,omitempty"`
 }
 
 func selectGraphics(c poc.Config, s Settings, host graphics.Host, declared map[string]bool, previous *GraphicsState) (*GraphicsState, error) {
@@ -174,7 +175,7 @@ func (d *Driver) GraphicsDiagnose(ctx context.Context, name, symptom string) (VM
 			return VMInfo{}, err
 		}
 	}
-	d.graphicsLog(r, "graphics diagnostics: symptom=%q; no power/input commands; pinned host discards QEMU stderr; guest glxinfo/vulkaninfo and rendering workload required", symptom)
+	d.graphicsLog(r, "graphics diagnostics: symptom=%q; no power/input commands; inspect process_logs for host output availability; guest rendering workload required", symptom)
 	v, err := d.show(ctx, name)
 	if err == nil {
 		v.DriverData["graphics_diagnostic"] = "query-status describes VM execution only; a black/missing screenshot or SDL window is not rendering proof; gracefully stop before downgrade"
@@ -199,6 +200,7 @@ func (d *Driver) GraphicsDiagnose(ctx context.Context, name, symptom string) (VM
 			}
 		}
 		v.DriverData["graphics_log"] = logInfo
+		v.DriverData["process_logs"] = d.processLogEvidence(r)
 	}
 	return v, err
 }
@@ -248,6 +250,10 @@ func cloneGraphics(g *GraphicsState) *GraphicsState {
 	copy := *g
 	copy.Declared = maps.Clone(g.Declared)
 	copy.Host.Adapters = slices.Clone(g.Host.Adapters)
+	if g.ProcessLogs != nil {
+		logs := *g.ProcessLogs
+		copy.ProcessLogs = &logs
+	}
 	return &copy
 }
 

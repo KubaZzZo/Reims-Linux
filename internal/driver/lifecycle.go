@@ -559,6 +559,9 @@ func (d *Driver) start(ctx context.Context, name string) error {
 		}
 	}
 	r.Lease = &Lease{Authority: d.services.Authority, Socket: socket}
+	if r.Graphics != nil {
+		r.Graphics.ProcessLogs = nil
+	}
 	if r.Settings.Display == "sdl" {
 		r.Lease.DisplayName = displayName(r.Name)
 	}
@@ -616,6 +619,11 @@ func (d *Driver) start(ctx context.Context, name string) error {
 		return errors.Join(fmt.Errorf("host VM launch failed (log %s): %w", logPath, err), d.graphicsFailed(ctx, &r, err, true))
 	}
 	r.Lease.PID = pid
+	if output, ok := d.services.Host.(interface{ VMProcessOutputDir(int) string }); ok && r.Graphics != nil {
+		if dir := output.VMProcessOutputDir(pid); dir != "" {
+			r.Graphics.ProcessLogs = &ProcessLogs{Dir: dir, PID: pid}
+		}
+	}
 	// The broker may have spent time launching before replying. Starting the
 	// grace here conservatively underestimates the guest's actual boot age.
 	r.Lease.LaunchedAt = time.Now()

@@ -1,0 +1,48 @@
+{
+  "module": "github.com/Nwflower/reims-go",
+  "version": "v0.2.16-alpha.1.0.20261207000134-f080c634b995",
+  "commit": "f080c634b995",
+  "patch_sha256": "b1fd25f85d1fc28501121e840d3d9cb8a9b35c60f40fe60e3c08b1e9ab1b8b64",
+  "files": [
+    {
+      "path": "internal/plugin/broker.go",
+      "base_sha256": "3a0812e1a1e4bdf752ac1dfb9fd418e1969f7394e25c53e70b2349af838ff1d7",
+      "patched_sha256": "54dedfab68f755dcd237a4b5223f45d856d362acff7eb18b4c6020e10131b935"
+    },
+    {
+      "path": "internal/plugin/sidecar.go",
+      "base_sha256": "5187f5bfdc634d6dd5e92e9536f8d86928230c890e985af2a6f32be9d5da9fc9",
+      "patched_sha256": "18f078163c933d82634797b3f34f74d7f3322b917036b9461101ebb421884f7e"
+    },
+    {
+      "path": "internal/plugin/vmjob_test.go",
+      "base_sha256": "563d005666a9fb07bc7d9da331d620ddb1075f7f400c9ba0efb7ac2d038384ab",
+      "patched_sha256": "7b49a9c3b92bf0577e40aabd5a171787acd151afb09aeac1f6ea269ddd16368e"
+    },
+    {
+      "path": "internal/plugin/vm_output.go",
+      "base_sha256": null,
+      "patched_sha256": "474ba2fe774cfdb4221211e606095929a6b5b1d023e8c042db7ecb7f59d40f81"
+    },
+    {
+      "path": "internal/plugin/vm_output_test.go",
+      "base_sha256": null,
+      "patched_sha256": "9a4bc56dc765c76091e1ec92b98c09a85d382abb60a47dc63375a3dc8b71cc7a"
+    },
+    {
+      "path": "internal/plugin/vm_output_integration_test.go",
+      "base_sha256": null,
+      "patched_sha256": "efe5e7b96f07f1de18d28194d98198d465b9fe780bdf5a6853017c3679a37c01"
+    },
+    {
+      "path": "internal/plugin/vm_output_qemu_test.go",
+      "base_sha256": null,
+      "patched_sha256": "d96eeae710c655b78696de6ee6e889a5d27005ef7b47e342ed75051f67e9f219"
+    },
+    {
+      "path": "pkg/pluginproto/types.go",
+      "base_sha256": "b8d105a792b7c251d565b8b4e9f7ba387c7f8d7194e6b49365ebf029948252bb",
+      "patched_sha256": "6624f3fc6140bda4a98a74c97cd51f6b709a1232cd90e64f2a0454892acf480f"
+    }
+  ]
+}

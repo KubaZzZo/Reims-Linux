@@ -1,3 +1,6 @@
 # This guest-side script must remain executable by Linux Bash after Windows checkout.
 /scripts/stage0-guest.sh text eol=lf
 /scripts/stage2-guest.sh text eol=lf
+# Preserve the exact patch bytes; nested diff context has significant whitespace.
+# Applied source files are checked and hashed separately in manifest.json.
+/patches/reims-go/retain-vm-output.patch -text -diff
