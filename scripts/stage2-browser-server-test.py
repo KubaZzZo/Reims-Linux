@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -16,6 +17,40 @@ TMP.mkdir(parents=True, exist_ok=True)
 SERVER = ROOT / 'scripts/stage2-browser-server.py'
 
 class ServerTests(unittest.TestCase):
+    def test_result_is_complete_as_soon_as_visible(self):
+        with tempfile.TemporaryDirectory(dir=TMP) as directory:
+            output = pathlib.Path(directory) / 'result.json'
+            process, port = self.start(output, seconds=4)
+            payload = {'frameIntervals': {'samples': [16.666] * 100000}}
+            errors = []
+            finished = threading.Event()
+            def post():
+                try:
+                    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=3)
+                    conn.request('POST', '/result', json.dumps(payload))
+                    response = conn.getresponse()
+                    if response.status != 201:
+                        errors.append(response.status)
+                    response.read(); conn.close()
+                except Exception as error:
+                    errors.append(str(error))
+                finally:
+                    finished.set()
+            sender = threading.Thread(target=post)
+            sender.start()
+            while not finished.wait(.001):
+                if output.exists():
+                    try:
+                        self.assertEqual(json.loads(output.read_text()), payload)
+                    except (ValueError, AssertionError) as error:
+                        errors.append(str(error))
+                        break
+            sender.join(timeout=4)
+            self.assertFalse(sender.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(json.loads(output.read_text()), payload)
+            self.assertEqual(list(pathlib.Path(directory).glob('.stage2-*')), [])
+
     def start(self, output, seconds=2):
         process = subprocess.Popen([sys.executable, str(SERVER), '--port', '0', '--seconds', str(seconds), '--output', str(output)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(self.cleanup_process, process)

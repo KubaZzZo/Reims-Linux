@@ -2,7 +2,9 @@
 import argparse
 import http.server
 import json
+import os
 import pathlib
+import tempfile
 import time
 from urllib.parse import urlsplit
 
@@ -41,10 +43,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
             result = json.loads(raw)
             if not isinstance(result, dict) or 'frameIntervals' not in result:
                 raise ValueError('invalid result')
-            with args.output.open('x', encoding='utf-8') as stream:
-                json.dump(result, stream, indent=2)
-        except (OSError, ValueError) as error:
-            self.send_error(400, str(error))
+            # Publish a complete JSON document in one exclusive operation.
+            # Collectors may read immediately when the destination appears.
+            temporary = None
+            try:
+                with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=args.output.parent,
+                                                 prefix='.stage2-', suffix='.json', delete=False) as stream:
+                    temporary = pathlib.Path(stream.name)
+                    json.dump(result, stream, indent=2)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.link(temporary, args.output)
+            finally:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
+        except (OSError, ValueError):
+            # HTTP reason phrases must be Latin-1. Windows filesystem errors
+            # can be localized Unicode and may include private local paths.
+            self.send_error(400, 'Invalid, expired or duplicate result')
             return
         self.send_response(201)
         self.end_headers()
