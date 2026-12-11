@@ -85,7 +85,7 @@ func (a *Adapter) get() (*Driver, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := Open(info.DataDir, Services{Host: a.server, Authority: authority, Dial: DialLocalQMP})
+	d, err := Open(info.DataDir, Services{Host: &loggingHost{Server: a.server}, Authority: authority, Dial: DialLocalQMP})
 	if err != nil {
 		return nil, err
 	}

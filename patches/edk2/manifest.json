@@ -1,0 +1,32 @@
+{
+  "edk2_commit": "4dfdca63a93497203f197ec98ba20e2327e4afe4",
+  "winq_qemu_commit": "596dd7dd79870ff9eedc260cc7c800243da0ee16",
+  "patch_sha256": "7a500f2f9c8f691f7aa3d7bd564b96f6e61f1baebe4b938cbf499f25a453afd9",
+  "files": [
+    {
+      "path": "OvmfPkg/QemuVideoDxe/Driver.c",
+      "before_sha256": "59f5e387453599f1ac742a92656d03d767029f9f25f654b88cb7c505c2b32036",
+      "after_sha256": "57647245d5a7c1b180865c5f37edab234f5333ca9809a9671abf8256e69f2213"
+    },
+    {
+      "path": "OvmfPkg/QemuVideoDxe/Qemu.h",
+      "before_sha256": "66c966aa3b028e2a246ea0a922d0eee5f8abaf32dc26f7362a56d3afa008d57c",
+      "after_sha256": "0b55f0acc3e93c704d40f74ddabb95d8938a4cd48ec4cdbefa4c2c58e33b2626"
+    },
+    {
+      "path": "OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf",
+      "before_sha256": "4107f105a4eb270ba1a42d28b56809f4e31f220c8c5fff94bf1b45ef988c007d",
+      "after_sha256": "4da2abb4264bb800c22766ab95e7fdde45fbc8421fa2d9dc4e12e7c56cbc699b"
+    },
+    {
+      "path": "OvmfPkg/QemuVideoDxe/VirtioGpuShmem.c",
+      "before_sha256": null,
+      "after_sha256": "640bc1ed006a172f52f4d6493e1120abc3fa9c0090ba9c53d435c844be179260"
+    },
+    {
+      "path": "OvmfPkg/QemuVideoDxe/VirtioGpuShmem.h",
+      "before_sha256": null,
+      "after_sha256": "8aab7473ebf0938996a8d193ac427080d2816386606870f38895873871a58e68"
+    }
+  ]
+}

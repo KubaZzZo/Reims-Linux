@@ -1,0 +1,529 @@
+--- a/internal/plugin/broker.go
++++ b/internal/plugin/broker.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"context"
++	"encoding/json"
+ 	"errors"
+ 	"fmt"
+ 	"net"
+@@ -46,11 +47,12 @@
+ 	procs      map[int]*ManagedProcess
+ 	procsByRef map[string]*ManagedProcess
+ 	// VMs being spawned right now, so two requests cannot both start one.
+-	spawning  map[string]bool
+-	onNotify  func(pluginID, title, body string)
+-	onLog     func(source, line string)
+-	onVMExit  func(driverID, vmName string)
+-	onVMState func(pluginID string, rep ReportedVMState) error
++	spawning     map[string]bool
++	vmOutputDirs map[int]vmOutputLocation
++	onNotify     func(pluginID, title, body string)
++	onLog        func(source, line string)
++	onVMExit     func(driverID, vmName string)
++	onVMState    func(pluginID string, rep ReportedVMState) error
+ }
+ 
+ type rateWindow struct {
+@@ -477,8 +479,32 @@
+ 			b.mu.Unlock()
+ 		}()
+ 	}
++	logDir, stdout, stderr, err := b.openVMStreams(pluginID)
++	if err != nil {
++		return 0, fmt.Errorf("cannot retain VM output: %w", err)
++	}
++	closeOutput := func() {
++		if err := errors.Join(stdout.Close(), stderr.Close()); err != nil {
++			b.Audit(pluginID, "VM_LOG_ERR", fmt.Sprintf("vm=%s logs=%s: %v", vmName, logDir, err))
++		}
++	}
++	metadata := map[string]any{"plugin_id": pluginID, "driver_id": driverID, "vm": vmName,
++		"executable": exePath, "requested_at": time.Now().UTC(), "stdout": "stdout.log", "stderr": "stderr.log",
++		"segment_bytes": vmOutputLimit, "segments_per_stream": vmOutputSegments,
++		"scope": "raw VM output; untrusted diagnostic evidence, never lifecycle authority"}
++	writeMetadata := func(name string, value any) {
++		data, err := json.MarshalIndent(value, "", "  ")
++		if err == nil {
++			err = os.WriteFile(filepath.Join(logDir, name), data, 0600)
++		}
++		if err != nil {
++			b.Audit(pluginID, "VM_LOG_ERR", fmt.Sprintf("vm=%s metadata=%s: %v", vmName, name, err))
++		}
++	}
++	writeMetadata("launch.json", metadata)
+ 	build := func(breakaway bool) *exec.Cmd {
+ 		cmd := exec.Command(exePath, args...)
++		cmd.Stdout, cmd.Stderr = stdout, stderr
+ 		if workDir != "" {
+ 			cmd.Dir = workDir
+ 		}
+@@ -503,10 +529,21 @@
+ 		startErr = cmd.Start()
+ 	}
+ 	if startErr != nil {
++		writeMetadata("exit.json", map[string]any{"spawn_error": startErr.Error(), "utc": time.Now().UTC()})
++		closeOutput()
+ 		b.Audit(pluginID, "SPAWN_ERR", fmt.Sprintf("vm=%s exe=%s err=%v", vmName, filepath.Base(exePath), startErr))
+ 		return 0, startErr
+ 	}
+ 	pid := cmd.Process.Pid
++	b.mu.Lock()
++	if b.vmOutputDirs == nil {
++		b.vmOutputDirs = make(map[int]vmOutputLocation)
++	}
++	b.vmOutputDirs[pid] = vmOutputLocation{pluginID: pluginID, dir: logDir}
++	b.mu.Unlock()
++	metadata["pid"] = pid
++	metadata["started_at"] = time.Now().UTC()
++	writeMetadata("launch.json", metadata)
+ 	job, jobErr := sidecarproc.NewVMJob()
+ 	if jobErr == nil {
+ 		if jobErr = job.Assign(pid); jobErr != nil {
+@@ -522,6 +559,7 @@
+ 	if err := sidecarproc.ResumeVMProcess(pid); err != nil {
+ 		_ = cmd.Process.Kill()
+ 		_ = cmd.Wait()
++		closeOutput()
+ 		job.Close()
+ 		b.Audit(pluginID, "SPAWN_ERR", fmt.Sprintf("vm=%s exe=%s err=%v", vmName, filepath.Base(exePath), err))
+ 		return 0, err
+@@ -542,9 +580,16 @@
+ 	}
+ 	b.mu.Unlock()
+ 
+-	b.Audit(pluginID, "SPAWN", fmt.Sprintf("vm=%s driver=%s pid=%d exe=%s", vmName, driverID, pid, filepath.Base(exePath)))
++	b.Audit(pluginID, "SPAWN", fmt.Sprintf("vm=%s driver=%s pid=%d exe=%s logs=%s", vmName, driverID, pid, filepath.Base(exePath), logDir))
+ 	go func() {
+-		_ = cmd.Wait()
++		waitErr := cmd.Wait()
++		closeOutput()
++		exit := map[string]any{"pid": pid, "code": cmd.ProcessState.ExitCode(), "utc": time.Now().UTC()}
++		if waitErr != nil {
++			exit["error"] = waitErr.Error()
++		}
++		writeMetadata("exit.json", exit)
++		b.Audit(pluginID, "VM_PROCESS_EXIT", fmt.Sprintf("vm=%s driver=%s pid=%d exit=%d error=%v logs=%s", vmName, driverID, pid, cmd.ProcessState.ExitCode(), waitErr, logDir))
+ 		if job != nil {
+ 			job.RootExited()
+ 			<-job.Done()
+--- a/internal/plugin/sidecar.go
++++ b/internal/plugin/sidecar.go
+@@ -356,7 +356,7 @@
+ 			if err != nil {
+ 				return nil, err
+ 			}
+-			return pluginproto.SpawnResult{PID: vmPID}, nil
++			return pluginproto.SpawnResult{PID: vmPID, LogDir: broker.VMProcessOutputDir(pid, vmPID)}, nil
+ 		},
+ 		"host/vm.stop": func(_ context.Context, raw json.RawMessage) (any, error) {
+ 			if broker == nil {
+--- a/internal/plugin/vmjob_test.go
++++ b/internal/plugin/vmjob_test.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"context"
++	"fmt"
+ 	"os"
+ 	"os/exec"
+ 	"path/filepath"
+@@ -23,6 +24,10 @@
+ 	}
+ 	stop := os.Getenv("REIMS_TEST_VM_STOP")
+ 	switch mode {
++	case "output":
++		fmt.Fprint(os.Stdout, "raw stdout\x00tail\n")
++		fmt.Fprint(os.Stderr, "VK_ERROR_DEVICE_LOST\n")
++		os.Exit(7)
+ 	case "launch":
+ 		child := exec.Command(os.Args[0], "-test.run=^TestHelperVM$")
+ 		child.Env = append(os.Environ(), "REIMS_TEST_VM=sleep")
+@@ -47,6 +52,7 @@
+ 	exe    string
+ 	stop   string
+ 	exited chan string
++	layout plugin.PluginsLayout
+ }
+ 
+ // newBrokerFixture registers one builtin plugin owning the given drivers.
+@@ -73,8 +79,10 @@
+ 		t.Fatal(err)
+ 	}
+ 	reg.Reconcile(context.Background())
+-	broker := plugin.NewBroker(plugin.NewPluginsLayout(t.TempDir()), reg, nil)
++	layout := plugin.NewPluginsLayout(t.TempDir())
++	broker := plugin.NewBroker(layout, reg, nil)
+ 	f := &brokerFixture{broker: broker, exe: exe, stop: filepath.Join(t.TempDir(), "stop"), exited: make(chan string, 8)}
++	f.layout = layout
+ 	broker.SetVMExitHandler(func(driverID, vmName string) { f.exited <- driverID + "/" + vmName })
+ 	t.Cleanup(func() { _ = os.WriteFile(f.stop, nil, 0o644) })
+ 	return f
+--- /dev/null
++++ b/internal/plugin/vm_output.go
+@@ -0,0 +1,135 @@
++package plugin
++
++import (
++	"crypto/sha256"
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++	"sync"
++)
++
++// VM streams are raw bytes, separate from the redacted plugin protocol log.
++// Each launch owns a private directory. Four 2 MiB segments per stream bound
++// storage to 16 MiB per launch. Never reuse a previous launch's stream files.
++const vmOutputLimit = 2 << 20
++const vmOutputSegments = 4
++
++type vmOutputLocation struct{ pluginID, dir string }
++
++// Output survives early process exit. Entries are bounded by the on-disk
++// per-plugin launch budget, and are never returned to a different plugin.
++func (b *Broker) VMProcessOutputDir(pluginID string, pid int) string {
++	b.mu.Lock()
++	defer b.mu.Unlock()
++	location := b.vmOutputDirs[pid]
++	if location.pluginID != pluginID {
++		return ""
++	}
++	return location.dir
++}
++
++type vmOutput struct {
++	mu   sync.Mutex
++	path string
++	file *os.File
++	size int
++	err  error
++}
++
++func openVMOutput(path string) (*vmOutput, error) {
++	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
++	if err != nil {
++		return nil, err
++	}
++	return &vmOutput{path: path, file: f}, nil
++}
++
++func (w *vmOutput) rotate() error {
++	if err := w.file.Close(); err != nil {
++		return err
++	}
++	if err := os.Remove(fmt.Sprintf("%s.%d", w.path, vmOutputSegments-1)); err != nil && !errors.Is(err, os.ErrNotExist) {
++		return err
++	}
++	for i := vmOutputSegments - 2; i >= 0; i-- {
++		src := w.path
++		if i > 0 {
++			src = fmt.Sprintf("%s.%d", w.path, i)
++		}
++		if err := os.Rename(src, fmt.Sprintf("%s.%d", w.path, i+1)); err != nil && !errors.Is(err, os.ErrNotExist) {
++			return err
++		}
++	}
++	f, err := os.OpenFile(w.path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
++	if err != nil {
++		return err
++	}
++	w.file, w.size = f, 0
++	return nil
++}
++
++// Always drain the pipe even after a storage failure. A full disk must not
++// block or terminate a running VM. Close reports the first logging failure.
++func (w *vmOutput) Write(p []byte) (int, error) {
++	w.mu.Lock()
++	defer w.mu.Unlock()
++	total := len(p)
++	for len(p) > 0 && w.err == nil {
++		if w.size == vmOutputLimit {
++			w.err = w.rotate()
++			if w.err != nil {
++				break
++			}
++		}
++		n := min(len(p), vmOutputLimit-w.size)
++		written, err := w.file.Write(p[:n])
++		w.size += written
++		p = p[written:]
++		w.err = err
++		if written == 0 && err == nil {
++			w.err = fmt.Errorf("VM log made no write progress")
++		}
++	}
++	return total, nil
++}
++
++func (w *vmOutput) Close() error {
++	w.mu.Lock()
++	defer w.mu.Unlock()
++	return errors.Join(w.err, w.file.Close())
++}
++
++func (b *Broker) openVMStreams(pluginID string) (string, *vmOutput, *vmOutput, error) {
++	// Never delete old failure evidence implicitly. Once the per-plugin budget
++	// is full, reject a new launch before spawn and ask the operator to archive.
++	// 32 launches * 2 streams * 4 segments * 2 MiB = 512 MiB per plugin.
++	b.mu.Lock()
++	defer b.mu.Unlock()
++	sum := sha256.Sum256([]byte(pluginID))
++	root := filepath.Join(b.layout.LogsDir(), fmt.Sprintf("vm-%x", sum[:16]))
++	if err := os.MkdirAll(root, 0700); err != nil {
++		return "", nil, nil, err
++	}
++	entries, err := os.ReadDir(root)
++	if err != nil {
++		return "", nil, nil, err
++	}
++	if len(entries) >= 32 {
++		return "", nil, nil, fmt.Errorf("VM output budget full at %s; archive completed launch logs before starting another VM", root)
++	}
++	dir, err := os.MkdirTemp(root, "launch-")
++	if err != nil {
++		return "", nil, nil, err
++	}
++	out, err := openVMOutput(filepath.Join(dir, "stdout.log"))
++	if err != nil {
++		return "", nil, nil, err
++	}
++	errorsOut, err := openVMOutput(filepath.Join(dir, "stderr.log"))
++	if err != nil {
++		_ = out.Close()
++		return "", nil, nil, err
++	}
++	return dir, out, errorsOut, nil
++}
+--- /dev/null
++++ b/internal/plugin/vm_output_test.go
+@@ -0,0 +1,87 @@
++package plugin
++
++import (
++	"bytes"
++	"fmt"
++	"os"
++	"path/filepath"
++	"testing"
++)
++
++func TestVMOutputRotationRetainsRawTailAndBoundsEverySegment(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "stderr.log")
++	w, err := openVMOutput(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	data := bytes.Repeat([]byte("0123456789\n"), vmOutputLimit)
++	data = append(data, []byte("VK_ERROR_DEVICE_LOST\x00last")...)
++	if n, err := w.Write(data); err != nil || n != len(data) {
++		t.Fatalf("write %d %v", n, err)
++	}
++	if err := w.Close(); err != nil {
++		t.Fatal(err)
++	}
++	var retained []byte
++	for i := vmOutputSegments - 1; i >= 0; i-- {
++		name := path
++		if i > 0 {
++			name = fmt.Sprintf("%s.%d", path, i)
++		}
++		b, err := os.ReadFile(name)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if len(b) > vmOutputLimit {
++			t.Fatal("segment exceeded limit")
++		}
++		retained = append(retained, b...)
++	}
++	if !bytes.Equal(retained, data[len(data)-len(retained):]) {
++		t.Fatal("raw stream tail corrupted")
++	}
++	if _, err := os.Stat(path + ".4"); !os.IsNotExist(err) {
++		t.Fatal("excess segment")
++	}
++}
++
++func TestVMOutputStorageFailureStillDrainsAndReportsError(t *testing.T) {
++	w, err := openVMOutput(filepath.Join(t.TempDir(), "stdout.log"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	_ = w.file.Close()
++	for range 2 {
++		if n, err := w.Write([]byte("data")); n != 4 || err != nil {
++			t.Fatalf("stream must keep draining: %d %v", n, err)
++		}
++	}
++	if err := w.Close(); err == nil {
++		t.Fatal("storage error lost")
++	}
++}
++
++func TestVMOutputBudgetRejectsWithoutDeletingEvidence(t *testing.T) {
++	b := NewBroker(NewPluginsLayout(t.TempDir()), nil, nil)
++	for range 32 {
++		_, out, stderr, err := b.openVMStreams("test.plugin")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := out.Close(); err != nil {
++			t.Fatal(err)
++		}
++		if err := stderr.Close(); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if _, _, _, err := b.openVMStreams("test.plugin"); err == nil {
++		t.Fatal("unbounded launch logs")
++	}
++	_, out, stderr, err := b.openVMStreams("other.plugin")
++	if err != nil {
++		t.Fatal("one plugin exhausted another's budget", err)
++	}
++	_ = out.Close()
++	_ = stderr.Close()
++}
+--- /dev/null
++++ b/internal/plugin/vm_output_integration_test.go
+@@ -0,0 +1,43 @@
++package plugin_test
++
++import (
++	"context"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/Nwflower/reims-go/internal/plugin"
++)
++
++func TestBrokerCapturesVMStreamsAndNonzeroExit(t *testing.T) {
++	f := newBrokerFixture(t, "test.vmjob.plugin", "test.driver.one")
++	_, err := f.broker.SpawnManagedVMProcessWithRef(context.Background(), "test.vmjob.plugin",
++		plugin.VMRef{DriverID: "test.driver.one", Name: "output"}, f.exe,
++		[]string{"-test.run=^TestHelperVM$"}, "", f.env("output"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	f.waitExit(t, "test.driver.one/output")
++	files, err := filepath.Glob(filepath.Join(f.layout.LogsDir(), "vm-*", "launch-*", "*.log"))
++	if err != nil || len(files) != 2 {
++		t.Fatalf("VM streams missing: %v %v", files, err)
++	}
++	for _, path := range files {
++		b, err := os.ReadFile(path)
++		if err != nil {
++			t.Fatal(err)
++		}
++		want := "raw stdout\x00tail\n"
++		if filepath.Base(path) == "stderr.log" {
++			want = "VK_ERROR_DEVICE_LOST\n"
++		}
++		if string(b) != want {
++			t.Fatalf("%s: %q", path, b)
++		}
++	}
++	log, err := os.ReadFile(f.layout.LogPath("test.vmjob.plugin"))
++	if err != nil || !strings.Contains(string(log), "exit=7") || !strings.Contains(string(log), "VM_PROCESS_EXIT") {
++		t.Fatalf("process exit evidence missing: %s %v", log, err)
++	}
++}
+--- /dev/null
++++ b/internal/plugin/vm_output_qemu_test.go
+@@ -0,0 +1,46 @@
++package plugin_test
++
++import (
++	"context"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/Nwflower/reims-go/internal/plugin"
++)
++
++// No guest disks, firmware or production host. A rejected display property
++// exercises QEMU's actual stderr error path before guest execution.
++func TestBrokerRetainsActualQEMUInitializationFailure(t *testing.T) {
++	exe := os.Getenv("REIMS_TEST_QEMU")
++	if exe == "" {
++		t.Skip("set REIMS_TEST_QEMU to a verified Windows QEMU")
++	}
++	f := newBrokerFixture(t, "test.vmjob.plugin", "test.driver.one")
++	_, err := f.broker.SpawnManagedVMProcessWithRef(context.Background(), "test.vmjob.plugin",
++		plugin.VMRef{DriverID: "test.driver.one", Name: "actual-qemu-failure"}, exe,
++		[]string{"-display", "sdl,gl=invalid-reims-probe"},
++		filepath.Dir(exe), nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	f.waitExit(t, "test.driver.one/actual-qemu-failure")
++	files, err := filepath.Glob(filepath.Join(f.layout.LogsDir(), "vm-*", "launch-*", "stderr.log"))
++	if err != nil || len(files) != 1 {
++		t.Fatalf("stderr missing: %v %v", files, err)
++	}
++	b, err := os.ReadFile(files[0])
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Logf("actual QEMU stderr:\n%s", b)
++	if !strings.Contains(strings.ToLower(string(b)), "invalid-reims-probe") || !strings.Contains(strings.ToLower(string(b)), "parameter") {
++		t.Fatal("expected actual display parameter rejection")
++	}
++	exit, err := os.ReadFile(filepath.Join(filepath.Dir(files[0]), "exit.json"))
++	if err != nil || !strings.Contains(string(exit), `"code": 1`) {
++		t.Fatalf("actual QEMU failure lost: %s %v", exit, err)
++	}
++	t.Logf("actual QEMU exit:\n%s", exit)
++}
+--- a/pkg/pluginproto/types.go
++++ b/pkg/pluginproto/types.go
+@@ -72,7 +72,8 @@
+ 
+ // SpawnResult is the result of host/vm.spawn.
+ type SpawnResult struct {
+-	PID int `json:"pid"`
++	PID    int    `json:"pid"`
++	LogDir string `json:"log_dir,omitempty"`
+ }
+ 
+ // ProcessParams addresses a process by pid or by the VM ref whose job object
+@@ -176,19 +177,19 @@
+ // VMView is what host/vm.list and host/vm.get report about one VM. Fields
+ // that need the user's per-VM consent are present only when it was granted.
+ type VMView struct {
+-	VM          string   `json:"vm"`
+-	Name        string   `json:"name"`
+-	DriverID    string   `json:"driver_id"`
+-	State       string   `json:"state"`
+-	Authorized  bool     `json:"authorized"`
+-	Phase       string   `json:"phase"`
+-	Owned       bool     `json:"owned"`
+-	CPUs        int      `json:"cpus,omitempty"`
+-	Memory      string   `json:"memory,omitempty"`
+-	DiskSummary string   `json:"disk_summary,omitempty"`
+-	SSHPort     int      `json:"ssh_port,omitempty"`
++	VM           string   `json:"vm"`
++	Name         string   `json:"name"`
++	DriverID     string   `json:"driver_id"`
++	State        string   `json:"state"`
++	Authorized   bool     `json:"authorized"`
++	Phase        string   `json:"phase"`
++	Owned        bool     `json:"owned"`
++	CPUs         int      `json:"cpus,omitempty"`
++	Memory       string   `json:"memory,omitempty"`
++	DiskSummary  string   `json:"disk_summary,omitempty"`
++	SSHPort      int      `json:"ssh_port,omitempty"`
+ 	Capabilities []string `json:"capabilities,omitempty"`
+-	SSHUsername string   `json:"ssh_username,omitempty"`
++	SSHUsername  string   `json:"ssh_username,omitempty"`
+ }
+ 
+ // VMListResult is the result of host/vm.list.

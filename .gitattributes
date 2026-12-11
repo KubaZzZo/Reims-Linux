@@ -1,3 +1,14 @@
 # This guest-side script must remain executable by Linux Bash after Windows checkout.
 /scripts/stage0-guest.sh text eol=lf
 /scripts/stage2-guest.sh text eol=lf
+# Preserve the exact patch bytes; nested diff context has significant whitespace.
+# Applied source files are checked and hashed separately in manifest.json.
+/patches/reims-go/retain-vm-output.patch -text -diff
+# Preserve the exact EDK2 patch and Linux build/test entry points.
+/.gitattributes text eol=lf
+/patches/edk2/** text eol=lf
+/patches/edk2/virtio-gpu-shmem-cache.patch -text -diff
+/scripts/stage2-vulkan-visible.py text eol=lf
+/scripts/stage2-vulkan-visible-test.py text eol=lf
+/docs/stage2-firmware-cache-2026-12-11.md text eol=lf
+/docs/evidence/stage2-firmware-cache-20261211.json text eol=lf

@@ -1,0 +1,867 @@
+{
+  "schema": 1,
+  "source_commit": "0ca6e54f91088fe3b41d94cef8a3c7504ba99193",
+  "captured_utc": "2026-12-11T00:21:10.799947+00:00",
+  "scope": "One independent cold boot, KDE X11; raw / temporary cache repair / restored ABA comparison. No persistent fix or display-FPS acceptance.",
+  "full_check": {
+    "status": "passed",
+    "go": "1.26.0",
+    "commands": [
+      "go test -count=1 -timeout=5m -v ./...",
+      "go vet ./...",
+      "go build ./...",
+      "git diff --check"
+    ],
+    "host_integration": "real patched host, synthetic runtime fixture; 79.80 seconds",
+    "python_tests": 12
+  },
+  "cold_boot": {
+    "boot_id": "fdac84a5-4ebb-41fa-afeb-02f22bdc6d95",
+    "previous_boot_id": "ea10ca3c-16d9-43b8-b141-76af0b2e4eb9",
+    "phases": {
+      "baseline": {
+        "results": [
+          {
+            "label": "nvidia-cached-readback",
+            "command": [
+              "python3",
+              "/home/stage2/reims-cold2/vulkan-probe.py",
+              "--vendor",
+              "0x10de",
+              "--frames",
+              "10",
+              "--width",
+              "960",
+              "--height",
+              "540",
+              "--memory-flags",
+              "14"
+            ],
+            "pid": 2475,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 5.854651741999987,
+            "selected_gpu": null,
+            "expected_gpu": null
+          },
+          {
+            "label": "intel-cube",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "1",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2477,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.4605994709999948,
+            "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+            "expected_gpu": "Intel(R) Iris(R) Xe"
+          },
+          {
+            "label": "nvidia-cube",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "0",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2496,
+            "exit": -15,
+            "timeout": true,
+            "seconds": 25.138205690999996,
+            "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+            "expected_gpu": "NVIDIA GeForce RTX 4050"
+          }
+        ],
+        "readback": {
+          "nvidia": {
+            "frames": 10,
+            "minimum_ms": 389.323274,
+            "median_ms": 429.121387,
+            "maximum_ms": 608.891714
+          }
+        }
+      },
+      "fixed": {
+        "results": [
+          {
+            "label": "nvidia-1",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "0",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2661,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.410237498000015,
+            "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+            "expected_gpu": "NVIDIA GeForce RTX 4050"
+          },
+          {
+            "label": "intel-1",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "1",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2680,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.230930978999993,
+            "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+            "expected_gpu": "Intel(R) Iris(R) Xe"
+          },
+          {
+            "label": "nvidia-2",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "0",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2694,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.6506811450000214,
+            "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+            "expected_gpu": "NVIDIA GeForce RTX 4050"
+          },
+          {
+            "label": "intel-2",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "1",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2708,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.115517581000006,
+            "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+            "expected_gpu": "Intel(R) Iris(R) Xe"
+          },
+          {
+            "label": "nvidia-3",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "0",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2721,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.385790326999995,
+            "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+            "expected_gpu": "NVIDIA GeForce RTX 4050"
+          },
+          {
+            "label": "intel-3",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "1",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2735,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.247411413000009,
+            "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+            "expected_gpu": "Intel(R) Iris(R) Xe"
+          },
+          {
+            "label": "nvidia-cached-readback",
+            "command": [
+              "python3",
+              "/home/stage2/reims-cold2/vulkan-probe.py",
+              "--vendor",
+              "0x10de",
+              "--frames",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540",
+              "--memory-flags",
+              "14"
+            ],
+            "pid": 2748,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 0.9031508879999706,
+            "selected_gpu": null,
+            "expected_gpu": null
+          },
+          {
+            "label": "nvidia-present",
+            "command": [
+              "python3",
+              "/home/stage2/reims-cold2/vulkan-present-probe.py",
+              "--vendor",
+              "0x10de",
+              "--frames",
+              "180"
+            ],
+            "pid": 2750,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 1.9980840670000362,
+            "selected_gpu": null,
+            "expected_gpu": null
+          },
+          {
+            "label": "intel-cached-readback",
+            "command": [
+              "python3",
+              "/home/stage2/reims-cold2/vulkan-probe.py",
+              "--vendor",
+              "0x8086",
+              "--frames",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540",
+              "--memory-flags",
+              "14"
+            ],
+            "pid": 2755,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 1.0706155269999726,
+            "selected_gpu": null,
+            "expected_gpu": null
+          },
+          {
+            "label": "intel-present",
+            "command": [
+              "python3",
+              "/home/stage2/reims-cold2/vulkan-present-probe.py",
+              "--vendor",
+              "0x8086",
+              "--frames",
+              "180"
+            ],
+            "pid": 2757,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 1.9983060449999925,
+            "selected_gpu": null,
+            "expected_gpu": null
+          }
+        ],
+        "readback": {
+          "nvidia": {
+            "frames": 180,
+            "minimum_ms": 0.2354,
+            "median_ms": 0.441101,
+            "maximum_ms": 13.703329
+          },
+          "intel": {
+            "frames": 180,
+            "minimum_ms": 0.143101,
+            "median_ms": 0.41220049999999997,
+            "maximum_ms": 17.536937
+          }
+        }
+      },
+      "restored": {
+        "results": [
+          {
+            "label": "nvidia-cached-readback",
+            "command": [
+              "python3",
+              "/home/stage2/reims-cold2/vulkan-probe.py",
+              "--vendor",
+              "0x10de",
+              "--frames",
+              "10",
+              "--width",
+              "960",
+              "--height",
+              "540",
+              "--memory-flags",
+              "14"
+            ],
+            "pid": 2898,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 5.761376799000004,
+            "selected_gpu": null,
+            "expected_gpu": null
+          },
+          {
+            "label": "intel-cube",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "1",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2900,
+            "exit": 0,
+            "timeout": false,
+            "seconds": 2.098966013999984,
+            "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+            "expected_gpu": "Intel(R) Iris(R) Xe"
+          },
+          {
+            "label": "nvidia-cube",
+            "command": [
+              "vkcube",
+              "--gpu_number",
+              "0",
+              "--c",
+              "180",
+              "--width",
+              "960",
+              "--height",
+              "540"
+            ],
+            "pid": 2919,
+            "exit": -15,
+            "timeout": true,
+            "seconds": 25.01268527999997,
+            "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+            "expected_gpu": "NVIDIA GeForce RTX 4050"
+          }
+        ],
+        "readback": {
+          "nvidia": {
+            "frames": 10,
+            "minimum_ms": 453.189614,
+            "median_ms": 478.918914,
+            "maximum_ms": 517.043539
+          }
+        }
+      }
+    },
+    "api": {
+      "nvidia": {
+        "vkAcquireNextImageKHR": {
+          "calls": 180,
+          "median_ms": 0.0128,
+          "maximum_ms": 26.247854
+        },
+        "vkWaitForFences": {
+          "calls": 360,
+          "median_ms": 0.033049999999999996,
+          "maximum_ms": 16.742335
+        },
+        "vkQueueSubmit": {
+          "calls": 180,
+          "median_ms": 0.01055,
+          "maximum_ms": 16.440034
+        },
+        "vkQueuePresentKHR": {
+          "calls": 180,
+          "median_ms": 0.918552,
+          "maximum_ms": 36.430275
+        }
+      },
+      "intel": {
+        "vkAcquireNextImageKHR": {
+          "calls": 180,
+          "median_ms": 0.0117,
+          "maximum_ms": 9.196219
+        },
+        "vkWaitForFences": {
+          "calls": 360,
+          "median_ms": 0.0305,
+          "maximum_ms": 13.570428
+        },
+        "vkQueueSubmit": {
+          "calls": 180,
+          "median_ms": 0.0095,
+          "maximum_ms": 10.963223
+        },
+        "vkQueuePresentKHR": {
+          "calls": 180,
+          "median_ms": 3.399757,
+          "maximum_ms": 16.619334
+        }
+      }
+    },
+    "mtrr_restored_exactly": true
+  },
+  "broker": {
+    "launch": {
+      "driver_id": "community.driver.reims-linux",
+      "executable": "D:\\unbuntu\\runtime\\alpha10\\bin\\qemu-system-x86_64.exe",
+      "pid": 27108,
+      "plugin_id": "community.reims-linux",
+      "requested_at": "2026-12-11T00:01:25.7381456Z",
+      "scope": "raw VM output; untrusted diagnostic evidence, never lifecycle authority",
+      "segment_bytes": 2097152,
+      "segments_per_stream": 4,
+      "started_at": "2026-12-11T00:01:25.7642978Z",
+      "stderr": "stderr.log",
+      "stdout": "stdout.log",
+      "vm": "ubuntu-stage2"
+    },
+    "exit": {
+      "code": 0,
+      "pid": 27108,
+      "utc": "2026-12-11T00:11:39.9881523Z"
+    }
+  },
+  "safe_state": {
+    "utc": "2026-12-11T00:14:11.130164+00:00",
+    "lease": null,
+    "gpu": "auto",
+    "ssh_port": 2226,
+    "driver_record_unchanged": true,
+    "disk_check_exit": 0,
+    "disk_check": {
+      "image-end-offset": 15086321664,
+      "total-clusters": 1310720,
+      "check-errors": 0,
+      "allocated-clusters": 230120,
+      "filename": "D:\\unbuntu\\data\\plugins\\data\\community.reims-linux\\vms\\ubuntu-stage2\\disk.qcow2",
+      "format": "qcow2",
+      "fragmented-clusters": 10792
+    },
+    "normal_guest_poweroff": true
+  },
+  "limitations": [
+    "Temporary guest MTRR change only; ordinary boot still reproduces the NVIDIA timeout.",
+    "No Wayland or long-duration stability acceptance in this run.",
+    "Vulkan API throughput is not physical display FPS; P2 desktop frame pacing remains unresolved.",
+    "Direct Broker harness does not re-verify production L3 start integration.",
+    "No new host/guest clock calibration."
+  ],
+  "files": [
+    {
+      "path": ".debug/runs/diagnostic-cold2/broker-coldprobe-main.go",
+      "bytes": 2267,
+      "sha256": "9cb0a84d1545e8c2dff57ee0c4d2b8c524ecdbcc70c8bbeb9391e386fd7ce122"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/broker-harness.log",
+      "bytes": 252,
+      "sha256": "d547a6d48f322b28f35cbe443fd1010a30859cce9bf21426670a1dfe6aad009b"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/cold2-summary.json",
+      "bytes": 10771,
+      "sha256": "439d640177c00a61e7f5a5ab64d962a914c8c0c5903bb1728b5996d47d4c7a53"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/disk-after.json",
+      "bytes": 968,
+      "sha256": "4bda1fa2e5f0239339094d4580886d717f1bb287f9cec12a94ccfe3fb0c5b02e"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/disk-before.json",
+      "bytes": 814,
+      "sha256": "008edea69af15aed279feac5715b607f72653d45d5f52ec4bab899b9f2ce3968"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/disk-check.json",
+      "bytes": 301,
+      "sha256": "07ff6e7878aaa9ece0e7ed950012b857ff0e5398bdf81c8cf00b546e4f9ad66d"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/disk-check.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/final-safe-state.json",
+      "bytes": 521,
+      "sha256": "0e3bb649c579e60a20c96001ff61a47550329f3206a35cb423872158ddf093f1"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/guest-cold-vulkan.py",
+      "bytes": 5834,
+      "sha256": "c7bfcd9094da3ef45555719639bfb90f5230b43dff6af39de49b23f56130d796"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/guest-ready.txt",
+      "bytes": 80,
+      "sha256": "c2ea04d32a393bee75c9a410128499ed450254104002e203b271057342deae6f"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/host/plugins/logs/community.reims-linux.log",
+      "bytes": 543,
+      "sha256": "45a7eb2f83e9a08987966f0de8c8b4aa507bc1509689a5e4f17f1dd3b521f59a"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-1041038557/exit.json",
+      "bytes": 72,
+      "sha256": "77d40e922b4fd2b2b88b9e17e4221594661ce3c9571ad9a92b6a936ab87190c6"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-1041038557/launch.json",
+      "bytes": 500,
+      "sha256": "94f4df59dc36e5f4d0270651350c1c6981e35bff7677af001f929834ce6cc4ad"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-1041038557/stderr.log",
+      "bytes": 215,
+      "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-1041038557/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/host-gpu.json",
+      "bytes": 785,
+      "sha256": "57199f8c8a99722c83c1ff04eae470731591b226b8735eae85c1d211434b94b0"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/launch.json",
+      "bytes": 1346,
+      "sha256": "c7fbfda39beed3dae3c30d72e5e2ad2bc53de76af075f270d7a13213d0fa31c1"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/preflight.json",
+      "bytes": 796,
+      "sha256": "fcf14397ce5500e0822d19cdc7f6ae24890a991aaa1b6dd053ea2ca690c13e86"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/process.json",
+      "bytes": 191,
+      "sha256": "38889e4d631b18f48e1f277f952067f6cd8455959ec3bce8f8979f85e1d53775"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/context.json",
+      "bytes": 7253,
+      "sha256": "2e5ed85e57664bb419d3816b65d31cc3e9c454a2824304cc06b8a93abcd89a92"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/intel-cube-actions.json",
+      "bytes": 655,
+      "sha256": "af22f7f486c0a4e43588e39d474ccf153ca041337ae8fe6267a70444e17fc084"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/intel-cube.log",
+      "bytes": 85,
+      "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/intel-cube.png",
+      "bytes": 1094147,
+      "sha256": "8c5ac3145398ed615ded78b17509d1dbd4d7e66a855cc08a7e8935338950b568"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/nvidia-cached-readback.log",
+      "bytes": 32706,
+      "sha256": "3d33b9258581f92d9e42dac18396bd5e999a1c9c7b2526faf1d7199f4c4a59df"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/nvidia-cube-actions.json",
+      "bytes": 656,
+      "sha256": "b58a71067d12c0f6b82ce935f376e26c4eed7feb3ee42fe4cbeef7b6a6f36238"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/nvidia-cube.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/nvidia-cube.png",
+      "bytes": 1072131,
+      "sha256": "297b3c1e0d03ea3b32d8de20be6fbff78ef1060271a375f541dbc6ca8495db2d"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/baseline/results.json",
+      "bytes": 1318,
+      "sha256": "6a076be6dc596b3a91e1b306fb8196ba417d0ee57d4bcfb99f17c8e5f006e83b"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-fixed/applied.txt",
+      "bytes": 276,
+      "sha256": "f6bc4ca1ba9f73cc17486b4cfaaddeb52f2f86c4ca1148deaed97e3db83a3b05"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-fixed/before.txt",
+      "bytes": 138,
+      "sha256": "624e4ead2e0e220d0acf87855620a44de67c0dbd2b89ea6de8c587b0343780eb"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-fixed/command.log",
+      "bytes": 3182,
+      "sha256": "a4d477834dba1403d66fb3eec71503b4dc5f32195b3f841a7839667c71afb58a"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-fixed/exit.txt",
+      "bytes": 1,
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-fixed/plan.json",
+      "bytes": 541,
+      "sha256": "02b67b4afa28f0629fb4a298858cc859511562b293abac622218af8942c6eeb9"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-fixed/restored.txt",
+      "bytes": 138,
+      "sha256": "624e4ead2e0e220d0acf87855620a44de67c0dbd2b89ea6de8c587b0343780eb"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-inspect/before.txt",
+      "bytes": 138,
+      "sha256": "624e4ead2e0e220d0acf87855620a44de67c0dbd2b89ea6de8c587b0343780eb"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/cache-inspect/plan.json",
+      "bytes": 399,
+      "sha256": "d453fa15cc4145bf83cb375c4723ca3cc67115596d86ae9997f9586c28ff0756"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/context.json",
+      "bytes": 7390,
+      "sha256": "80279acaab36eb0a105c76c0f891ef1d4ace36a439618c07651cbf8bdf65c952"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-1-actions.json",
+      "bytes": 649,
+      "sha256": "68ad409a94ccaa558eb03131eadce195aafbf289fb15fed77bf26f6da43d2ae7"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-1.log",
+      "bytes": 85,
+      "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-1.png",
+      "bytes": 1093424,
+      "sha256": "89e2b1480be1dbc670d5c206fd4ed77b533a439213a2539ea070030a533947ba"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-2-actions.json",
+      "bytes": 649,
+      "sha256": "41aacf17c9f1c7f556a09b2876c8f407fbb089883288df7f8e6b3530bbb9de98"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-2.log",
+      "bytes": 85,
+      "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-2.png",
+      "bytes": 1101299,
+      "sha256": "cadf7ea219023c632de0acd02d2cfb5ce340eb6d1a0ea0d2ccbdc970ef15e7dc"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-3-actions.json",
+      "bytes": 649,
+      "sha256": "3fa74d9239b821ae16b412251e3ffb478c6b5c937509f9c52424fe663be50e42"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-3.log",
+      "bytes": 85,
+      "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-3.png",
+      "bytes": 1094615,
+      "sha256": "854373e3e832ec4153e5d6f01773715e23f658b0da0f0c9f58bbbc0bc22523c9"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-cached-readback.log",
+      "bytes": 217933,
+      "sha256": "f68b57fc26edfce610f4ff7f53506b7d8f0000d0934a3cf6d665c06e66a27b0c"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/intel-present.log",
+      "bytes": 444812,
+      "sha256": "e7a736cf2533c7deba4f60efa95afca8d2e0b5eeb9358f0090f4aed33864570d"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-1-actions.json",
+      "bytes": 650,
+      "sha256": "29bd418c4bd015d95fdd685a4c869049db4bb8644d530bdd9b56696867acc8d9"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-1.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-1.png",
+      "bytes": 1099507,
+      "sha256": "dd6be6b5b863d95044fdb3043ee80d371d1c51b88b78c723dc507d66f6a80eb4"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-2-actions.json",
+      "bytes": 650,
+      "sha256": "c6cfdcd3d0b2ec58e3eee139f846e9b5f629173a0782f39d6a89e392f866a51b"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-2.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-2.png",
+      "bytes": 1094445,
+      "sha256": "46dce53947a9208deb28c5c1977fd75ef891f8dbaa27c8d41a2d94cb9dadeb60"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-3-actions.json",
+      "bytes": 650,
+      "sha256": "81aff34cada36460933bac681473100165d1f0453c30423e5c9075cd288a9557"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-3.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-3.png",
+      "bytes": 1092860,
+      "sha256": "2cfaa9e000fd25794d770094328f6b58aa437744e83b7ab317bd18738a220d3a"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-cached-readback.log",
+      "bytes": 219514,
+      "sha256": "cfb868c196d9e64088d004d170b68df85443ae9a0f724223073356f7c1a0ab50"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/nvidia-present.log",
+      "bytes": 444659,
+      "sha256": "627e2b34742b62da6edcc54c0fc84d9a323ba539ef6c21cdafe4bfd7f7c7cf2d"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/fixed/results.json",
+      "bytes": 4174,
+      "sha256": "65fb376a4a87e13936bd353bd5e20cf5deacb49a3bd0e7cf0b74954b322f0e1c"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/guest-cold-vulkan.py",
+      "bytes": 5834,
+      "sha256": "c7bfcd9094da3ef45555719639bfb90f5230b43dff6af39de49b23f56130d796"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/guest-gpu-cache.py",
+      "bytes": 8445,
+      "sha256": "fd49109a2384abd516f6216e233943ae7e511788039b859330dbb5df51f13bd5"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/context.json",
+      "bytes": 7253,
+      "sha256": "aae4edae381bda005a541c83a93c8af1ef9f52b8e248099efc55595b8db5fdf2"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/intel-cube-actions.json",
+      "bytes": 655,
+      "sha256": "b2a1b1f59980c6ed0b8d8162f9ebc0f853b0ae87620d9b55552a7a62720ba56d"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/intel-cube.log",
+      "bytes": 85,
+      "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/intel-cube.png",
+      "bytes": 1100569,
+      "sha256": "b61ab33f327e6ef306a1d3f5db967ff135f1f01a3b6e420f76e140ec4fe66d30"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/nvidia-cached-readback.log",
+      "bytes": 32699,
+      "sha256": "24590892a1c81592cc159d2fe524f48966201819c1d471032a85e7a19b195a76"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/nvidia-cube-actions.json",
+      "bytes": 656,
+      "sha256": "9f2646cb907f1f55ad5366b49453e7ea68ce0ac0e71a967f96ca2c40292f630d"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/nvidia-cube.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/nvidia-cube.png",
+      "bytes": 1072101,
+      "sha256": "5f1dd0fb2ca735fb8d54a8e675ccd16d42ad9ac7dbbcccaae9cdd789014d3e3a"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/restored/results.json",
+      "bytes": 1316,
+      "sha256": "2c25f29a375a048a610a2abd4252ab095a6991e2a50faeda5347c25af05461de"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/vulkan-present-probe.py",
+      "bytes": 11604,
+      "sha256": "544801786527f07aa594353326d2706973f96eaa53d3163599b7452dba1d0e2b"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/reims-cold2/vulkan-probe.py",
+      "bytes": 13679,
+      "sha256": "11f10ed0d0af8b9f08d2bb5197f21aaaa5f937bf6aed3cc51506c2d6a64d23c3"
+    },
+    {
+      "path": ".debug/runs/diagnostic-cold2/serial.log",
+      "bytes": 340,
+      "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+    },
+    {
+      "path": ".debug/runs/stage2-resume-full-check-20261211.log",
+      "bytes": 119,
+      "sha256": "267ce24ff8c58f2d3db1be631a0e9df402f5962dfd1766b64548118ace05bb62"
+    },
+    {
+      "path": ".debug/runs/stage2-resume-full-check-uncached-20261211.log",
+      "bytes": 47452,
+      "sha256": "7b6a4b601a747ab36f723466865ec45c72c63058b0b24efe321eaf6f9d903a96"
+    }
+  ]
+}
