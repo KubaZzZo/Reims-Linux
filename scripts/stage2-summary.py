@@ -25,6 +25,8 @@ def summarize(path):
     return {'path': str(path.resolve()), 'mode': data['mode'], 'workload': data.get('workload', 'legacy-mixed'),
             'utc': data['utc'], 'viewport': data['viewport'], 'visible': data['validVisibleRun'],
             'pixelPass': data['webgl'].get('pixelPass', False), 'count': len(values),
+            'meanIntervalMs': sum(values)/len(values),
+            'averageRAFFrequencyHz': len(values)*1000/sum(values) if sum(values) else None,
             'p50': percentile(values, .5), 'p95': percentile(values, .95), 'p99': percentile(values, .99),
             'max': max(values), 'over33_333ms': sum(v > 33.333 for v in values),
             'over100ms': sum(v > 100 for v in values), 'over1000ms': sum(v > 1000 for v in values),

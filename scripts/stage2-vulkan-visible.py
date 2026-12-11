@@ -17,6 +17,9 @@ import time
 spec = importlib.util.spec_from_file_location('stage2_repeat', pathlib.Path(__file__).with_name('stage2-repeat.py'))
 repeat = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(repeat)
+spec = importlib.util.spec_from_file_location('vulkan_devices', pathlib.Path(__file__).with_name('vulkan-devices.py'))
+identities = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(identities)
 
 
 def selected_device(stdout, stderr):
@@ -32,8 +35,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--session', choices=['x11', 'wayland'], required=True)
     parser.add_argument('--gpu', type=int,
-                        help='physical-device index; omitted to probe and match --expected-gpu by name')
+                        help='optional current index assertion; stable identity must resolve uniquely')
     parser.add_argument('--expected-gpu', required=True)
+    parser.add_argument('--device-uuid', help='stable identity, additionally checked against expected name; duplicates rejected')
     parser.add_argument('--output', type=pathlib.Path, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
@@ -52,6 +56,19 @@ def main():
                               capture_output=True, text=True, check=True).stdout.strip()
         assert kind == 'wayland', kind
     os.environ.update(env)
+    devices = identities.enumerate_devices()
+    evidence = dict(devices=devices,expected_gpu=args.expected_gpu,requested_uuid=args.device_uuid)
+    try:
+        selected = identities.select_device(devices, name=args.expected_gpu, device_uuid=args.device_uuid)
+    except ValueError as error:
+        evidence['error'] = str(error)
+        (args.output/'device-selection.json').write_text(json.dumps(evidence,indent=2))
+        raise
+    evidence['selected'] = selected
+    (args.output/'device-selection.json').write_text(json.dumps(evidence,indent=2))
+    if args.gpu is not None and args.gpu != selected['index']:
+        raise RuntimeError('provided index disagrees with current stable identity; refusing stale selection')
+    args.gpu = selected['index']
 
     def command(cmd, timeout=12):
         p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
@@ -74,6 +91,7 @@ def main():
         uninhibit = 'Uninhibit'
     context = dict(boot_id=pathlib.Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
                    session=args.session, requested_gpu=args.gpu, expected_gpu=args.expected_gpu,
+                   devices=devices, selected_identity=selected,
                    vulkan=command(['vulkaninfo', '--summary'], 30),
                    mtrr=command(['sudo', '-n', 'cat', '/proc/mtrr']),
                    scope='sustained visible output; terminated after capture; no frame completion or FPS claim')
@@ -81,28 +99,6 @@ def main():
     cube = None
     actions = []
     try:
-        if args.gpu is None:
-            count = len(re.findall(r'(?m)^GPU\d+:', context['vulkan']['stdout']))
-            assert count > 0, 'vulkaninfo did not enumerate any devices'
-            probes = []
-            for candidate in range(count):
-                probe = ['vkcube-wayland' if args.session == 'wayland' else 'vkcube',
-                         '--gpu_number', str(candidate), '--c', '1', '--width', '64', '--height', '64']
-                try:
-                    sample = subprocess.run(probe, env=env, capture_output=True, text=True, timeout=15)
-                    selected = selected_device(sample.stdout, sample.stderr)
-                    item = dict(index=candidate, command=probe, exit=sample.returncode,
-                                selected_gpu=selected, stderr=sample.stderr)
-                    if selected and args.expected_gpu in selected and sample.returncode == 0:
-                        args.gpu = candidate
-                        probes.append(item)
-                        break
-                except subprocess.TimeoutExpired as exc:
-                    item = dict(index=candidate, command=probe, timeout=True,
-                                stdout=(exc.stdout or b'').decode(errors='replace') if isinstance(exc.stdout, bytes) else exc.stdout)
-                probes.append(item)
-            (args.output / 'device-selection.json').write_text(json.dumps(probes, indent=2))
-            assert args.gpu is not None, 'No Vulkan device matched expected name: ' + args.expected_gpu
         sessions = command(['loginctl', 'list-sessions', '--no-legend'])
         for line in sessions['stdout'].splitlines():
             fields = line.split()

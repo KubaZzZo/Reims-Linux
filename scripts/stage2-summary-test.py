@@ -30,6 +30,8 @@ class SummaryTests(unittest.TestCase):
             self.assertEqual((result['count'], result['p99'], result['max'], result['over1000ms']), (3, 1515, 1515, 1))
             self.assertEqual(result['inputSources'], ['xdotool-XTEST-guest'])
             self.assertEqual(result['eventToRAFCallbackMs'], [4])
+            self.assertEqual(result['meanIntervalMs'], (16+17+1515)/3)
+            self.assertEqual(result['averageRAFFrequencyHz'], 3000/(16+17+1515))
             data['frames'][-1]['interval'] = 16
             path.write_text(json.dumps(data), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'timeline differs'):
