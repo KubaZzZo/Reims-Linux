@@ -12,3 +12,9 @@
 /scripts/stage2-vulkan-visible-test.py text eol=lf
 /docs/stage2-firmware-cache-2026-12-11.md text eol=lf
 /docs/evidence/stage2-firmware-cache-20261211.json text eol=lf
+/patches/virglrenderer/** text eol=lf
+/patches/virglrenderer/h264-short-config.patch -text -diff
+/patches/virglrenderer/windows-build-support.patch -text -diff
+/scripts/stage2-clock*.py text eol=lf
+/scripts/stage2-fences*.py text eol=lf
+/scripts/vulkan-devices*.py text eol=lf

@@ -1,0 +1,42 @@
+{
+  "commit": "e80354b8f5a0dedc62374b905a181874682659cc",
+  "patch_sha256": "b322d14ec8795cd94c2009bef7841665f45565b5c04435e94dddf2040496c96d",
+  "path": "src/vrend/virgl_video_win32.c",
+  "before_sha256": "0dc493ed0b021965f61ab4abd4e937c277baa58f39aa0dee4bbfff7e0e618792",
+  "after_sha256": "104c90f147aed992aae11bdc00b9121b0d5ad41557c0e4a91ed9fa5dc716793a",
+  "scope": "H.264 short configuration selection only; combined Venus/video runtime requires separate build and real pixel validation",
+  "build_support": {
+    "patch_sha256": "a7cb46a6c651c3673b125d8422f07f800178e13b57b9aedf784dbe3824185f9a",
+    "files": [
+      {
+        "path": "src/mesa/compat/c11/threads_win32.h",
+        "before_sha256": "0f0b528d93bd86a011abc1123c7ebd75d59ac42c0e71400f29557198e7b858f5",
+        "after_sha256": "342e9fa6623409ebb5b7c20ef9d0ce789f905e6a9769eb674988271109e2f6e1",
+        "built_bytes_sha256": "342e9fa6623409ebb5b7c20ef9d0ce789f905e6a9769eb674988271109e2f6e1"
+      },
+      {
+        "path": "src/meson.build",
+        "before_sha256": "37957cc83903eafed0883ce8947069f4dc63208594eee9aa2c6b9eea3adf487a",
+        "after_sha256": "7a3c677315739a6888537ae75a1af1d7e817a83245f72e917053b187375a0a46",
+        "built_bytes_sha256": "7a3c677315739a6888537ae75a1af1d7e817a83245f72e917053b187375a0a46"
+      },
+      {
+        "path": "src/probe-exports.def",
+        "before_sha256": null,
+        "after_sha256": "bdc8875f0d5459430408a2fa7d4698cbf8452d5790cee639a0f0da06b989feaa",
+        "built_bytes_sha256": "c2f39c1f704e47b0d746f96d0d25e45ef21f61f70dd54126ea3669530146b54d"
+      }
+    ],
+    "vulkan_win32": {
+      "url": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.4.343/include/vulkan/vulkan_win32.h",
+      "sha256": "0b11442e7efa0d5b6732b9964edf6dbdf3f6cf1dd58afe7572cc9b7f6de24317"
+    },
+    "configure": [
+      "-Dvenus=true",
+      "-Dvulkan-dload=true",
+      "-Dvideo=true",
+      "-Dtests=false",
+      "-Dplatforms=egl"
+    ]
+  }
+}
