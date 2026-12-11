@@ -29,7 +29,9 @@ go test ./internal/plugin ./pkg/pluginsdk ./pkg/pluginproto -count=1
 真实固定版 QEMU 的无磁盘参数错误也保留了原始 stderr 和退出码。
 Reims-Linux 的宿主集成测试使用合成运行时验证插件契约，不代表真实客体图形验收。
 本补丁尚未部署到生产宿主；现有安装、Go module cache 和稳定运行时均未替换。
-下一步应先以隔离宿主启动真实客体，核对一次完整启动和正常关机的输出归属，再考虑合入上游。
+后续在隔离工具中通过同一 Broker 启动真实客体，完整启动和正常关机的输出归属、PID 与 exit0
+已核对，见[冷启动复验](../../docs/stage2-cold-validation-2026-12-11.md)。
+该工具直接调用 Broker，生产 L3 插件路径和部署仍应单独验证，再考虑合入上游。
 
 本地证据：`.debug/runs/broker-full-tests.log`、`.debug/runs/host-plugin-integration.log`、
 `.debug/runs/broker-patch-application-check.json`。整体诊断见
