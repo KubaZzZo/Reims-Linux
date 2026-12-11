@@ -1,0 +1,596 @@
+{
+  "source_commit": "842b99ff85e7efe69faa2972197db7f893565516",
+  "workflow_branch_start": "9cca25c8f401b5cab8313c7f68817e7f02e9b2b3",
+  "evidence_root": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211",
+  "manifest_sha256": "1d41434dfa4d26c67f6ac4ac824ef127b63f271f6de0fe74b9eef562792e1874",
+  "manifest_name": "evidence-sha256-v2.json",
+  "scope": "browser rAF baseline only; Stage 2 remains unaccepted",
+  "aggregates": {
+    "mixed": {
+      "rounds": 5,
+      "samples": 5928,
+      "over100ms": 1,
+      "metrics": {
+        "averageRAFFrequencyHz": {
+          "median": 59.48765693553157,
+          "minimum": 58.20297199862511,
+          "maximum": 59.647212217187786
+        },
+        "p50": {
+          "median": 16.659999999999854,
+          "minimum": 16.540000000000873,
+          "maximum": 16.659999999999854
+        },
+        "p95": {
+          "median": 17.26000000000022,
+          "minimum": 17.26000000000022,
+          "maximum": 17.340000000000146
+        },
+        "p99": {
+          "median": 17.5,
+          "minimum": 17.44000000000051,
+          "maximum": 33.43999999999869
+        },
+        "max": {
+          "median": 50.219999999999345,
+          "minimum": 34.19999999999982,
+          "maximum": 116.20000000000073
+        }
+      }
+    },
+    "webgl": {
+      "rounds": 5,
+      "samples": 5896,
+      "over100ms": 4,
+      "metrics": {
+        "averageRAFFrequencyHz": {
+          "median": 58.7993149904782,
+          "minimum": 58.48852855648713,
+          "maximum": 59.5341639123993
+        },
+        "p50": {
+          "median": 16.639999999999418,
+          "minimum": 16.540000000000873,
+          "maximum": 16.659999999999854
+        },
+        "p95": {
+          "median": 17.280000000000655,
+          "minimum": 17.279999999998836,
+          "maximum": 17.30000000000109
+        },
+        "p99": {
+          "median": 17.520000000000437,
+          "minimum": 17.4399999999996,
+          "maximum": 33.31999999999971
+        },
+        "max": {
+          "median": 116.90000000000146,
+          "minimum": 63.81999999999971,
+          "maximum": 250.7199999999998
+        }
+      }
+    }
+  },
+  "trials": [
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\01-mixed\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T13:29:18.534Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1186,
+      "meanIntervalMs": 16.881163575042155,
+      "averageRAFFrequencyHz": 59.23762278320929,
+      "p50": 16.659999999999854,
+      "p95": 17.26000000000022,
+      "p99": 17.519999999999982,
+      "max": 87.51999999999862,
+      "over33_333ms": 6,
+      "over100ms": 0,
+      "over1000ms": 0,
+      "drawP95": 2,
+      "drawMax": 7,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        21,
+        5,
+        6,
+        9,
+        14
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\02-webgl\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T13:29:48.562Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1171,
+      "meanIntervalMs": 17.09736976942784,
+      "averageRAFFrequencyHz": 58.48852855648713,
+      "p50": 16.659999999999854,
+      "p95": 17.2800000000002,
+      "p99": 32.81999999999971,
+      "max": 133.2800000000002,
+      "over33_333ms": 9,
+      "over100ms": 2,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 3,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        8,
+        7,
+        8,
+        6,
+        22
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\03-webgl\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T13:30:14.848Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1183,
+      "meanIntervalMs": 16.932983939137785,
+      "averageRAFFrequencyHz": 59.05633665007298,
+      "p50": 16.639999999999418,
+      "p95": 17.280000000000655,
+      "p99": 17.520000000000437,
+      "max": 116.90000000000146,
+      "over33_333ms": 6,
+      "over100ms": 1,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 5,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        8,
+        10,
+        9,
+        10,
+        10
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\04-mixed\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T13:30:41.177Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1165,
+      "meanIntervalMs": 17.18125321888412,
+      "averageRAFFrequencyHz": 58.20297199862511,
+      "p50": 16.659999999999854,
+      "p95": 17.340000000000146,
+      "p99": 33.43999999999869,
+      "max": 116.20000000000073,
+      "over33_333ms": 18,
+      "over100ms": 1,
+      "over1000ms": 0,
+      "drawP95": 2,
+      "drawMax": 5,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        4,
+        1,
+        5,
+        9,
+        14
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\05-mixed\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T13:31:07.711Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1194,
+      "meanIntervalMs": 16.765242881072027,
+      "averageRAFFrequencyHz": 59.647212217187786,
+      "p50": 16.579999999999927,
+      "p95": 17.26000000000022,
+      "p99": 17.5,
+      "max": 34.19999999999982,
+      "over33_333ms": 4,
+      "over100ms": 0,
+      "over1000ms": 0,
+      "drawP95": 2,
+      "drawMax": 4,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        14,
+        2,
+        7,
+        7,
+        11
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\06-webgl\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T13:31:34.134Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1174,
+      "meanIntervalMs": 17.051345826235092,
+      "averageRAFFrequencyHz": 58.64639719296563,
+      "p50": 16.57999999999811,
+      "p95": 17.30000000000109,
+      "p99": 33.31999999999971,
+      "max": 87.61999999999898,
+      "over33_333ms": 10,
+      "over100ms": 0,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 5,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        4,
+        2,
+        5,
+        10,
+        12
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\07-webgl\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T13:32:00.700Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1177,
+      "meanIntervalMs": 17.007000849617672,
+      "averageRAFFrequencyHz": 58.7993149904782,
+      "p50": 16.640000000000327,
+      "p95": 17.30000000000109,
+      "p99": 17.5,
+      "max": 250.7199999999998,
+      "over33_333ms": 6,
+      "over100ms": 1,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 2,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        8,
+        14,
+        16,
+        17,
+        1
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\08-mixed\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T13:32:27.279Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1192,
+      "meanIntervalMs": 16.778993288590602,
+      "averageRAFFrequencyHz": 59.598331246725095,
+      "p50": 16.659999999999854,
+      "p95": 17.280000000000655,
+      "p99": 17.479999999999563,
+      "max": 50.219999999999345,
+      "over33_333ms": 6,
+      "over100ms": 0,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 6,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        3,
+        7,
+        11,
+        13,
+        17
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\09-mixed\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T13:32:53.857Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1191,
+      "meanIntervalMs": 16.810209907640637,
+      "averageRAFFrequencyHz": 59.48765693553157,
+      "p50": 16.540000000000873,
+      "p95": 17.26000000000022,
+      "p99": 17.44000000000051,
+      "max": 49.840000000000146,
+      "over33_333ms": 6,
+      "over100ms": 0,
+      "over1000ms": 0,
+      "drawP95": 2,
+      "drawMax": 9,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        14,
+        16,
+        4,
+        5,
+        3
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-baseline-repeat-retry2-20261211\\guest-results\\10-webgl\\browser.json",
+      "mode": "p2-five-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T13:33:20.356Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 1191,
+      "meanIntervalMs": 16.797078085642315,
+      "averageRAFFrequencyHz": 59.5341639123993,
+      "p50": 16.540000000000873,
+      "p95": 17.279999999998836,
+      "p99": 17.4399999999996,
+      "max": 63.81999999999971,
+      "over33_333ms": 5,
+      "over100ms": 0,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 3,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        12,
+        14,
+        2,
+        5,
+        13
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "block-nodes.json",
+      "bytes": 11578,
+      "sha256": "1a0e96c3e7258c3fe5e9cb5e24740c28001cb868481b7549d6d87cd5845b586b"
+    },
+    {
+      "path": "clock-after.json",
+      "bytes": 7404,
+      "sha256": "f249b1e8648c7120fc62842711c6ae8835af04208d47f11e5b538b12f6e3f628"
+    },
+    {
+      "path": "clock-before.json",
+      "bytes": 7378,
+      "sha256": "8523c10605d05a2d29015dc7dc480407cc42b88b1618a46960761424884f3776"
+    },
+    {
+      "path": "evidence-sha256.json",
+      "bytes": 44433,
+      "sha256": "d9a70cebda274db348a5ebeaa0b2e0ca7df87de201c65c60cdeaa6ed40200f7f"
+    },
+    {
+      "path": "exit.json",
+      "bytes": 42,
+      "sha256": "42754819363ebbfa30c7389cb45b9f9916f28838e39b7ddb71a0c1ef92680802"
+    },
+    {
+      "path": "guest-results/01-mixed/browser.json",
+      "bytes": 433518,
+      "sha256": "fcf527fe2815df941ef195a7b42fcb0f83a96d9304acb0fd22d31ac1b0a22cff"
+    },
+    {
+      "path": "guest-results/02-webgl/browser.json",
+      "bytes": 435582,
+      "sha256": "064e3e95860896398785b5eba0ada589b73e484dda388c6e6fbaae1b60147021"
+    },
+    {
+      "path": "guest-results/03-webgl/browser.json",
+      "bytes": 437515,
+      "sha256": "18267e5ff88c9db001d3ef85c2d0113ddbe7c688be18a8ae4d2c771cf7d1d0c6"
+    },
+    {
+      "path": "guest-results/04-mixed/browser.json",
+      "bytes": 430773,
+      "sha256": "d0c4b1c221cfde60dc100e63e638ad8620f28f69bf39a5da96e64c4c658b53e7"
+    },
+    {
+      "path": "guest-results/05-mixed/browser.json",
+      "bytes": 438155,
+      "sha256": "fd1ca77f98f5c29c38d6efaac16214f5f4c355b1e123592c27054c2382800f8a"
+    },
+    {
+      "path": "guest-results/06-webgl/browser.json",
+      "bytes": 432650,
+      "sha256": "85c120fc62423c9641a87b0378ec497da4a5f6d5ba3954612ef6b2bc48e4e3b4"
+    },
+    {
+      "path": "guest-results/07-webgl/browser.json",
+      "bytes": 435109,
+      "sha256": "db566c2bef13e7bf55e2dec7d7c79b04993c5a795b6638a4645aed4f27c641ee"
+    },
+    {
+      "path": "guest-results/08-mixed/browser.json",
+      "bytes": 439151,
+      "sha256": "9d3f24b491e3fb6027c38723a84bc048780e60f5eaab5cfe11be905256fad0e1"
+    },
+    {
+      "path": "guest-results/09-mixed/browser.json",
+      "bytes": 433955,
+      "sha256": "d6ccc3e08029937dd3d1daad1c2a64bb804aae76c26b87c14ee6491a6d24eee6"
+    },
+    {
+      "path": "guest-results/10-webgl/browser.json",
+      "bytes": 438390,
+      "sha256": "8256c4f3a081e389cfdf643c98996479603b6c8ff8eff4aafa324258fb8fd532"
+    },
+    {
+      "path": "host-threads.jsonl",
+      "bytes": 6574030,
+      "sha256": "e45778e5b1921499e2bd6e91529e8fb8aca587da6d93aacb7f16679aa64c1642"
+    },
+    {
+      "path": "launch.json",
+      "bytes": 3008,
+      "sha256": "db64969a3cfa01d69daebd48cda98a671a512d128f8335c13c3ea7725da56ba2"
+    },
+    {
+      "path": "measurement-exit.json",
+      "bytes": 22,
+      "sha256": "615b528c5c005c3fa1f565a5f58bb0f9fb327229716a5ea9a8143c5524daf9b8"
+    },
+    {
+      "path": "measurement-sources-sha256.json",
+      "bytes": 2070,
+      "sha256": "ff65c0b54a7ddfe623768ac57e353b4742efe89e7f4f30e48f1bad94bf5e7432"
+    },
+    {
+      "path": "originals-after.json",
+      "bytes": 234,
+      "sha256": "568e3721c5e12d73ae0e11e51ab4f94b0998c64f982d4671e91f18eb70da2fc7"
+    },
+    {
+      "path": "originals-before.json",
+      "bytes": 234,
+      "sha256": "568e3721c5e12d73ae0e11e51ab4f94b0998c64f982d4671e91f18eb70da2fc7"
+    },
+    {
+      "path": "source-hashes-after.json",
+      "bytes": 392,
+      "sha256": "548a11f8a5eb11ddb3b32a58d57701891a7546df4ac12f12d3d8f313876625b2"
+    },
+    {
+      "path": "source-hashes-before.json",
+      "bytes": 623,
+      "sha256": "25b8218369a72a06de2828173c647fe8874d6726f45255e0ce5bdf44cd5e0e3c"
+    },
+    {
+      "path": "summary.json",
+      "bytes": 10857,
+      "sha256": "8b3ea27c2122268e2943e00cbb3740dedf33ae51a8fbe7ef8f560cb3b537f179"
+    }
+  ],
+  "limitations": [
+    "No ETW, SDL Present, display scanout or physical input timing",
+    "KWin compositing activity and fullscreen unredirect policy unverified",
+    "Guest wall clock changed by 3.643 seconds; monotonic endpoint mapping moved 26.681 ms",
+    "Version discovery over SSH ran near pages 7-9; Plasma version command failed without DISPLAY",
+    "One guest boot; five page runs per workload, not five independent boots",
+    "Historical perf-heavy results are not comparable as a controlled improvement experiment"
+  ]
+}
