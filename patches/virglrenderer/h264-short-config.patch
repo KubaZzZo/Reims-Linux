@@ -1,0 +1,35 @@
+diff --git a/src/vrend/virgl_video_win32.c b/src/vrend/virgl_video_win32.c
+index 7f89242..aba0d95 100644
+--- a/src/vrend/virgl_video_win32.c
++++ b/src/vrend/virgl_video_win32.c
+@@ -1114,12 +1114,24 @@ static int pick_decoder_config(struct virgl_video_codec *codec,
+         return -1;
+     }
+ 
+-    /* Take the first non-encrypted config. ConfigBitstreamRaw meaning is
+-     * codec-specific: for H.264 "==2" is short-format; for HEVC "==1" is
+-     * short-format; VP9/AV1 typically only expose "==1". All Intel/AMD/
+-     * NVIDIA Windows drivers expose the native short-format config at
+-     * index 0 for our supported profiles. */
+-    (void)codec;
++    if (is_supported_h264_profile(codec->profile)) {
++        for (i = 0; i < count; i++) {
++            hr = ID3D11VideoDevice_GetVideoDecoderConfig(
++                    g_vid.video_device, desc, i, out_cfg);
++            if (FAILED(hr) || out_cfg->ConfigBitstreamRaw != 2 ||
++                !IsEqualGUID(&out_cfg->guidConfigBitstreamEncryption, &DXVA_NoEncrypt))
++                continue;
++
++            /* submit_h264_decode writes DXVA_Slice_H264_Short entries. */
++            if (vid_diag_enabled())
++                virgl_warn("virgl_video_win32: H.264 config %u, ConfigBitstreamRaw=%u\n",
++                           i, out_cfg->ConfigBitstreamRaw);
++            return 0;
++        }
++        virgl_error("virgl_video_win32: no unencrypted H.264 short-format decoder config\n");
++        return -1;
++    }
++
+     hr = ID3D11VideoDevice_GetVideoDecoderConfig(
+                     g_vid.video_device, desc, 0, out_cfg);
+     if (FAILED(hr)) {

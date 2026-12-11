@@ -1,0 +1,22 @@
+{
+  "profile": "winq-emu-alpha10",
+  "qemu": "C:/path/to/controlled-winq/bin/qemu-system-x86_64.exe",
+  "qemuImg": "C:/path/to/controlled-winq/bin/qemu-img.exe",
+  "dataDir": "C:/path/to/controlled-winq/bin/share",
+  "version": "11.0.0",
+  "qemuSHA256": "REPLACE_WITH_VERIFIED_SHA256",
+  "qemuImgSHA256": "REPLACE_WITH_VERIFIED_SHA256",
+  "cpu": "host",
+  "irqchip": "on",
+  "firmware": {
+    "layout": "split",
+    "code": "C:/path/to/controlled-winq/bin/share/edk2-x86_64-code.fd",
+    "codeSHA256": "REPLACE_WITH_ORIGINAL_CODE_SHA256",
+    "vars": "C:/path/to/controlled-winq/bin/share/edk2-i386-vars.fd",
+    "varsSHA256": "REPLACE_WITH_ORIGINAL_VARS_TEMPLATE_SHA256",
+    "gpuSharedBAR": {
+      "code": "C:/path/to/controlled-winq/firmware/gpu-shmem/OVMF_CODE.fd",
+      "codeSHA256": "REPLACE_WITH_PATCHED_CODE_SHA256"
+    }
+  }
+}

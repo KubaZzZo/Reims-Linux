@@ -75,3 +75,15 @@ jobs:
       - name: Test SSH client operation bounds
         timeout-minutes: 2
         run: ./scripts/stage2-process-test.ps1
+
+      - name: Test clock, fence and Vulkan identity diagnostics
+        timeout-minutes: 2
+        run: |
+          python scripts/stage2-clock-test.py
+          if ($LASTEXITCODE) { throw 'Clock bounds tests failed' }
+          python scripts/stage2-fences-test.py
+          if ($LASTEXITCODE) { throw 'Fence correlation tests failed' }
+          python scripts/vulkan-devices-test.py
+          if ($LASTEXITCODE) { throw 'Vulkan identity tests failed' }
+          python scripts/stage2-vulkan-visible-test.py
+          if ($LASTEXITCODE) { throw 'Vulkan visibility tests failed' }

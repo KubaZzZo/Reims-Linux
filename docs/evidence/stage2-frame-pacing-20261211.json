@@ -1,0 +1,1710 @@
+{
+  "created_utc": "2026-12-11T12:40:57.339741+00:00",
+  "workspace": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch",
+  "scope": "Stage 2 ongoing; P2 not fixed; controlled runtime only; no Stage 3",
+  "performance": [
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-timestamp\\reims-p2-20261211\\browser\\01-mixed\\browser.json",
+      "mode": "reims-p2-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T11:25:23.479Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 679,
+      "meanIntervalMs": 29.499734904270987,
+      "averageRAFFrequencyHz": 33.89860970768315,
+      "p50": 17.279999999998836,
+      "p95": 66.65999999999985,
+      "p99": 87.80000000000018,
+      "max": 150.5,
+      "over33_333ms": 205,
+      "over100ms": 4,
+      "over1000ms": 0,
+      "drawP95": 6,
+      "drawMax": 39,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        58,
+        54,
+        52,
+        34,
+        38
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-timestamp\\reims-p2-20261211\\browser\\02-webgl\\browser.json",
+      "mode": "reims-p2-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T11:25:50.994Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 792,
+      "meanIntervalMs": 25.30388888888889,
+      "averageRAFFrequencyHz": 39.519617098820994,
+      "p50": 17.080000000001746,
+      "p95": 50.51999999999953,
+      "p99": 83.05999999999949,
+      "max": 100.20000000000073,
+      "over33_333ms": 197,
+      "over100ms": 1,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 9,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        25,
+        47,
+        46,
+        45,
+        30
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-timestamp\\reims-p2-20261211\\browser\\03-webgl\\browser.json",
+      "mode": "reims-p2-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T11:26:18.654Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 785,
+      "meanIntervalMs": 25.49755414012739,
+      "averageRAFFrequencyHz": 39.219448049969074,
+      "p50": 17.099999999999454,
+      "p95": 50.40000000000009,
+      "p99": 72.76000000000022,
+      "max": 107.47999999999956,
+      "over33_333ms": 200,
+      "over100ms": 1,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 5,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        23,
+        21,
+        15,
+        9,
+        12
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-timestamp\\reims-p2-20261211\\browser\\04-mixed\\browser.json",
+      "mode": "reims-p2-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T11:26:46.550Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 765,
+      "meanIntervalMs": 26.229281045751637,
+      "averageRAFFrequencyHz": 38.12533017034298,
+      "p50": 16.960000000000036,
+      "p95": 66.65999999999985,
+      "p99": 84.07999999999993,
+      "max": 119.23999999999796,
+      "over33_333ms": 189,
+      "over100ms": 4,
+      "over1000ms": 0,
+      "drawP95": 5,
+      "drawMax": 36,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        31,
+        39,
+        7,
+        10,
+        10
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-timestamp\\reims-p2-20261211\\browser\\05-mixed\\browser.json",
+      "mode": "reims-p2-20261211",
+      "workload": "mixed",
+      "utc": "2026-12-11T11:27:14.048Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 991,
+      "meanIntervalMs": 20.190595358224016,
+      "averageRAFFrequencyHz": 49.52800956375369,
+      "p50": 16.68000000000029,
+      "p95": 33.9399999999996,
+      "p99": 66.96000000000004,
+      "max": 144.86000000000058,
+      "over33_333ms": 88,
+      "over100ms": 4,
+      "over1000ms": 0,
+      "drawP95": 3,
+      "drawMax": 19,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        61,
+        53,
+        9,
+        32,
+        22
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    },
+    {
+      "path": "C:\\Users\\liukun\\orca\\workspaces\\Reims-Linux\\sandperch\\.debug\\runs\\p2-timestamp\\reims-p2-20261211\\browser\\06-webgl\\browser.json",
+      "mode": "reims-p2-20261211",
+      "workload": "webgl",
+      "utc": "2026-12-11T11:27:41.862Z",
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1,
+        "screenWidth": 1920,
+        "screenHeight": 1080
+      },
+      "visible": true,
+      "pixelPass": true,
+      "count": 939,
+      "meanIntervalMs": 21.35912673056443,
+      "averageRAFFrequencyHz": 46.81839349588307,
+      "p50": 16.68000000000029,
+      "p95": 50,
+      "p99": 67.22000000000116,
+      "max": 100.38000000000011,
+      "over33_333ms": 135,
+      "over100ms": 1,
+      "over1000ms": 0,
+      "drawP95": 1,
+      "drawMax": 7,
+      "inputs": 5,
+      "inputSources": [
+        "xdotool-XTEST-guest"
+      ],
+      "eventToRAFCallbackMs": [
+        7,
+        12,
+        11,
+        21,
+        3
+      ],
+      "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+    }
+  ],
+  "host_resources": {
+    "seconds": 239.828925,
+    "qemu_cpu_seconds": 301.6875,
+    "qemu_cpu_percent_one_core": 125.79279167431534
+  },
+  "final_state": {
+    "utc": "2026-12-11T12:40:57.339741+00:00",
+    "qemu_count": 0,
+    "lease": null,
+    "prepare_lock": false,
+    "driver_sha256": "3e9227939b0eb3edd8bf9b5a26c68858473fbac0ae18eaeef88aaed4525f4476",
+    "settings": {
+      "gpu": "auto",
+      "ssh_port": 2226
+    },
+    "stable": {
+      "qemu": "a1509091be11d40f4cf0fb83aa2b6fe64c859e60ab5bf42e94b8cc9483bb7d9b",
+      "qemuImg": "9f067e1bb2fd32cb8fcd9854b9a2263d805a60f91b082f424511fdc157843977",
+      "code": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "vars_template": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "virgl": "e84b6a093badf92c61330e297900b17987349208b93237acfef2d81c366b9729"
+    },
+    "vars_after_sha256": "ce050f683297180cf6ce9f84df7bf6075193149d92ab157a97eed29de584a93a",
+    "disk_check": {
+      "image-end-offset": 16447963136,
+      "total-clusters": 1310720,
+      "check-errors": 0,
+      "allocated-clusters": 250893,
+      "filename": "D:/unbuntu/data/plugins/data/community.reims-linux/vms/ubuntu-stage2/disk.qcow2",
+      "format": "qcow2",
+      "fragmented-clusters": 11688
+    },
+    "disk_info": {
+      "children": [
+        {
+          "name": "file",
+          "info": {
+            "children": [],
+            "virtual-size": 16447963136,
+            "filename": "D:/unbuntu/data/plugins/data/community.reims-linux/vms/ubuntu-stage2/disk.qcow2",
+            "format": "file",
+            "actual-size": 16447963136
+          }
+        }
+      ],
+      "virtual-size": 85899345920,
+      "filename": "D:/unbuntu/data/plugins/data/community.reims-linux/vms/ubuntu-stage2/disk.qcow2",
+      "cluster-size": 65536,
+      "format": "qcow2",
+      "actual-size": 16447963136,
+      "format-specific": {
+        "type": "qcow2",
+        "data": {
+          "compat": "1.1",
+          "compression-type": "zlib",
+          "lazy-refcounts": false,
+          "refcount-bits": 16,
+          "corrupt": false,
+          "extended-l2": false
+        }
+      },
+      "dirty-flag": false
+    },
+    "exits": [
+      {
+        "code": 0,
+        "pid": 27472,
+        "utc": "2026-12-11T11:22:19.6745685Z"
+      },
+      {
+        "code": 0,
+        "pid": 29232,
+        "utc": "2026-12-11T11:35:22.9350674Z"
+      },
+      {
+        "code": 0,
+        "pid": 28448,
+        "utc": "2026-12-11T12:06:57.9437796Z"
+      },
+      {
+        "code": 0,
+        "pid": 26392,
+        "utc": "2026-12-11T12:13:41.5581871Z"
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "path": ".debug/runs/combined-build/build.log",
+      "bytes": 190,
+      "sha256": "69e469c85886015297be18cb9e3d7780b56d098d41d06539ebc104020c15f53f"
+    },
+    {
+      "path": ".debug/runs/combined-build/build2.log",
+      "bytes": 10069,
+      "sha256": "03527ff6da11b7f9e6e4892ff2ed731df547184fb6680514d9c5f1a5974e8d01"
+    },
+    {
+      "path": ".debug/runs/combined-build/build3.log",
+      "bytes": 16020,
+      "sha256": "b6010a3a1c9865aeaa1560f7e853325606da53d68fb227d26ce0b6e8d8703c13"
+    },
+    {
+      "path": ".debug/runs/combined-build/build4.log",
+      "bytes": 16894,
+      "sha256": "f436ced2425003ef41fd4b3042f744b08e0e01507e3e8c71eea57ac85b4bb71c"
+    },
+    {
+      "path": ".debug/runs/combined-build/build5.log",
+      "bytes": 23153,
+      "sha256": "0a92f25dbd41670fe1b8212ab21a70715f3b692987aabee675d45ffb50959631"
+    },
+    {
+      "path": ".debug/runs/combined-build/delivery-build-manifest.json",
+      "bytes": 2254,
+      "sha256": "9129358988aeb41e907fcb188cb83bca14b6db42aa0e9b46ecf256429b07a7a9"
+    },
+    {
+      "path": ".debug/runs/combined-build/delivery-build.log",
+      "bytes": 1339,
+      "sha256": "742b5337123a700e9988e6b5d6903f808853c9f3e20da14e73f8a338eab361dd"
+    },
+    {
+      "path": ".debug/runs/combined-build/delivery-build2.log",
+      "bytes": 537,
+      "sha256": "cf8ef0bfc59f315e6ae61f9f51d289885a9a80237769ca0b76340108cb4a1b73"
+    },
+    {
+      "path": ".debug/runs/combined-build/delivery-build3.log",
+      "bytes": 35774,
+      "sha256": "81f3e011558ab9d6552fff089672e901e8f40b9f5c600467f48020d86a170f66"
+    },
+    {
+      "path": ".debug/runs/combined-build/exports.txt",
+      "bytes": 3967,
+      "sha256": "3e91bd33b4f53da7bf415a45379c49e31f9a85414a80eaf5731044838561ca41"
+    },
+    {
+      "path": ".debug/runs/combined-build/qemu-imports.txt",
+      "bytes": 41380,
+      "sha256": "5532f45ced265008b22803d9b56ccbd1043cf89a4d52777a2874d78f23189830"
+    },
+    {
+      "path": ".debug/runs/combined-build/support-manifest-final.txt",
+      "bytes": 1423,
+      "sha256": "d90ec25df858faf465814cf8565a3e85b268b5cb63aa0c71c7e20d082deaee76"
+    },
+    {
+      "path": ".debug/runs/combined-build/support-manifest.txt",
+      "bytes": 1423,
+      "sha256": "5acf216bc3c329c2085e04f699ee4402f1e74ebe72e2e4d7b25bb31b0cb5c8db"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/broker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/broker.stdout.log",
+      "bytes": 307,
+      "sha256": "fb39d9a1b3d6800920c3e323ddc8dae1b905cd359d21a43c8c7cc107b62c80a8"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/firmware.log",
+      "bytes": 133178,
+      "sha256": "7a8d297e47029288eb28ac016dcb94b9a490090624c0d33535ead365f8b9a57f"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/guest-result.stdout.log",
+      "bytes": 3124,
+      "sha256": "4fcf7270e5a1d40441503b302861eeeac11bbea011534664274f9c6e29f4b237"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/host/plugins/logs/community.reims-linux.log",
+      "bytes": 651,
+      "sha256": "7925dd180c42a31f61c624fcbceb57d0fc6dfc21b358e37851fc951ea2f1e12e"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3822968368/exit.json",
+      "bytes": 72,
+      "sha256": "cb3206958c21e9f244733916c03255301c64a540b1a565eb4d19160fdd87f458"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3822968368/launch.json",
+      "bytes": 518,
+      "sha256": "7c0eb2c5b8723e49dbdba46c96460e9dceccdfcaceff795bc1b9d3cfb09936f0"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3822968368/stderr.log",
+      "bytes": 446,
+      "sha256": "ec15a6d877f9318b49d6056f42397f01bc49fc682152c286c4e8055600844639"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3822968368/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/launch.json",
+      "bytes": 2265,
+      "sha256": "a57f7ac33b4b2ca69a2c8cc3d440682018d2edbdda9ccff6cfdacd2fab8fc7d0"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/process.json",
+      "bytes": 252,
+      "sha256": "70351a415f8f578b0c5be339d9fdcca3270162c569e4b9322f5e65763c2655f4"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/qemu-trace.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/reims-combined-cold2/cube-0.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/reims-combined-cold2/cube-1.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/reims-combined-cold2/cube-2.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/reims-combined-cold2/result.json",
+      "bytes": 3726,
+      "sha256": "79f19aa742b619cfc6b6c171bb50d11c5ab56bbcf43e67bc8693b2aa487aeb00"
+    },
+    {
+      "path": ".debug/runs/controlled-cold2/serial.log",
+      "bytes": 340,
+      "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/broker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/broker.stdout.log",
+      "bytes": 311,
+      "sha256": "bcbe4b23dadedf09d4fc4eeffffc10b2e586741c8f21a29f00609078c01f15bb"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/browser.json",
+      "bytes": 345750,
+      "sha256": "ab971968f601f5b68fcd5060797668a70476b79283b5707f0d5c09d5e106ac71"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/browser.png",
+      "bytes": 226241,
+      "sha256": "46d79ce27f9ff50688b4207c7af84300d0d06d7951628cc043cf715d0a040345"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/firefox-support.txt",
+      "bytes": 29229,
+      "sha256": "44d908521c8a7208e3d347e5018c32fb842e7e23236ff8625057de807a11cf52"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/firefox.log",
+      "bytes": 2790,
+      "sha256": "c2866d74f129e56cc3d828a98d2592cdbccdefeaba599a1d5938aeed703eb98a"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/guest-load.jsonl",
+      "bytes": 119428,
+      "sha256": "4a674905eee97076e500a7a59e76a3832fea11163b633587099668fc5f727521"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/input-injection.json",
+      "bytes": 712,
+      "sha256": "20e4a3490680ce4ac4e0635c6d7d585d72ecbbb49b243cb2ddb82cd9e944e242"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/screenshot-result.json",
+      "bytes": 290,
+      "sha256": "cb58de8719e6c9134693971a1c46274419f2af653b5200979104f0a5e6aa5186"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/server.log",
+      "bytes": 395,
+      "sha256": "e731c68891237d3994ef5175d5495bd83406030e2274d28f84d8c0c3ebb2af8d"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/01-mixed/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/browser.json",
+      "bytes": 361581,
+      "sha256": "373ebd1887ca1e5d869eab448c9a818c9b0bcf9bab4a50d370c733cb01d245fb"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/browser.png",
+      "bytes": 46850,
+      "sha256": "27eccafcbad9da13b1dd0e0e3d957671d4ae041d9f281ea06ff2ee80a02ad5ea"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/firefox-support.txt",
+      "bytes": 29871,
+      "sha256": "9ecc535d3026f0ceb2dc3db0e67cb010218869ac28991058f34d66a8bb58538f"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/guest-load.jsonl",
+      "bytes": 102361,
+      "sha256": "bf8dc5d4d07c40adcdc27b5c527e2f86480678a0bd936a57d5f2c772732ca813"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/input-injection.json",
+      "bytes": 712,
+      "sha256": "331c2353afe403608826f675ac1f97a511411a376253fbe78dc731963aa8ad03"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/screenshot-result.json",
+      "bytes": 290,
+      "sha256": "511f47d33dfc8257c37988ade687baab2acb40d70c2ece10b26798f5005a4782"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/server.log",
+      "bytes": 395,
+      "sha256": "b437e122f96b39fc08c33da43f9e666844a3b95380682e78d0876d53bfc68774"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/02-webgl/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/controlled-combined/context.json",
+      "bytes": 3477,
+      "sha256": "923e762bfb4509b1fcafff45c97b6ee19b465e030f9921575d0ca84c1b7093bd"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/firmware.log",
+      "bytes": 133178,
+      "sha256": "aa4b7dac9c9b704b2ca4affbc44b77e2f22c1368ed03ad8f50c4cd933a7772c7"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/host/plugins/logs/community.reims-linux.log",
+      "bytes": 659,
+      "sha256": "7b88ddffccbfdce1a1a35efbde414c316ad1dc0b53e6667fd5891f3c6cd2bcc0"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4035292976/exit.json",
+      "bytes": 72,
+      "sha256": "d1d0624749daf750c93cdad66bb9b02ffc508fc45111286cdf8aa8abf97d3169"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4035292976/launch.json",
+      "bytes": 519,
+      "sha256": "0946d37958972fbe7edb8cc20a3ac8b58c182efeca60e7ff77346e09fcd4a76b"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4035292976/stderr.log",
+      "bytes": 446,
+      "sha256": "bb0019f530e287befd7b774d7a6bc0158725b7a096e5d8a9799356a5aaffeb2e"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4035292976/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/launch.json",
+      "bytes": 2280,
+      "sha256": "4c3b8cb897d8b25fde5434d94cbb7872e7f618132cdf34359a48adc345ff01f0"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/nvidia-visible/actions.json",
+      "bytes": 6856,
+      "sha256": "58f6644023b79b9a74ab43a84822b362cf0510b31d6be4d950bffc70dfcd468c"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/nvidia-visible/context.json",
+      "bytes": 8170,
+      "sha256": "e0a2dfce426434ef9fb53e868377a2073f61c16585b006bfd4e05ca23be378b2"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/nvidia-visible/cube.log",
+      "bytes": 89,
+      "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/nvidia-visible/result.json",
+      "bytes": 404,
+      "sha256": "2aca8426904ac52cb005c8a06c893d4e9b9c31c6f019e113423773dac1e37682"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/nvidia-visible/visible-1.png",
+      "bytes": 1093315,
+      "sha256": "2f02f44f7ee5c1fe9af5ecc81745a0be50b5342c9c612c430a05ea8a2c8bd347"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/nvidia-visible/visible-2.png",
+      "bytes": 1090300,
+      "sha256": "339ed0e3221eea0c544f8ca299e2f2f7075abd32f4102a48455f993ac51dedc3"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/preflight.json",
+      "bytes": 2735,
+      "sha256": "00ec6ef1827452c687c0a92c8b6b2639531d4149e4e05a48e77c4151456b3f90"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/process.json",
+      "bytes": 256,
+      "sha256": "78f1e9f3c5a3dc40565d1081ba867fd7d4802cac03f13a0aea6456f06f449ac2"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/qemu-trace.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/qemu-version.txt",
+      "bytes": 103,
+      "sha256": "a4b61678f1f9677c20ba6c5dc1dd55fdc3361f34d0559985c47d045810a3d96f"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/serial.log",
+      "bytes": 340,
+      "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/commands.json",
+      "bytes": 10670,
+      "sha256": "d7632eb2888106cff59daf9f98e6141bbd1989495774a11260ea729c39e52554"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/decoded.png",
+      "bytes": 290186,
+      "sha256": "d8541877f9bdfd2a1bbc147f3148f8d33d8f95fea69b34ed77a80e5abfea4dcf"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p-encode.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p-encode.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p-hardware.stderr",
+      "bytes": 5145,
+      "sha256": "8906b850dd1dca98f83d63d291dd5fb047fa8693cea70166cff7163822e5286b"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p-hardware.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p-software.stderr",
+      "bytes": 3761,
+      "sha256": "d036413a1ff7e174a39552edab029fc86997a24f50702f2330906642b5973f29"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p-software.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p.hardware.md5",
+      "bytes": 14616,
+      "sha256": "4c3b836c0cb91765e03adfe018a29a9baa6f2ae3bc0b7616a1929c239cfcd47f"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p.mkv",
+      "bytes": 3967099,
+      "sha256": "d7fc76d4a03d3ef5fe2a1ac04541ca7f143360224b19722da791dbb63aaf622d"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-high-1080p.software.md5",
+      "bytes": 14616,
+      "sha256": "4c3b836c0cb91765e03adfe018a29a9baa6f2ae3bc0b7616a1929c239cfcd47f"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main-encode.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main-encode.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main-hardware.stderr",
+      "bytes": 4390,
+      "sha256": "6328dac90494c86ee439f466c6e22a820d393f6383caa0192c8e0933a9c21d08"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main-hardware.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main-software.stderr",
+      "bytes": 3596,
+      "sha256": "f9ce38781c043debdfb13a759896103eb2e3e7aa5a592d99805445186823a555"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main-software.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main.hardware.md5",
+      "bytes": 5014,
+      "sha256": "bb66c5ccfee94bbb26204902848a55cb093631d4daad106c8d13668080ce5ef4"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main.mkv",
+      "bytes": 170695,
+      "sha256": "d4fcbfd396041779c7778aff267efe8a2c2711849dd0269fcfe2aac9b57ff96e"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/h264-main.software.md5",
+      "bytes": 5014,
+      "sha256": "bb66c5ccfee94bbb26204902848a55cb093631d4daad106c8d13668080ce5ef4"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hardware-image.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hardware-image.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main-encode.stderr",
+      "bytes": 1518,
+      "sha256": "d6738030f3a00e9fc94f783f52f6121ea7f1a80e1d55386ef661915b830dbe31"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main-encode.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main-hardware.stderr",
+      "bytes": 4256,
+      "sha256": "65c9b90834821ad9a2cd0f7d673ac4ad6f02eea1465e96cbcee0870efff8ee7c"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main-hardware.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main-software.stderr",
+      "bytes": 3460,
+      "sha256": "f938ee5ec13d1979e70071959cb019247c6571cdce478749bb2566219271f479"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main-software.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main.hardware.md5",
+      "bytes": 5014,
+      "sha256": "76dcfbdfefcc21c123961740a7e4b9d2c48de759a07247b0941a3bf0c98c40b5"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main.mkv",
+      "bytes": 133400,
+      "sha256": "e839cd1c9c13ae4bc39a055d5bea1f670b74f6d0710c207ec77bdc6a36da9995"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/hevc-main.software.md5",
+      "bytes": 5014,
+      "sha256": "76dcfbdfefcc21c123961740a7e4b9d2c48de759a07247b0941a3bf0c98c40b5"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/results.json",
+      "bytes": 396,
+      "sha256": "90343b56aad13c2058c321186aa6f3ddc44072c2418f5169cd40eac5bf69c0f6"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/vainfo.stderr",
+      "bytes": 318,
+      "sha256": "0d5214c997cdc911fb44cd98f87c4e8d8b597d5cd1100004dff3dca0fcc087f5"
+    },
+    {
+      "path": ".debug/runs/controlled-combined3/video/vainfo.stdout",
+      "bytes": 1022,
+      "sha256": "ecb48b85c50eca90f3c1163ffa3ab58399971c119b75aa7e7136186339b4553d"
+    },
+    {
+      "path": ".debug/runs/controlled-plan.json",
+      "bytes": 2324,
+      "sha256": "06633d0462549edb6534f8c9991c842a5fdfec47f8b15dd436da68a4e8ff68a6"
+    },
+    {
+      "path": ".debug/runs/controlled-runtime-prepared.json",
+      "bytes": 20906,
+      "sha256": "04f0e13ec4e29bd6d1eb9e8d81678ee0c3adb3215b33433ef9ac4800c3bda76c"
+    },
+    {
+      "path": ".debug/runs/final-qcow2-check.json",
+      "bytes": 293,
+      "sha256": "7b5060318728ada5b6b5cc8c60c4f98778217bc40c0bc3f0eda4771f98e7e811"
+    },
+    {
+      "path": ".debug/runs/final-qcow2-info.json",
+      "bytes": 952,
+      "sha256": "72967b3f595e277f8e3233af7b9ac5e066d1ce42d6cf8a5fdc5de8ac1034e0de"
+    },
+    {
+      "path": ".debug/runs/firmware-targeted.log",
+      "bytes": 79,
+      "sha256": "d6a6396537f6635abbcf2ed88ada357bfe3800883f8a8a5f1491a3d6e8ba8666"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/broker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/broker.stdout.log",
+      "bytes": 302,
+      "sha256": "9872cd1eddc72c6f5aa7f25659b592d19cc4c79098288787f85832f31d203f7a"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/dxgi-enumeration.json",
+      "bytes": 1042,
+      "sha256": "87c8d2d35587d6841ff67f6dd17259f39bb073cad5970332efc9fe15cae14898"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/firmware.log",
+      "bytes": 132765,
+      "sha256": "e83ed8f9ba85445b0490426c3bfffa7f1867c230592a70332abee63f9f86c932"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/host/plugins/logs/community.reims-linux.log",
+      "bytes": 641,
+      "sha256": "bb934df7e23140b5b75b5ff356d0d933afe57a5af376dd03e4c565e45a15f87c"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4056079218/exit.json",
+      "bytes": 72,
+      "sha256": "ddc776ab7258670d9028ddfc49298f944ecc6c7c25a022b4837c003289447d23"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4056079218/launch.json",
+      "bytes": 500,
+      "sha256": "8ca7c81073f28d1e66f3fd8d9fa8f8b284356f08963fc94315e30692f2e6173f"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4056079218/stderr.log",
+      "bytes": 215,
+      "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4056079218/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/host-adapters.json",
+      "bytes": 890,
+      "sha256": "71b53c2730f5b5a3bd8f23e43d2520b56518606cb3740a49df75d0e42e624b8d"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/intel-icd-only.json",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/launch.json",
+      "bytes": 1821,
+      "sha256": "6b712b31dd81a26e4c66030c46ed594f1d7076bf3cd2a8e9c21b8a9dabe50b98"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/native-enumeration.jsonl",
+      "bytes": 4461,
+      "sha256": "37ca874f024d45aac3b92840158a4aaa36060f3523b2e0754a7457ea2d343f4b"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/native-loader.jsonl",
+      "bytes": 4501,
+      "sha256": "0b06a02e1f4f5d3ebd166430f366c34043a30486564fb940e8aaeea329c2cd7b"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/native-loader.log",
+      "bytes": 1714,
+      "sha256": "3f248847ac1eb63c56117b06764123f095a96c2723c6f005a275e4844ea0e8f6"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/native-stable-identity.json",
+      "bytes": 1884,
+      "sha256": "c0fcfbfc220cc9376fdb4925f7eceed6c09479b24552a6697001979289bfbf55"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/preflight.json",
+      "bytes": 1216,
+      "sha256": "9d4c87850f44958a16b731d27f89d97b77a628428e586803c20970ea85bf937f"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/process.json",
+      "bytes": 247,
+      "sha256": "e852436660499d8a01b886c96b4c0ae460e42124f515d9835d21bce9479374e2"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/qemu-trace.log",
+      "bytes": 1476,
+      "sha256": "00101f0e8f65d0284af5e1bd79d8cbf9c65d85bbc2ffb9c57e24bef934d52211"
+    },
+    {
+      "path": ".debug/runs/p2-baseline/serial.log",
+      "bytes": 340,
+      "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/analysis-draft.txt",
+      "bytes": 33756,
+      "sha256": "6f1a797bf544ccd6eeba606969273079632db7e99612f5553d300ba0851ca02e"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/analysis-draft2.txt",
+      "bytes": 35535,
+      "sha256": "1aee6c4e997458c49a1b36aa7929aa65d154500d905afb14c6d3d33315add805"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/broker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/broker.stdout.log",
+      "bytes": 303,
+      "sha256": "af970c1a28f70212a7dbe01056e71e6501dfdfd88cd745ae13e8757ef322605a"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/browser-summary-final.json",
+      "bytes": 6472,
+      "sha256": "8d414f103ca8a690ecfd8486771fc460f1b0869f4cef01e67a99b136391f5083"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/browser-summary-final.stdout.txt",
+      "bytes": 6474,
+      "sha256": "44ad81d20bfe07103db0d75a2e0cb06a0d69b1790dd199e7cbb522f69fd2394d"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/browser-summary.json",
+      "bytes": 5921,
+      "sha256": "7aa8de75f95a7ad525c7db035ce3caf0d8a52f6ce153d8ac5e609c803e8938a2"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/browser-summary.stdout.txt",
+      "bytes": 5923,
+      "sha256": "f2be8af3516db60260fcfe8b2b2e5908aefde4a9bc7286939986b922ec358eeb"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/clock-after.json",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/clock-after2.json",
+      "bytes": 4704,
+      "sha256": "8464df7d0cab6eb99b3757a893042b6f45defb68f3fc2477c959f46d1735efc4"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/clock-trace-after.json",
+      "bytes": 4676,
+      "sha256": "bbc1e234199393527b7e35d6551371ed036a434ea6f228afa335f36a754f92ee"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/clock-trace-before.json",
+      "bytes": 4678,
+      "sha256": "6598883fac14c00a013e5f7b47d5dd87863d23d26749f04020442964f902141c"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/fence-correlation.json",
+      "bytes": 24462152,
+      "sha256": "58a14e7008f4130bae54cdfd9a1501a28cab731f37a32f4a2b3efdfd043f4abf"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/firmware.log",
+      "bytes": 132765,
+      "sha256": "8f1fc68e5f7f971221c858528705f55e6bc11692d15b5ddac505cf373189b4f8"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/host/plugins/logs/community.reims-linux.log",
+      "bytes": 643,
+      "sha256": "fdebd3436544b1104d56e5f1457ff50a4a4700faec3cb50c706a66d39b261b50"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2910511580/exit.json",
+      "bytes": 72,
+      "sha256": "b3cf806c4b635b69f326f1741691b09176a2593a9e701fe165f56d375cb8a211"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2910511580/launch.json",
+      "bytes": 500,
+      "sha256": "cec2c5bac5763130d323205dbb027928983cc1439bc8f561305db42f7e019e56"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2910511580/stderr.log",
+      "bytes": 243,
+      "sha256": "70e7af01cf85ea32bbf0b4f131e65d2e55a4ae5b6c4aedcd9c7efbae8d223c73"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2910511580/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/host-threads.jsonl",
+      "bytes": 15463047,
+      "sha256": "d9392079a94ea250e819f6090c76d5143bf319ddf38088b9148373426fa8e0f4"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/launch.json",
+      "bytes": 1858,
+      "sha256": "8e301df6f42125cc629cb7e7fc5281648ea69b2b4765705a83db0cbaa2ed5667"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/p2-enumeration-venus-only.jsonl",
+      "bytes": 4387,
+      "sha256": "ad9ad9fbc172f7de0dea6e6b42c33a1ee636d8f8046b21a2791b57abfcda94d1"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/p2-enumeration.jsonl",
+      "bytes": 4972,
+      "sha256": "ddf476840c187b7fc0450c071e0924994ff3deb4a1716bc5ad79e2e51b078f0a"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/p2-run.log",
+      "bytes": 1546,
+      "sha256": "88d29cd7e8ae97dc14f2b23fc0a59add8aa3d5046a9c031ac6d6da4e3bdcbbe6"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/p2-trace-run.log",
+      "bytes": 535,
+      "sha256": "6f56cf7293a86e56e99cbea2797220a152d789d54eaa0fd273007be625f88792"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/perf-report.txt",
+      "bytes": 16334,
+      "sha256": "fb149ac3e249fb184a571490e5f8c90cdcd1d07736d7bc1620e083faa2c5f739"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/perf.data",
+      "bytes": 14538108,
+      "sha256": "3e622fa48a8e96afaf5cd8cffcb8d2f76d879e3eb9ad9ca7186603f904643400"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/preflight.json",
+      "bytes": 1216,
+      "sha256": "7cd481fc84ca09f568887e3f42595e6c0bc92027ba851ce86d91aca149227757"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/process.json",
+      "bytes": 248,
+      "sha256": "19d7a1a3871e3139d45a7af8f03223a15b40af2ef787f5cb4752eb2e21011fed"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/qemu-trace.log",
+      "bytes": 6634710,
+      "sha256": "8f4c9f807c3417da2f95b13d530a3656002366654837cdc3f618105e72a3be38"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/browser.json",
+      "bytes": 249557,
+      "sha256": "402b4ccf445452bde1299ab449f24a935f8f7fde1c076708c9e93afd04a44db9"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/browser.png",
+      "bytes": 221795,
+      "sha256": "ab37f9d27f86815ec6514f1d1bb4c6f05bbe5918c526e9d0e8b4b03ea7a4cc3d"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/firefox-support.txt",
+      "bytes": 27554,
+      "sha256": "70d022d3cb8d7af842e0c646b0ee29883b99ff10483457f3311536498db1f5eb"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/firefox.log",
+      "bytes": 3414,
+      "sha256": "8ae8c13c9ce41305d7674613e504c52331306d07c40142bc8c539363dbd55b53"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/guest-load.jsonl",
+      "bytes": 119170,
+      "sha256": "8074b74d94dfef0ff78e3a430c0872696078017c38cfc69c54de8dadc1a7ee31"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/input-injection.json",
+      "bytes": 713,
+      "sha256": "d09cd83bea829dcf80e1ea604f1dea9c9cd902bed1082e79eb71a430bf11d467"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/screenshot-result.json",
+      "bytes": 279,
+      "sha256": "5a3fd3a3539a36a7ef4672183f55c466635e995e1466cc2c69b7d415c09ee2ba"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/server.log",
+      "bytes": 393,
+      "sha256": "8d391cf96b2cbfc7f311044deb7926cf88133826a992c85b3e2d7311170a19a5"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/01-mixed/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/browser.json",
+      "bytes": 296318,
+      "sha256": "719eb639beb6ea06488d258f3d01838723598d4c9142eeb8764f0b215aade444"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/browser.png",
+      "bytes": 45706,
+      "sha256": "0a0e5efa9c9d409d31aeafbd00238bd32483c29c3aa78fbd5b4007107b189edf"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/firefox-support.txt",
+      "bytes": 29659,
+      "sha256": "76af04fba941992b9e08bea87c80e24e481c143722494181c734eac2d356c133"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/guest-load.jsonl",
+      "bytes": 104138,
+      "sha256": "518d4e47d5ded173a6ac52a0e5221dc7b85f643db421200c7f4d91edcdb4de18"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/input-injection.json",
+      "bytes": 713,
+      "sha256": "d2c38d29588d7008e26e5a1bdf13ff9ce2b4af71a54cd6a605bef7cee8f78b8d"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/screenshot-result.json",
+      "bytes": 279,
+      "sha256": "46c65dd7655fc0800a4ed01e29d4dfaf1f5262359f101793a74f412320695f1a"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/server.log",
+      "bytes": 393,
+      "sha256": "44f090e2fcd2deca45b0d405d882f8e24710de4b62e0d4066113dd42dc4ef70d"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/02-webgl/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/browser.json",
+      "bytes": 292863,
+      "sha256": "c525fd941ced6f2d3f98536119a318ff750f8eabef09b0c605cf278a38d2d0c9"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/browser.png",
+      "bytes": 45457,
+      "sha256": "6663821ab594dbaf3fcfb6b9418a1f01755d410b8f017a80b0f20f77e079da59"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/firefox-support.txt",
+      "bytes": 29833,
+      "sha256": "464eff39acdfbfd8327f0403cadada0536650683ad993bd19537401cee452d58"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/guest-load.jsonl",
+      "bytes": 106047,
+      "sha256": "7ce6f3d8d7422255f7da7b340191074ad1102dce2a2edf48b91497bed917627b"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/input-injection.json",
+      "bytes": 712,
+      "sha256": "71b7af2ab8ed2154dd6a3bb1029c91e641f4a272aad91ba95f01439351f62dfc"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/screenshot-result.json",
+      "bytes": 279,
+      "sha256": "9efdfd52d05022bb8782fcf5da93fb270f2edbc02da00370548b4d607fc38c5a"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/server.log",
+      "bytes": 393,
+      "sha256": "c00babcda508b93d4c78e636d767f5e2941d2da0b8e0865b21e358d1b6e4c98a"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/03-webgl/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/browser.json",
+      "bytes": 287953,
+      "sha256": "d8980805e62028ad67e4f3cde7e8c56e81e507e359c6f9ff31aae70baeb41f40"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/browser.png",
+      "bytes": 218713,
+      "sha256": "73c9e0dd00067271ac08fece699bac18e6e6f91df98dd47ae52aa5a87d9dfab8"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/firefox-support.txt",
+      "bytes": 30007,
+      "sha256": "74d0bea22f0f6ce7d6c77f5059e4904cf60d75cc796d283864198c69239f5a81"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/guest-load.jsonl",
+      "bytes": 106042,
+      "sha256": "ac1bd3e67a6aa71e92ca0ac2d2a1dccc12523d87bcc622f57f45306b315f3964"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/input-injection.json",
+      "bytes": 712,
+      "sha256": "33a663de0c4d2b34a2221a7fda69ebef21641687e151e88c12de1ba034949d74"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/screenshot-result.json",
+      "bytes": 279,
+      "sha256": "ac9db0ccf0b350d430bc9f616101f730b1ce0d281f96f47496bee1c1d13a357b"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/server.log",
+      "bytes": 393,
+      "sha256": "81d1327586e02ea0048ec9c800e3f9999ae675e6460293805620ff9c2318cc49"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/04-mixed/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/browser.json",
+      "bytes": 364492,
+      "sha256": "176b2dc2509bbc55df7ed24263661d18a07ee82f4756db4001441f0ef2c90a9d"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/browser.png",
+      "bytes": 218192,
+      "sha256": "cc168715eca244961b9405baea9e489f94cd3052abdf7ed4559bd68e294fd884"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/firefox-support.txt",
+      "bytes": 30180,
+      "sha256": "ac239a5fb638a67346cd4fd8b22a7bf0de21d9f778034b214b1775e355edd383"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/guest-load.jsonl",
+      "bytes": 104138,
+      "sha256": "c7c350ddb9b8dd693639857a831bcf7a6497123499925386ac54fb94bdc935db"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/input-injection.json",
+      "bytes": 713,
+      "sha256": "4a8bc6c85b0a8b7fbd833c5c62dd638a1db9963b9ff12e2a05b451fc2d0ddeb8"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/screenshot-result.json",
+      "bytes": 279,
+      "sha256": "b74b3f5a8ef952ed34044485b511c3dc468101817d26bf6b574daa762d78269a"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/server.log",
+      "bytes": 393,
+      "sha256": "8353d123299a08a52653edab70b4c5038892859090c42e357191a0fa52140d0b"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/05-mixed/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/browser.json",
+      "bytes": 346282,
+      "sha256": "4c0863efad9e6d4307b0bd2032e4cc12b44ceb346c3c38ba0a2e45883d7db856"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/browser.png",
+      "bytes": 45363,
+      "sha256": "ed83a1d265f13b230a83e3ed5100a0299de3022201e98d2e94cb0790f4303f57"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/firefox-support.txt",
+      "bytes": 30443,
+      "sha256": "e4dc75260eebb119cba4093e8c4b5e2e36c76dde1f6a6b1d9950663bc21303f1"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/guest-load.jsonl",
+      "bytes": 107953,
+      "sha256": "444e93534ad61e75bea2c3e5a3f2b97f337c1f3a7006c8e9ef5d7ad07a0e9ebf"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/input-injection.json",
+      "bytes": 713,
+      "sha256": "3d07a4ccd7197f110eb54ff89312882cf0c74564b096dd6062078c3e84ad13e2"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/screenshot-result.json",
+      "bytes": 279,
+      "sha256": "3afa5e68001a7602280094a5091d9689a467e84d27aebe3eb67422a311c93e36"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/server.log",
+      "bytes": 393,
+      "sha256": "ce1339282e5c7c1873cf39f363baeb09c645083fdd242b6afe45301af889afca"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/06-webgl/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser/context.json",
+      "bytes": 3473,
+      "sha256": "be5cd34130902eaad9bc7a40cd7389729f539c2ef7763140b56ef346e4195ebc"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/browser-exit.json",
+      "bytes": 73,
+      "sha256": "7571eec3b238b700adfa256ea30cf6a0cf44c0a3bbe6c7a29a7d61634838e011"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/context.json",
+      "bytes": 148798,
+      "sha256": "b52f81e3ff2e5038da0cbe4be392a4b364bf1755dcb1c005e43c64c869afa1ef"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/perf-record.log",
+      "bytes": 152,
+      "sha256": "d1f598ed4ecda065eeb71cf2fc43597849a9ca6855fe264f392e7d1b819ab330"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-20261211/perf-script.txt",
+      "bytes": 57424131,
+      "sha256": "6e93aec8d9c8b35f8d6f28f62084e292b4746e4df4cef0fdd801b54e2ad60965"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/browser.json",
+      "bytes": 263215,
+      "sha256": "8931d267d2472f7104aec2bdc91183ece21ef1bd9e6e226d448e62c57a952afd"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/browser.png",
+      "bytes": 226813,
+      "sha256": "3537f76659ceff7107cc85adf5a40d021561e3a936b4e71265785b14ba9e20ab"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/firefox-support.txt",
+      "bytes": 2,
+      "sha256": "75a11da44c802486bc6f65640aa48a730f0f684c5c07a42ba3cd1735eb3fb070"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/firefox.log",
+      "bytes": 1680,
+      "sha256": "b3d6246b392439e2c61cda5047a5741b12d5320ba2ab16b51d709df895be78c9"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/guest-load.jsonl",
+      "bytes": 117582,
+      "sha256": "367f70a68250f4d4c03c3279e9af6b50a499d1da2d89c6b3f5ea88c568fd4210"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/input-injection.json",
+      "bytes": 713,
+      "sha256": "b68e3b2c279adc8d6cc1301df573729e207d4d22716abd608d4f2d51278754b6"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/screenshot-result.json",
+      "bytes": 285,
+      "sha256": "b0bd09f29c942599f4aeb41e5a738b4d031eb17be4d2fd38104e8f5c914ff275"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/server.log",
+      "bytes": 399,
+      "sha256": "bbe43cdbecd595d2cfb5445e70c7df75dffc07879faf10ede70be34cd63a30da"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/01-mixed/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/browser.json",
+      "bytes": 307523,
+      "sha256": "0c7c430de7e5425e6aec780534a30b54469569c357b211c73bd27604ae23283e"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/browser.png",
+      "bytes": 47665,
+      "sha256": "b7721c970c15e67a7ae44cfdb815d67c6d98b30e16cb6538ed2a0209edf7f95d"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/firefox-support.txt",
+      "bytes": 29766,
+      "sha256": "c7847a2b2085dd2dc43e34ca4b14469ed047b8e9bcfac361bc11053ed4a0883a"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/firefox.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/guest-load.jsonl",
+      "bytes": 106274,
+      "sha256": "70a2af96843bac2cdcdb70cf9cb6f7876df901dcce55a8fab2d143cab52e6606"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/input-injection.json",
+      "bytes": 712,
+      "sha256": "11443a22b2ad6627691c33775f0ed56077b928aa48a9a22abae2e5cfa1050e1f"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/screen-result.json",
+      "bytes": 859,
+      "sha256": "ae6a66751f163322d814942e4e9a689b8a0240d9491939586b858f2728c4fc09"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/screenshot-result.json",
+      "bytes": 285,
+      "sha256": "a6ae0f4b7f3d9597c7536a555d9cfc42d945125ab594b36f63f3fa305eb0fc41"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/server.log",
+      "bytes": 399,
+      "sha256": "d25a6174c59c96eccbe3d675ddea66a09eb48875c1d0879d3c1abc483b00043e"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/02-webgl/support-commands.json",
+      "bytes": 538,
+      "sha256": "ac3fb9c76ff75176a2a4727946e505aaebe72b115ab9a2313f3468ec644e4dac"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser/context.json",
+      "bytes": 3481,
+      "sha256": "c85040edc29946ccc80522656f8e9fa0b8c040d07d9532f48be963b90b4f2df7"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/browser-exit.json",
+      "bytes": 73,
+      "sha256": "995316258f6ce14a8f0faa7d519f40874d944c9267747f3551da96a08ba0ce5b"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/context.json",
+      "bytes": 148798,
+      "sha256": "ef623f1f0b0891b7cdbebb0f71f61df7c567551d1599d3a254a75bb2f3eddf2f"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/perf-record.log",
+      "bytes": 160,
+      "sha256": "c9ff8cfbe6a3e5c6a30f02765052c85eab161307ebda8351ccd8331aa38b4f63"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/perf-script.txt",
+      "bytes": 81444841,
+      "sha256": "fce5cc898f104a02fac4a36ec9e173eb4d14a2dad60cfb0c0d257d0512ae6367"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/reims-p2-trace-20261211/perf.data",
+      "bytes": 76548114,
+      "sha256": "2d88018f14ee32c43fee98837df6ccd7df01912b4ef68969535bb882ca20739f"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/sampler.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/sampler.stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/p2-timestamp/serial.log",
+      "bytes": 340,
+      "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+    },
+    {
+      "path": ".debug/runs/python-server-final.log",
+      "bytes": 107,
+      "sha256": "18ded65051e7f25923db887c099b8291deda5ccc9cb8ed4bf20e42d5e540a53f"
+    },
+    {
+      "path": ".debug/runs/python-server-isolated.log",
+      "bytes": 103,
+      "sha256": "cff46dbc985d0c0081eedc2475a9e672aebbf6d1793f27c9754687b232c20c75"
+    },
+    {
+      "path": ".debug/runs/python-server-recheck.log",
+      "bytes": 1242,
+      "sha256": "cc83d009a32c16c5fd753ebd8cff5ef8ca66601ec884a670d66b520da578c650"
+    },
+    {
+      "path": ".debug/runs/server-exit-diagnosis/ready.json",
+      "bytes": 61,
+      "sha256": "56ac936b77c94902c328c47e5c393e01ba56b2c805cf0ac228bb062cc9388fcd"
+    },
+    {
+      "path": ".debug/runs/server-exit-diagnosis/result.json",
+      "bytes": 58,
+      "sha256": "994a6543eb2adcbe6229101515be0a8e917e1f164771e7f55e46c90c317b8779"
+    },
+    {
+      "path": ".debug/runs/server-exit-diagnosis/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/server-pipe-diagnosis/16460.json",
+      "bytes": 80,
+      "sha256": "d6f8e4f78a72299bcc94ee658bb1c29934318e1499cbdadb807192229dc16c60"
+    },
+    {
+      "path": ".debug/runs/server-pipe-diagnosis/17132.json",
+      "bytes": 376,
+      "sha256": "cc13afdf98765f7de3593d02223c251ac2d09bcfcfa2cf1f141033baabc6aacb"
+    },
+    {
+      "path": ".debug/runs/server-pipe-diagnosis/30712.json",
+      "bytes": 149,
+      "sha256": "f25a8e0ea30c914e3cd72893bdeda37da86e68adafda1f4f8a0aee1d685c202e"
+    },
+    {
+      "path": ".debug/runs/server-pipe-diagnosis/8532.json",
+      "bytes": 80,
+      "sha256": "d6f8e4f78a72299bcc94ee658bb1c29934318e1499cbdadb807192229dc16c60"
+    },
+    {
+      "path": ".debug/runs/server-pipe-diagnosis.log",
+      "bytes": 549,
+      "sha256": "c943abe93e048bc92e00c863bdf41bb070c5fefe6873aa75db63021372b31c6f"
+    },
+    {
+      "path": ".debug/runs/server-suite-diagnosis/test_normal_and_existing_file_protection.stderr",
+      "bytes": 290,
+      "sha256": "9ea5baed696ff8c147aa58851382d234478c5349f17a790a0f7395b8fc6fcf26"
+    },
+    {
+      "path": ".debug/runs/server-suite-diagnosis/test_result_is_complete_as_soon_as_visible.stderr",
+      "bytes": 68,
+      "sha256": "8c52f2d94fe239e047b043bd72d971c8a48c9a5e6b47ddb496a404b6fd52da98"
+    },
+    {
+      "path": ".debug/runs/server-suite-diagnosis/test_stalled_body_cannot_outlive_server.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/server-suite-diagnosis/test_stalled_headers_cannot_outlive_server.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".debug/runs/server-suite-diagnosis.log",
+      "bytes": 549,
+      "sha256": "d6418f556912259070a1994c5e72078063171e05dd2f54b92e683efe31f7fe4b"
+    },
+    {
+      "path": ".debug/runs/stage2-check-fullhost.log",
+      "bytes": 1022,
+      "sha256": "fec1fb6d6d8bbd82523d64081fd3379c93950825496f4ba93f34abdb34eb75c7"
+    },
+    {
+      "path": ".debug/runs/stage2-check.log",
+      "bytes": 1138,
+      "sha256": "2d63039726d5d0a7b8b8aae4f1abd0af9a9d2d2a7316643d4dcbf59f051375c8"
+    },
+    {
+      "path": ".debug/runs/stage2-final-check.log",
+      "bytes": 590,
+      "sha256": "8e532f986d0fdc1f4ebafc1896e7cd4fb4823e641f61ca307a294077c0ae3981"
+    },
+    {
+      "path": ".debug/runs/stage2-final-state.json",
+      "bytes": 2401,
+      "sha256": "4e63c1da29cddfc8c8fe90dad310292dd6b97ba8ec225f0b3865fb9e4bd6e5f2"
+    },
+    {
+      "path": ".debug/runs/stage2-soak-recheck.log",
+      "bytes": 755,
+      "sha256": "7b6bcddd80862fcc5a94533b3c777a7c5071ce51cc2d8e42927770fca5be7c73"
+    }
+  ],
+  "limitations": [
+    "ETW denied by host privilege; no SDL Present duration instrumentation",
+    "GNOME/XFCE current combined-runtime performance not rerun",
+    "NVIDIA D3D11 VA-API path not rerun; current combined VA-API is Intel",
+    "physical latency/high DPI/real GPU reset and long soak not completed"
+  ]
+}

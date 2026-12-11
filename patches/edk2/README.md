@@ -4,6 +4,8 @@
 它已在隔离固件、原系统盘、Windows WHPX 宿主上完成 NVIDIA/Intel 的 X11 和原生 Wayland
 渲染验证，仍是待集成的实验补丁。稳定安装、生产宿主和插件默认启动路径尚未替换。
 
+2026-12-11 后续：源码已加入显式 `firmware.gpuSharedBAR` 受控配置，保留原 CODE 身份和存量 VARS，只有最终 Venus 模式选择补丁 CODE。本机独立合并运行时已完成两次受控冷启动及原盘持久化复验；仍未部署稳定安装，P2 桌面长帧未修复。当前范围见[集成报告](../../docs/stage2-frame-pacing-2026-12-11.md)。
+
 适用版本固定为 WINQ-EMU QEMU `596dd7dd79870ff9eedc260cc7c800243da0ee16` 引用的
 EDK2 `4dfdca63a93497203f197ec98ba20e2327e4afe4`。
 `manifest.json` 记录补丁与五个目标文件应用前后的 SHA256。

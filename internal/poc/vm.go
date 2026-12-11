@@ -109,6 +109,9 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 	}
 	// A runtime, firmware template or ISO must never be managed VM output.
 	inputs := []string{c.QEMU, c.QEMUImg, c.DataDir, c.Firmware.Code, c.Firmware.Vars}
+	if c.Firmware.GPUSharedBAR != nil {
+		inputs = append(inputs, c.Firmware.GPUSharedBAR.Code)
+	}
 	if o.ISO != "" {
 		iso, err := regularAbsolute(o.ISO)
 		if err != nil {
@@ -167,6 +170,9 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 	// retaining q35's default PS/2 controller for firmware compatibility.
 	args = append(args, "-device", device, "-display", display, "-device", "qemu-xhci,id=xhci", "-device", "usb-tablet,bus=xhci.0", "-device", "usb-kbd,bus=xhci.0", "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0", "-monitor", "none", "-serial", "none")
 	p.QEMU = Command{Executable: c.QEMU, Args: args}
+	if err := applyGraphicsPlan(c, o, &p); err != nil {
+		return Plan{}, err
+	}
 	if o.Display != "none" && o.Scaling != "" {
 		p.QEMUEnv = []string{"SDL_RENDER_SCALE_QUALITY=" + o.Scaling}
 	}
@@ -174,6 +180,64 @@ func BuildPlan(c Config, o Options) (Plan, error) {
 		return Plan{}, err
 	}
 	return p, nil
+}
+
+const gpuCacheFWCfg = "name=opt/reims/virtio-gpu-shmem-cache,string=1"
+
+// Update only mode-dependent arguments after the host's final policy decision.
+// The locked plan's ISO/disk/identity validation is retained without hashing
+// installation media a second time or reinitializing writable firmware.
+func applyGraphicsPlan(c Config, o Options, p *Plan) error {
+	device, display := graphicsArguments(o)
+	code := c.Firmware.Code
+	usePatch := c.Firmware.GPUSharedBAR != nil && o.Mode == "venus"
+	if usePatch {
+		if c.Profile != "winq-emu-alpha10" || c.Version != "11.0.0" || c.Firmware.Layout != "split" {
+			return fmt.Errorf("gpuSharedBAR requires pinned WINQ Alpha10/11.0.0 split firmware")
+		}
+		code = c.Firmware.GPUSharedBAR.Code
+	}
+	if c.Firmware.Layout == "combined" {
+		code = filepath.Join(p.VMDir, "firmware.fd")
+	}
+	args := make([]string, 0, len(p.QEMU.Args)+2)
+	for i := 0; i < len(p.QEMU.Args); i++ {
+		arg := p.QEMU.Args[i]
+		if i+1 < len(p.QEMU.Args) {
+			value := p.QEMU.Args[i+1]
+			switch {
+			case arg == "-fw_cfg" && value == gpuCacheFWCfg:
+				i++
+				continue
+			case arg == "-device" && strings.HasPrefix(value, "virtio-vga"):
+				args = append(args, arg, device)
+				i++
+				continue
+			case arg == "-display":
+				args = append(args, arg, display)
+				i++
+				continue
+			case arg == "-blockdev":
+				var block struct {
+					Node string `json:"node-name"`
+				}
+				if err := json.Unmarshal([]byte(value), &block); err != nil {
+					return err
+				}
+				if block.Node == "fw0" {
+					args = append(args, blockArgs("fw0", "raw", code, c.Firmware.Layout == "split")...)
+					i++
+					continue
+				}
+			}
+		}
+		args = append(args, arg)
+	}
+	if usePatch {
+		args = append(args, "-fw_cfg", gpuCacheFWCfg)
+	}
+	p.QEMU.Args, p.Mode = args, o.Mode
+	return nil
 }
 
 func graphicsArguments(o Options) (device, display string) {
@@ -519,15 +583,8 @@ func launch(ctx context.Context, c Config, o Options, r Runner, out io.Writer, p
 		if o.Mode == "venus" && c.Profile != "winq-emu-alpha10" {
 			return logPath, fmt.Errorf("graphics policy selected unsupported Venus profile")
 		}
-		p.Mode = o.Mode
-		device, display := graphicsArguments(o)
-		for i := 0; i+1 < len(p.QEMU.Args); i++ {
-			if p.QEMU.Args[i] == "-device" && strings.HasPrefix(p.QEMU.Args[i+1], "virtio-vga") {
-				p.QEMU.Args[i+1] = device
-			}
-			if p.QEMU.Args[i] == "-display" {
-				p.QEMU.Args[i+1] = display
-			}
+		if err = applyGraphicsPlan(c, o, &p); err != nil {
+			return logPath, err
 		}
 	}
 	b, _ = json.MarshalIndent(p, "", "  ")

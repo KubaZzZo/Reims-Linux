@@ -32,6 +32,14 @@ type Firmware struct {
 	CodeSHA256 string `json:"codeSHA256"`
 	Vars       string `json:"vars,omitempty"`
 	VarsSHA256 string `json:"varsSHA256,omitempty"`
+	// Original CODE remains the VM identity and rollback path. The override is
+	// read-only and used only for explicit Venus launches on the pinned profile.
+	GPUSharedBAR *GPUSharedBARFirmware `json:"gpuSharedBAR,omitempty"`
+}
+
+type GPUSharedBARFirmware struct {
+	Code       string `json:"code"`
+	CodeSHA256 string `json:"codeSHA256"`
 }
 
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
@@ -80,6 +88,9 @@ func (c *Config) Validate() error {
 	if c.Firmware.Layout == "combined" && (c.Firmware.Vars != "" || c.Firmware.VarsSHA256 != "") {
 		return fmt.Errorf("combined 不接受独立 vars")
 	}
+	if c.Firmware.GPUSharedBAR != nil && (c.Profile != "winq-emu-alpha10" || c.Version != "11.0.0" || c.Firmware.Layout != "split") {
+		return fmt.Errorf("gpuSharedBAR requires pinned WINQ Alpha10/11.0.0 split firmware")
+	}
 	if c.DataDir != "" {
 		if !filepath.IsAbs(c.DataDir) {
 			return fmt.Errorf("dataDir 必须是绝对目录")
@@ -126,6 +137,27 @@ func (c *Config) Validate() error {
 				return fmt.Errorf("固件大小须为 4KiB 倍数且不超过 16MiB: %s", p)
 			}
 		}
+	}
+	if patch := c.Firmware.GPUSharedBAR; patch != nil {
+		p, err := regularAbsolute(patch.Code)
+		if err != nil {
+			return err
+		}
+		if err := verifyHash(p, patch.CodeSHA256); err != nil {
+			return err
+		}
+		original, err := os.Stat(c.Firmware.Code)
+		if err != nil {
+			return err
+		}
+		patched, err := os.Stat(p)
+		if err != nil {
+			return err
+		}
+		if patched.Size() != original.Size() || os.SameFile(original, patched) {
+			return fmt.Errorf("gpuSharedBAR CODE must be separate and match original CODE size")
+		}
+		patch.Code = p
 	}
 	return nil
 }

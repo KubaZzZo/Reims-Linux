@@ -1,0 +1,78 @@
+diff --git a/src/mesa/compat/c11/threads_win32.h b/src/mesa/compat/c11/threads_win32.h
+--- a/src/mesa/compat/c11/threads_win32.h
++++ b/src/mesa/compat/c11/threads_win32.h
+@@ -175,7 +175,7 @@
+     return 0;
+ }
+ 
+-static void impl_tss_dtor_invoke()
++static void impl_tss_dtor_invoke(void)
+ {
+     int i;
+     for (i = 0; i < EMULATED_THREADS_TSS_DTOR_SLOTNUM; i++) {
+diff --git a/src/meson.build b/src/meson.build
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -292,6 +292,7 @@
+    virglrenderer_sources,
+    include_directories: [inc_gallium, inc_configuration],
+    dependencies : [virgl_depends, libvirgl_dep, drm_uapi_dep],
++   vs_module_defs : with_host_windows ? 'probe-exports.def' : [],
+    version : binary_age.to_string() + '.'
+              + interface_age.to_string() + '.'
+              + revision.to_string(),
+diff --git a/src/probe-exports.def b/src/probe-exports.def
+new file mode 100644
+--- /dev/null
++++ b/src/probe-exports.def
+@@ -0,0 +1,50 @@
++EXPORTS
++    IID_IDXGIKeyedMutex DATA
++    IID_IDXGIResource1 DATA
++    virgl_renderer_attach_fence
++    virgl_renderer_cleanup
++    virgl_renderer_context_create
++    virgl_renderer_context_create_fence
++    virgl_renderer_context_create_with_flags
++    virgl_renderer_context_destroy
++    virgl_renderer_context_get_poll_fd
++    virgl_renderer_context_poll
++    virgl_renderer_create_fence
++    virgl_renderer_ctx_attach_resource
++    virgl_renderer_ctx_detach_resource
++    virgl_renderer_execute
++    virgl_renderer_export_fence
++    virgl_renderer_export_signalled_fence
++    virgl_renderer_fill_caps
++    virgl_renderer_force_ctx_0
++    virgl_renderer_get_cap_set
++    virgl_renderer_get_cursor_data
++    virgl_renderer_get_dev_fd
++    virgl_renderer_get_fd_for_texture
++    virgl_renderer_get_fd_for_texture2
++    virgl_renderer_get_fence_fd
++    virgl_renderer_get_poll_fd
++    virgl_renderer_get_rect
++    virgl_renderer_init
++    virgl_renderer_poll
++    virgl_renderer_reset
++    virgl_renderer_resource_attach_iov
++    virgl_renderer_resource_create
++    virgl_renderer_resource_create_blob
++    virgl_renderer_resource_detach_iov
++    virgl_renderer_resource_export_blob
++    virgl_renderer_resource_get_info
++    virgl_renderer_resource_get_info_ext
++    virgl_renderer_resource_get_map_info
++    virgl_renderer_resource_get_priv
++    virgl_renderer_resource_import_blob
++    virgl_renderer_resource_import_eglimage
++    virgl_renderer_resource_map
++    virgl_renderer_resource_map_fixed
++    virgl_renderer_resource_set_priv
++    virgl_renderer_resource_unmap
++    virgl_renderer_resource_unref
++    virgl_renderer_submit_cmd
++    virgl_renderer_submit_cmd2
++    virgl_renderer_transfer_read_iov
++    virgl_renderer_transfer_write_iov
