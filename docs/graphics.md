@@ -27,9 +27,23 @@ L3 新 VM 默认 `gpu=auto`。只有以下条件同时满足才选择 VirGL：
 
 `gpu=2d|virgl|venus` 始终保留用户显式选择。缺少设备声明或参数初始化失败会报错，不静默改成另一个显式模式。Venus 仅对 WINQ profile 提供 `virtio-vga-gl,blob=on,hostmem=4G,venus=on`，永不被自动选择。历史 PoC 已验证 RTX 4050 上特定 Wayland Vulkan 应用，但这不构成通用 Vulkan、各桌面环境或浏览器兼容性保证。
 
-当前 2026-12-10 Alpha10/QEMU 11.0.0、NVIDIA `31.0.15.3210`、Intel `31.0.101.3959` 的 X11 复测中，NVIDIA Venus 默认与 immediate present 对照均超时，未证实修复，明确排除在本轮支持保证之外。Intel Venus 的同一 180 帧应用在 NVIDIA 测试前后均完成，补有可见输出；这是特定设备/应用证据，不扩大为通用 Vulkan 保证。OpenGL/VirGL 的本轮渲染器为 Intel Iris Xe；NVIDIA 枚举和历史成功不能替代当前渲染通过。完整边界见[补充复测](graphics-acceptance.md#补充复测与重复性能对照)。
+2026-12-10 原固件下 NVIDIA Venus 的默认与 immediate present 超时已有后续根因：共享 GPU BAR 被 UC MTRR 覆盖。2026-12-11 固件补丁已在两卡 X11/Wayland 隔离验证，本轮受控合并运行时也完成 NVIDIA X11 可见画面和冷启动复验；稳定安装未替换。当前实际 OpenGL/浏览器渲染器仍为 Intel Iris Xe。特定应用与正确画面不等于通用 Vulkan 或流畅度保证，P2 长帧尚未修复，详见[最新诊断](stage2-frame-pacing-2026-12-11.md)。
 
 阶段 0 `reims-poc` 的 `auto` 仍为配置级预览策略，不执行 L3 的宿主设备检测；不要用它的预览结果推断 L3 最终模式。
+
+## 受控共享 BAR 固件
+
+可在固定 WINQ Alpha10/QEMU 11.0.0 的 split `firmware` 中显式增加 `gpuSharedBAR: {code, codeSHA256}`，参考[完整配置](../configs/winq-emu-cache.example.json)。`code`/`codeSHA256` 仍保存原固件 CODE，`vars` 仍是原模板身份。补丁 CODE 必须为另一个经过 SHA-256 校验、大小与原 CODE 相同的普通文件；不能放进 VM 数据目录。
+
+只有最终模式为 `venus` 时，计划才使用补丁 CODE 并发送 `opt/reims/virtio-gpu-shmem-cache=1`。VirGL、2D 和默认自动模式保留原 CODE；最终宿主策略由 Venus 切走时也撤销该开关。新字段不改变 `vm.json` 的原固件身份，不重建 VARS。停机后移除 `gpuSharedBAR` 即回到原 CODE；不覆盖 VM 的 `vars.fd`。配置缺字段时原行为保持，显式配置产物损坏会在启动前报错。
+
+补丁及边界见[EDK2 说明](../patches/edk2/README.md)。本轮用独立运行时和正常 PoC 预览生成计划，再由隔离补丁 Broker 启动同盘；生产常驻 L3 安装路径尚未部署验收。H.264 补丁、启用 Venus 的构建要求和当前 Intel VA-API 范围见[视频补丁说明](../patches/virglrenderer/README.md)。
+
+## 时间线与设备身份
+
+`stage2-clock.py` 在已认证 SSH 连接上采样宿客偏移区间，Windows 使用精确系统时间，保留原始交换、误差和总超时失败；采集前后都要校准并核对同一 boot ID。`stage2-fences.py` 按 vdev/vq/seqno 配对 guest 命令，再按 fence ID 关联带时间戳的 QEMU trace，保留未配对项、重复和丢失记录。宿主段包含渲染器、轮询及调度，不能解释成纯 GPU 时间。
+
+`vulkan-devices.py` 枚举 vendor/device/UUID、有效 LUID 和当前临时索引。选择时要求身份唯一，不按固定索引，也不合并相同 UUID 的条目。Mesa 25.2.8 Venus 用 vendor/device 合成 UUID 并清空 LUID，本机四个 Intel 条目因此无法在来宾中唯一选择，工具会拒绝并保存证据；NVIDIA 唯一身份可使用。`stage2-vulkan-visible.py` 仍核对 vkcube 自身的实际选卡输出，并要求人工核对截图。复制探针时须同时复制 `vulkan-devices.py`、`vulkan-probe.py` 和 `stage2-repeat.py`。
 
 ## 1080p、缩放与兼容
 
