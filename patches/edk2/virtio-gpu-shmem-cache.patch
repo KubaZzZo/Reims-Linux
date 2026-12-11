@@ -1,0 +1,268 @@
+diff --git a/OvmfPkg/QemuVideoDxe/Driver.c b/OvmfPkg/QemuVideoDxe/Driver.c
+--- a/OvmfPkg/QemuVideoDxe/Driver.c
++++ b/OvmfPkg/QemuVideoDxe/Driver.c
+@@ -466,6 +466,7 @@
+     goto UninstallGop;
+   }
+ 
++  QemuVideoConfigureSharedCache (Private->PciIo);
+   gBS->RestoreTPL (OldTpl);
+   return EFI_SUCCESS;
+ 
+diff --git a/OvmfPkg/QemuVideoDxe/Qemu.h b/OvmfPkg/QemuVideoDxe/Qemu.h
+--- a/OvmfPkg/QemuVideoDxe/Qemu.h
++++ b/OvmfPkg/QemuVideoDxe/Qemu.h
+@@ -32,6 +32,9 @@
+ 
+ #include <IndustryStandard/Pci.h>
+ #include <IndustryStandard/Acpi.h>
++
++VOID
++QemuVideoConfigureSharedCache (IN EFI_PCI_IO_PROTOCOL *PciIo);
+ 
+ //
+ // QEMU Video PCI Configuration Header values
+diff --git a/OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf b/OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf
+--- a/OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf
++++ b/OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf
+@@ -32,6 +32,8 @@
+   Gop.c
+   Initialize.c
+   Qemu.h
++  VirtioGpuShmem.c
++  VirtioGpuShmem.h
+ 
+ [Packages]
+   MdePkg/MdePkg.dec
+@@ -48,6 +50,7 @@
+   PcdLib
+   PciLib
+   PrintLib
++  QemuFwCfgLib
+   TimerLib
+   UefiBootServicesTableLib
+   UefiDriverEntryPoint
+diff --git a/OvmfPkg/QemuVideoDxe/VirtioGpuShmem.c b/OvmfPkg/QemuVideoDxe/VirtioGpuShmem.c
+new file mode 100644
+--- /dev/null
++++ b/OvmfPkg/QemuVideoDxe/VirtioGpuShmem.c
+@@ -0,0 +1,117 @@
++/** @file
++  Opt-in OVMF cache policy for the virtio GPU shared-memory aperture.
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++#include "Qemu.h"
++#include <Library/DxeServicesTableLib.h>
++#include <Library/QemuFwCfgLib.h>
++#include "VirtioGpuShmem.h"
++
++VOID
++QemuVideoConfigureSharedCache (IN EFI_PCI_IO_PROTOCOL *PciIo)
++{
++  EFI_STATUS                         Status;
++  EFI_STATUS                         RestoreStatus;
++  FIRMWARE_CONFIG_ITEM               Item;
++  UINTN                              Size;
++  UINT8                              Config[256];
++  UINT8                              Bar;
++  UINT64                             Base;
++  UINT64                             Length;
++  EFI_ACPI_ADDRESS_SPACE_DESCRIPTOR   *Resource;
++  EFI_GCD_MEMORY_SPACE_DESCRIPTOR     Gcd;
++  UINT64                             Attributes;
++  CONST CHAR8                        *Stage;
++  UINT8                              ResourceIndex;
++  BOOLEAN                            Found;
++
++  // Disabled unless the isolated launch explicitly opts in with string=1.
++  Status = QemuFwCfgFindFile ("opt/reims/virtio-gpu-shmem-cache", &Item, &Size);
++  if (EFI_ERROR (Status) || (Size != 1)) {
++    return;
++  }
++  QemuFwCfgSelectItem (Item);
++  if (QemuFwCfgRead8 () != '1') {
++    return;
++  }
++  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint8, 0, sizeof Config, Config);
++  if (!EFI_ERROR (Status)) {
++    Status = VirtioGpuFindSharedBar (Config, &Bar, &Base, &Length);
++  }
++  if (EFI_ERROR (Status)) {
++    DEBUG ((DEBUG_INFO, "ReimsGpuCache: no eligible shared BAR: %r\n", Status));
++    return;
++  }
++
++  Resource = NULL;
++  Stage = "get-bar";
++  Found = FALSE;
++  // PciBusDxe packs 64-bit BARs into one PciBar[] entry. Match the
++  // independently parsed PCI capability to an exact resource descriptor.
++  for (ResourceIndex = 0; ResourceIndex < 6; ResourceIndex++) {
++    Resource = NULL;
++    Status = PciIo->GetBarAttributes (PciIo, ResourceIndex, NULL, (VOID **)&Resource);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_INFO, "ReimsGpuCache: resource index=%u status=%r\n", ResourceIndex, Status));
++      continue;
++    }
++    if (Resource == NULL) {
++      continue;
++    }
++    DEBUG ((DEBUG_INFO, "ReimsGpuCache: resource index=%u desc=%x type=%x base=%Lx len=%Lx translation=%Lx\n",
++      ResourceIndex, Resource->Desc, Resource->ResType, Resource->AddrRangeMin, Resource->AddrLen, Resource->AddrTranslationOffset));
++    if ((Resource->Desc == ACPI_ADDRESS_SPACE_DESCRIPTOR) &&
++        (Resource->Len == sizeof (*Resource) - 3) &&
++        (Resource->ResType == ACPI_ADDRESS_SPACE_TYPE_MEM) &&
++        (Resource->SpecificFlag == EFI_ACPI_MEMORY_RESOURCE_SPECIFIC_FLAG_CACHEABLE_PREFETCHABLE) &&
++        (Resource->AddrRangeMin == Base) && (Resource->AddrLen == Length) &&
++        (Resource->AddrTranslationOffset == 0))
++    {
++      Found = TRUE;
++      break;
++    }
++    FreePool (Resource);
++    Resource = NULL;
++  }
++  if (!Found) {
++    Status = EFI_UNSUPPORTED;
++    goto Report;
++  }
++  FreePool (Resource);
++  Stage = "get-gcd";
++  Status = gDS->GetMemorySpaceDescriptor (Base, &Gcd);
++  if (EFI_ERROR (Status)) {
++    goto Report;
++  }
++  DEBUG ((DEBUG_INFO, "ReimsGpuCache: GCD type=%u base=%Lx len=%Lx capabilities=%Lx attributes=%Lx\n",
++    Gcd.GcdMemoryType, Gcd.BaseAddress, Gcd.Length, Gcd.Capabilities, Gcd.Attributes));
++  Stage = "validate-gcd";
++  if ((Gcd.GcdMemoryType != EfiGcdMemoryTypeMemoryMappedIo) ||
++      (Gcd.BaseAddress > Base) || (Gcd.Length > MAX_UINT64 - Gcd.BaseAddress) ||
++      (Base + Length > Gcd.BaseAddress + Gcd.Length))
++  {
++    Status = EFI_UNSUPPORTED;
++    goto Report;
++  }
++  Attributes = (Gcd.Attributes & ~EFI_CACHE_ATTRIBUTE_MASK) | EFI_MEMORY_WB;
++  Stage = "set-capabilities";
++  Status = gDS->SetMemorySpaceCapabilities (Base, Length, Gcd.Capabilities | EFI_MEMORY_WB);
++  if (EFI_ERROR (Status)) {
++    goto Report;
++  }
++  Stage = "set-attributes";
++  Status = gDS->SetMemorySpaceAttributes (Base, Length, Attributes);
++  if (EFI_ERROR (Status)) {
++    // CpuDxe can update MTRRs before its page-table operation fails.
++    // Restore CPU attributes before removing the temporary WB capability.
++    RestoreStatus = gDS->SetMemorySpaceAttributes (Base, Length, Gcd.Attributes);
++    DEBUG ((DEBUG_ERROR, "ReimsGpuCache: restore attributes status=%r\n", RestoreStatus));
++    if (!EFI_ERROR (RestoreStatus)) {
++      RestoreStatus = gDS->SetMemorySpaceCapabilities (Base, Length, Gcd.Capabilities);
++      DEBUG ((DEBUG_ERROR, "ReimsGpuCache: restore capabilities status=%r\n", RestoreStatus));
++    }
++  }
++Report:
++  DEBUG ((DEBUG_INFO, "ReimsGpuCache: BAR%u base=0x%Lx length=0x%Lx stage=%a WB status=%r\n",
++    Bar, Base, Length, Stage, Status));
++}
+diff --git a/OvmfPkg/QemuVideoDxe/VirtioGpuShmem.h b/OvmfPkg/QemuVideoDxe/VirtioGpuShmem.h
+new file mode 100644
+--- /dev/null
++++ b/OvmfPkg/QemuVideoDxe/VirtioGpuShmem.h
+@@ -0,0 +1,97 @@
++/** @file
++  Validate the host-visible shared-memory BAR of a modern virtio VGA device.
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++#ifndef VIRTIO_GPU_SHMEM_H_
++#define VIRTIO_GPU_SHMEM_H_
++
++STATIC UINT32
++VirtioGpuReadLe32 (IN CONST UINT8 *Bytes)
++{
++  return (UINT32)Bytes[0] | ((UINT32)Bytes[1] << 8) |
++         ((UINT32)Bytes[2] << 16) | ((UINT32)Bytes[3] << 24);
++}
++
++// Read-only parsing: no BAR sizing writes and no fixed guest physical address.
++STATIC EFI_STATUS
++VirtioGpuFindSharedBar (
++  IN CONST UINT8 *Config,
++  OUT UINT8     *SharedBar,
++  OUT UINT64    *SharedBase,
++  OUT UINT64    *SharedLength
++  )
++{
++  UINT8   Seen[256] = { 0 };
++  UINTN   Position;
++  UINTN   Count;
++  UINTN   Index;
++  UINT8   Bar;
++  UINT32  Low;
++  UINT64  Base;
++  UINT64  Length;
++  UINT64  Offset;
++
++  if ((Config[0] != 0xF4) || (Config[1] != 0x1A) ||
++      (Config[2] != 0x50) || (Config[3] != 0x10) ||
++      (Config[0x0B] != 3) || (Config[0x0A] != 0) ||
++      ((Config[0x0E] & 0x7F) != 0) || ((Config[6] & 0x10) == 0))
++  {
++    return EFI_UNSUPPORTED;
++  }
++
++  Count = 0;
++  Position = Config[0x34];
++  while (Position != 0) {
++    if ((Position < 0x40) || (Position > 0xFC) ||
++        ((Position & 3) != 0) || Seen[Position])
++    {
++      return EFI_COMPROMISED_DATA;
++    }
++    Seen[Position] = 1;
++    if ((Config[Position] == 9) && (Config[Position + 3] == 8)) {
++      if ((Position > 256 - 24) || (Config[Position + 2] != 24) ||
++          (Config[Position + 5] != 1) || (++Count != 1))
++      {
++        return EFI_COMPROMISED_DATA;
++      }
++      Bar = Config[Position + 4];
++      if (Bar > 4) {
++        return EFI_UNSUPPORTED;
++      }
++      // Reject an index that points into the upper half of a preceding
++      // 64-bit BAR, even if those address bits resemble BAR flag bits.
++      for (Index = 0; Index < Bar; Index++) {
++        Low = VirtioGpuReadLe32 (Config + 0x10 + Index * 4);
++        if ((Low & 7) == 4) {
++          Index++;
++          if (Index == Bar) {
++            return EFI_UNSUPPORTED;
++          }
++        }
++      }
++      Low = VirtioGpuReadLe32 (Config + 0x10 + Bar * 4);
++      // Require a 64-bit prefetchable memory BAR, never device registers.
++      if ((Low & 0xF) != 0xC) {
++        return EFI_UNSUPPORTED;
++      }
++      Base = (UINT64)(Low & ~0xFU) |
++             ((UINT64)VirtioGpuReadLe32 (Config + 0x14 + Bar * 4) << 32);
++      Offset = (UINT64)VirtioGpuReadLe32 (Config + Position + 8) |
++               ((UINT64)VirtioGpuReadLe32 (Config + Position + 16) << 32);
++      Length = (UINT64)VirtioGpuReadLe32 (Config + Position + 12) |
++               ((UINT64)VirtioGpuReadLe32 (Config + Position + 20) << 32);
++      if ((Offset != 0) || (Base < 0x100000000ULL) ||
++          (Length < 0x10000000ULL) || (Length > MAX_UINT64 - Base) ||
++          ((Length & (Length - 1)) != 0) || ((Base & (Length - 1)) != 0))
++      {
++        return EFI_UNSUPPORTED;
++      }
++      *SharedBar = Bar;
++      *SharedBase = Base;
++      *SharedLength = Length;
++    }
++    Position = Config[Position + 1];
++  }
++  return Count == 1 ? EFI_SUCCESS : EFI_NOT_FOUND;
++}
++#endif

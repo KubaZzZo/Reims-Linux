@@ -1,0 +1,2250 @@
+{
+  "created_utc": "2026-12-11T10:24:56.643988+00:00",
+  "scope": "isolated firmware persistent cache fix; not deployed; not P2 desktop performance acceptance",
+  "source_manifest": {
+    "edk2_commit": "4dfdca63a93497203f197ec98ba20e2327e4afe4",
+    "winq_qemu_commit": "596dd7dd79870ff9eedc260cc7c800243da0ee16",
+    "patch_sha256": "7a500f2f9c8f691f7aa3d7bd564b96f6e61f1baebe4b938cbf499f25a453afd9",
+    "files": [
+      {
+        "path": "OvmfPkg/QemuVideoDxe/Driver.c",
+        "before_sha256": "59f5e387453599f1ac742a92656d03d767029f9f25f654b88cb7c505c2b32036",
+        "after_sha256": "57647245d5a7c1b180865c5f37edab234f5333ca9809a9671abf8256e69f2213"
+      },
+      {
+        "path": "OvmfPkg/QemuVideoDxe/Qemu.h",
+        "before_sha256": "66c966aa3b028e2a246ea0a922d0eee5f8abaf32dc26f7362a56d3afa008d57c",
+        "after_sha256": "0b55f0acc3e93c704d40f74ddabb95d8938a4cd48ec4cdbefa4c2c58e33b2626"
+      },
+      {
+        "path": "OvmfPkg/QemuVideoDxe/QemuVideoDxe.inf",
+        "before_sha256": "4107f105a4eb270ba1a42d28b56809f4e31f220c8c5fff94bf1b45ef988c007d",
+        "after_sha256": "4da2abb4264bb800c22766ab95e7fdde45fbc8421fa2d9dc4e12e7c56cbc699b"
+      },
+      {
+        "path": "OvmfPkg/QemuVideoDxe/VirtioGpuShmem.c",
+        "before_sha256": null,
+        "after_sha256": "640bc1ed006a172f52f4d6493e1120abc3fa9c0090ba9c53d435c844be179260"
+      },
+      {
+        "path": "OvmfPkg/QemuVideoDxe/VirtioGpuShmem.h",
+        "before_sha256": null,
+        "after_sha256": "8aab7473ebf0938996a8d193ac427080d2816386606870f38895873871a58e68"
+      }
+    ]
+  },
+  "build_configuration": "X64 GCC5 DEBUG FD_SIZE_4MB",
+  "boots": [
+    {
+      "label": "firmware-cache-off",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-cache-off/preflight.json",
+          "bytes": 392,
+          "sha256": "ff376ddee339385502dbc2aade5f302cf10117f02c73c8aa15a35fb26e88935a"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/process.json",
+          "bytes": 193,
+          "sha256": "3108872be21d252e2c4d52b34b9f4f128178c16058636459a38a9adbcee9bf29"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/launch.json",
+          "bytes": 1663,
+          "sha256": "27031585562b686bde8c8d79444d0f40352ba55951b30ef35b62e046f3c83532"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/firmware-debug.log",
+          "bytes": 132135,
+          "sha256": "fe4f8c4921d5b502246535e2cd158b30a45fdb161380def24c047fa8c9d50f8e"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2529020100/launch.json",
+          "bytes": 500,
+          "sha256": "b0d1a8d6fac3006ad4f4374de2eeefbacdbcd34dcfc0ea35b897a264ab48fa56"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2529020100/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2529020100/stderr.log",
+          "bytes": 369,
+          "sha256": "8546f66c28295f5d5ce4c9b1e0dcd8290d2f1228289589c10b8da106ad762f1f"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2529020100/exit.json",
+          "bytes": 72,
+          "sha256": "d741f1bfcd2d2b944fcaea57df0f3e681d0df0804de5f2c3a940769d0755a6bf"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 54372,
+        "utc": "2026-12-11T04:07:01.3459666Z"
+      }
+    },
+    {
+      "label": "firmware-cache-on",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-cache-on/preflight.json",
+          "bytes": 392,
+          "sha256": "db663333587c9e62c25b449624f777b9f0b31af5ee497e1d39bc4b5ba26208c4"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/process.json",
+          "bytes": 191,
+          "sha256": "cbf3df06d6f37adc2fcff7ed5ca70803c88fd96b59c0a25002a5847146ffa705"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/launch.json",
+          "bytes": 1660,
+          "sha256": "32763ac93c58b30aae3593c283fd45898da7f2e254ef80864533e6421e7256e6"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/firmware-debug.log",
+          "bytes": 132214,
+          "sha256": "4bf084126e72b8e2341a36ae202b129227283efd3be9c9da32e04253926f688f"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "f708edbb256214285922ac269f02f2c3904192816e5fd224ec5cfac5286368a1"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-407359531/launch.json",
+          "bytes": 500,
+          "sha256": "cb3cf857591aea0216d69143e3945de0a0660bbd58f9bfe2739a69d46feb4bc8"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-407359531/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-407359531/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-407359531/exit.json",
+          "bytes": 72,
+          "sha256": "18b53dd627e2d4cd6ce2234cca65183109f7bd31a79fe644d7087cc2777341e5"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 43968,
+        "utc": "2026-12-11T04:29:12.5809809Z"
+      }
+    },
+    {
+      "label": "firmware-cache-wayland-diag",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/preflight.json",
+          "bytes": 392,
+          "sha256": "f2346012146d531c2adaaf0b6181199ce07d76f9a18ff3cc7aac60b589b00b47"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/process.json",
+          "bytes": 202,
+          "sha256": "a06d4ee38626b26cd6cd1c70ea27179e4f9bdaf57edf3da6411d5d9db53ee245"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/launch.json",
+          "bytes": 1690,
+          "sha256": "70aae5afee339fa519df52447d1969c75e33dfeb508da1417d7270798e1c9a1f"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/firmware-debug.log",
+          "bytes": 132228,
+          "sha256": "fed4d064a715c729296c6e374c7bedcb3281a6eb2fe14c42b041d1f6c581d23b"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "f7a7725eb6c7b2690c2cabeffd5dd24c0119070fe9f084214aae27fcd9bf5856"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3450438082/launch.json",
+          "bytes": 500,
+          "sha256": "d16ac1af8eb3f5b1c22d2a0e21b6690e2ddc2bfbad0b58f49561c3b02e5eca1d"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3450438082/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3450438082/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3450438082/exit.json",
+          "bytes": 72,
+          "sha256": "9a5effe9d48c99473c02277815c75606638f8e94c9089550044d1c63b993aa09"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 52688,
+        "utc": "2026-12-11T04:47:37.5362462Z"
+      }
+    },
+    {
+      "label": "firmware-cache-resource-match",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/preflight.json",
+          "bytes": 392,
+          "sha256": "a5ec436885ea2659ed58ab76542a164f968fc86124afc0be6c498f53f3b988a4"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/process.json",
+          "bytes": 202,
+          "sha256": "e02d6ac942b876dd5de1ffa0707b7ce053933bb9262b5b82875021cfe379283b"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/launch.json",
+          "bytes": 1696,
+          "sha256": "5bb2645de0a4e852c450595b19f2784e8f279381df93b3bfde82ba6d3ef0ce2c"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/firmware-debug.log",
+          "bytes": 132848,
+          "sha256": "7c1243712cefea9cfdaacabd8765cc3e58f8d7cdec1f9c82e510baa9b4fd2b92"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "c10525e1773a7cd9c492bb842ce302467f4f5d20d0e93dadd8550baf145a6590"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-48326972/launch.json",
+          "bytes": 499,
+          "sha256": "e32ff9905197ca8409c25d1d27a884049811bf268d1838e2ba7c3cdc00659c5f"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-48326972/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-48326972/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-resource-match/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-48326972/exit.json",
+          "bytes": 72,
+          "sha256": "c156c77e813f62b6a194d47843d15e401a0436e34a7654448bd9f32289291bff"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 34044,
+        "utc": "2026-12-11T04:52:07.1012506Z"
+      }
+    },
+    {
+      "label": "firmware-cache-x11-cold1",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/preflight.json",
+          "bytes": 392,
+          "sha256": "adec1632191f58e2172ea354b74ffa704d5b87e512d3d8d200dac839e0e6180d"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/process.json",
+          "bytes": 198,
+          "sha256": "08c61f7616916b2880c7967c8d5e96d7d821ec15935da2b1ea7c840b1205096c"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/launch.json",
+          "bytes": 1681,
+          "sha256": "a593ef4e7ea0fe897035765109fd76d018771fa996bb4db606e8b2c14abea3aa"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/firmware-debug.log",
+          "bytes": 132848,
+          "sha256": "94b5ad7c2dbc2c838d60d77bceac186855f756a8ba3e728fe5b8070cad5625e7"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "c10525e1773a7cd9c492bb842ce302467f4f5d20d0e93dadd8550baf145a6590"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2900831700/launch.json",
+          "bytes": 500,
+          "sha256": "1435a57539a2322bd491dc7f0667cc8bceb59114a5f06652d88186a573673b91"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2900831700/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2900831700/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-x11-cold1/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-2900831700/exit.json",
+          "bytes": 72,
+          "sha256": "c51409c620c58e6486b38d36104e26b2cc57f42ccef26f60fc1efa83f823a5b2"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 37292,
+        "utc": "2026-12-11T04:57:26.1228732Z"
+      }
+    },
+    {
+      "label": "firmware-final-off",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-final-off/preflight.json",
+          "bytes": 392,
+          "sha256": "bc6f4938f3a9c8473c7b3739fd7a9192eda2e4c1ae96eb7fbf7b8f855a50b6bd"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/process.json",
+          "bytes": 193,
+          "sha256": "16998f628197355bdceee6acee6ee38a008389e14301adbf9ecfb6dc63f4fbf5"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/launch.json",
+          "bytes": 1663,
+          "sha256": "0ef234fd1b1a2732805bc3ce81b811dc770fcbc02586d9479ba12bbd7de162ed"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/firmware-debug.log",
+          "bytes": 132135,
+          "sha256": "cc93d340d8dbdbe2e59ddaa6e98c968baa802e490a9283e4d2f45d28b6a44175"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3935991106/launch.json",
+          "bytes": 500,
+          "sha256": "c408b74afa0355afbcbeed24145b88639f2bff6158f9772e900fa6f341ed6a08"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3935991106/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3935991106/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3935991106/exit.json",
+          "bytes": 72,
+          "sha256": "2673c1dd0f68a93393af7e95510c379c6a792d5574a85639a88bf9ab445bc7ee"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 37908,
+        "utc": "2026-12-11T05:08:07.1702632Z"
+      }
+    },
+    {
+      "label": "firmware-final-on",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-final-on/preflight.json",
+          "bytes": 392,
+          "sha256": "f82ff1a1b822220775e9b3073ace6a302ee2a4e436741b38cac8967d76640893"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/process.json",
+          "bytes": 192,
+          "sha256": "ea4cee365883a0a5c6e2b576189d68b56bd0028eedfef84f6745210a93fba4f9"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/launch.json",
+          "bytes": 1660,
+          "sha256": "befcc40e8df2c24b37d517938110f5786fca57635111f00c9fddbf22d8d5d397"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/firmware-debug.log",
+          "bytes": 132765,
+          "sha256": "26bf688d34847cc1028297198d18564d4fd95e4ca0f47fee20b3b2470f832f8f"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3225045089/launch.json",
+          "bytes": 499,
+          "sha256": "9bda34bdea6be5a1ec57b0ae89e7865ecd405d919626e0d6110f3ba75eceea1c"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3225045089/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3225045089/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3225045089/exit.json",
+          "bytes": 72,
+          "sha256": "72ec2ea280c68c3787e8447930d1782aec5e60f3c25853f76005295f76875ef6"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 24120,
+        "utc": "2026-12-11T05:12:41.6294898Z"
+      }
+    },
+    {
+      "label": "firmware-final-wayland",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-final-wayland/preflight.json",
+          "bytes": 392,
+          "sha256": "d6e32862cdd4739fc1132304a41932656e985f4e2c2221af9c656b2278aa72ed"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/process.json",
+          "bytes": 197,
+          "sha256": "e8e78a241af1285a8aa43d3b65d8398c135462c5aff5189b9751e5f1acbe5c61"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/launch.json",
+          "bytes": 1675,
+          "sha256": "2a0a5761fcbee88f0a2fe08cc1368e86b52fba19b2008ae9ce1b8fba8a512bce"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/firmware-debug.log",
+          "bytes": 132765,
+          "sha256": "35d0748d8a91ce50c95270b2232a403d0c65ef0ed1a60e2bae1b3ddaab62aaeb"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3187628422/launch.json",
+          "bytes": 500,
+          "sha256": "afca4ca2f9a9fbb87dc968b0b63c2f5f93286a1a1dd0933e8ca76b386ec1d91c"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3187628422/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3187628422/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3187628422/exit.json",
+          "bytes": 72,
+          "sha256": "5ab937384f9ba749c6764b07a9d6f81add4954960e1766a9f97d1a0d5ac77c58"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 48040,
+        "utc": "2026-12-11T05:19:16.1434771Z"
+      }
+    },
+    {
+      "label": "firmware-visible-x11",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-visible-x11/preflight.json",
+          "bytes": 392,
+          "sha256": "98db664e76e0632bbf7cb077b52a176ce389d87c48d398258029d80d55787f05"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-x11/process.json",
+          "bytes": 195,
+          "sha256": "4d0a0f5bad6cdfe74b7acd008a8f257135817f16e5e5bbe7f702b8c9d6cf2f79"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-x11/launch.json",
+          "bytes": 1669,
+          "sha256": "d86dd2c3aad4707370dcb1a259d5e4f39ee5a6aeec8cc1d3180b3a35b5af912a"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-x11/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-x11/firmware-debug.log",
+          "bytes": 132765,
+          "sha256": "c7fcc77e0ec689ce9cceb35b25e8ec9ffdb86d42dfa678a56043c79e43c94aeb"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-x11/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3596794320/launch.json",
+          "bytes": 500,
+          "sha256": "be34b1727a24725426151579002f3190bfdc8f0289ab81880f60982a542a8352"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-x11/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3596794320/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-x11/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3596794320/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        }
+      ],
+      "exit": null,
+      "limitation": "Process absent after user interruption; Broker exit metadata missing; not counted as normal shutdown"
+    },
+    {
+      "label": "firmware-visible-final-wayland",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/preflight.json",
+          "bytes": 392,
+          "sha256": "6c5f62df5d93d393e6054db45a58002aae96fddc8d1fead2542589d8a04ab06a"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/process.json",
+          "bytes": 205,
+          "sha256": "f2bb271104177322ce4df3ee4d798264098bcba31b17fc9ced339b677bd9b29a"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/launch.json",
+          "bytes": 1699,
+          "sha256": "9541101028f26bd31254c879419e8604f7aae234f08257f760f7f6d569025b6b"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/firmware-debug.log",
+          "bytes": 132765,
+          "sha256": "8aa4ef15325c3660b411f4572cfdb6673389152009b3a120e6119992edf94c00"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4126402799/launch.json",
+          "bytes": 500,
+          "sha256": "b491079a1a212e4db60fd04c8ed3a10e860346feff8b99fcfe24be5e105b960a"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4126402799/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4126402799/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-4126402799/exit.json",
+          "bytes": 72,
+          "sha256": "f40cfb6df1c1967d07383878ba66351c481354e05bfe3b756d79edeb2ff68e76"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 17936,
+        "utc": "2026-12-11T08:40:00.8332984Z"
+      }
+    },
+    {
+      "label": "firmware-visible-final-wayland-boot2",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/preflight.json",
+          "bytes": 392,
+          "sha256": "c99c5723d78890ddaecea0efaf6462b96a9a2808a932eda6d9c035a72b4cbfc9"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/process.json",
+          "bytes": 210,
+          "sha256": "b8cbef3cad3922d2e920fd92917196ecaa403a1dbb0aaae8e977f68a858722a8"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/launch.json",
+          "bytes": 1717,
+          "sha256": "9c561a1eabfb3d75145d19c48dc32ebf0b71d6843de337b9c2bcb8887a74efa6"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/firmware-debug.log",
+          "bytes": 132765,
+          "sha256": "6e32e32be322f08c633429cbdb70362fba4b12aa64759647ef7fb012bca04a98"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-870982286/launch.json",
+          "bytes": 500,
+          "sha256": "bc0c597b0971669b62396879dd514c64da1aa521ea4bb4f282ac8ce7feef75f0"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-870982286/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-870982286/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland-boot2/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-870982286/exit.json",
+          "bytes": 72,
+          "sha256": "f6a938e2e8bd4925c30ae139f8542278f525bbac22d9da9b89c8f4d086c3719c"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 14748,
+        "utc": "2026-12-11T08:48:07.1402244Z"
+      }
+    },
+    {
+      "label": "firmware-visible-native-final",
+      "artifacts": [
+        {
+          "path": ".debug/runs/firmware-visible-native-final/preflight.json",
+          "bytes": 392,
+          "sha256": "4cc29dbbbc93774feb1696a3fa60cf1bb63c5e63fde68f270ef1a716433d0951"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/process.json",
+          "bytes": 204,
+          "sha256": "d1d0c871d4c7233909ceb705e35576c56f56ebd4efda0581b6128a6758863ad8"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/launch.json",
+          "bytes": 1696,
+          "sha256": "2264c5fbf8912fd2176bcbe6eba9f91cd2bb1fae1e8469d57e74769b11e0f7ba"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/serial.log",
+          "bytes": 340,
+          "sha256": "c28892f9431fe6262f7324b12d6b8a74ee5bb897725c15da2e30bc0b4df264d4"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/firmware-debug.log",
+          "bytes": 132765,
+          "sha256": "be4e108150879764bbeb6ac5594a8f3ac42594f486fd5e3fc4e23c5dd8fb3120"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/OVMF-used.fd",
+          "bytes": 3653632,
+          "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3965532704/launch.json",
+          "bytes": 500,
+          "sha256": "3dfd8c56898fd08141b27d23f048c699833ee1b6d0cc8673c6b1d8dea6ad445d"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3965532704/stdout.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3965532704/stderr.log",
+          "bytes": 215,
+          "sha256": "b9f2bde90f417f133d037a4b26bbe4828af3a1caf43885501538a5308d9f23fb"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/host/plugins/logs/vm-20d6567c1be65d952ab51eeee430656f/launch-3965532704/exit.json",
+          "bytes": 72,
+          "sha256": "f39530b38efe3cfe640e511ed457541bb5dd2473c01dccedb7120a3446c76b69"
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "pid": 14032,
+        "utc": "2026-12-11T09:15:15.9399137Z"
+      }
+    }
+  ],
+  "workloads": [
+    {
+      "label": "native_wayland_original",
+      "boot_id": "b1f2cb20-1c2c-4a7e-b970-f696a4cb3671",
+      "results": [
+        {
+          "label": "intel-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2599,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.487137620999988,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/original/intel-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "intel-2",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2613,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.7245872349999445,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/original/intel-2.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "intel-3",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2627,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.7631612210000185,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/original/intel-3.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "nvidia-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2636,
+          "exit": -15,
+          "timeout": true,
+          "seconds": 25.018795868000097,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/original/nvidia-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        }
+      ],
+      "context": {
+        "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/original/context.json",
+        "bytes": 6185,
+        "sha256": "639f9215fcf53bca1fd24814fe38f1c9e6b1343f1b9f898993f5aabc435444ef"
+      },
+      "raw": [
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/original/intel-1.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/original/intel-2.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/original/intel-3.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/original/nvidia-1.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        }
+      ],
+      "results_file": {
+        "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/original/results.json",
+        "bytes": 2632,
+        "sha256": "270f1285e452012a592efd497f14e069452691f153e2de51d8bde702ab7236af"
+      }
+    },
+    {
+      "label": "native_wayland_temporary_guest_cache",
+      "boot_id": "b1f2cb20-1c2c-4a7e-b970-f696a4cb3671",
+      "results": [
+        {
+          "label": "intel-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2863,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.5970233700001017,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/temporary-cache/intel-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "intel-2",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2877,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.3903636349999715,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/temporary-cache/intel-2.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "intel-3",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2889,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.7895332489999873,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/temporary-cache/intel-3.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "nvidia-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2900,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.5628671580000173,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/temporary-cache/nvidia-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "nvidia-2",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2914,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.541261719999966,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/temporary-cache/nvidia-2.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "nvidia-3",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2925,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.596465319999993,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/temporary-cache/nvidia-3.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        }
+      ],
+      "context": {
+        "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/context.json",
+        "bytes": 6332,
+        "sha256": "91516ebc64100b0569abe031266e70489847bd7959607c4dfad2e1a8d3890ad5"
+      },
+      "raw": [
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/intel-1.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/intel-2.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/intel-3.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/nvidia-1.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/nvidia-2.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        },
+        {
+          "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/nvidia-3.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        }
+      ],
+      "results_file": {
+        "path": ".debug/runs/firmware-cache-wayland-diag/reims-native-wayland/temporary-cache/results.json",
+        "bytes": 3996,
+        "sha256": "1bee5d9bc3405d00f9b0a0eb9c403e5ca36f1e1fb3b84529e2f28d9683ac3a25"
+      }
+    },
+    {
+      "label": "final_firmware_disabled_x11",
+      "boot_id": "62d21ac9-c5cf-48c2-9e9d-3bf49cc374ee",
+      "results": [
+        {
+          "label": "nvidia-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "exit": -15,
+          "timeout": true,
+          "seconds": 25.21592326999999,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "windows": {
+            "command": [
+              "xdotool",
+              "search",
+              "--onlyvisible",
+              "--name",
+              "^vkcube$"
+            ],
+            "code": 1,
+            "stdout": "",
+            "stderr": ""
+          },
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-final-off-clean/nvidia-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": "** Message: 05:05:36.612: Unable to use GNOME Shell's builtin screenshot interface, resorting to fallback X11.\n"
+          }
+        },
+        {
+          "label": "intel-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "exit": 0,
+          "timeout": false,
+          "seconds": 4.489384885999982,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "windows": {
+            "command": [
+              "xdotool",
+              "search",
+              "--onlyvisible",
+              "--name",
+              "^vkcube$"
+            ],
+            "code": 1,
+            "stdout": "",
+            "stderr": ""
+          },
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-final-off-clean/intel-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": "** Message: 05:06:00.810: Unable to use GNOME Shell's builtin screenshot interface, resorting to fallback X11.\n"
+          }
+        }
+      ],
+      "context": {
+        "path": ".debug/runs/firmware-final-off/reims-final-off-clean/context.json",
+        "bytes": 5827,
+        "sha256": "cbd154470628e19eefc26769a0a46e7ed840f99d92b6d1ea3140781b9055046a"
+      },
+      "raw": [
+        {
+          "path": ".debug/runs/firmware-final-off/reims-final-off-clean/intel-1.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-final-off/reims-final-off-clean/nvidia-1.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        }
+      ],
+      "results_file": {
+        "path": ".debug/runs/firmware-final-off/reims-final-off-clean/results.json",
+        "bytes": 1891,
+        "sha256": "776e0056e94a450caf1dc07915dc8da0b06a8e37781164b3d8b6fb7e5e4f8bd2"
+      }
+    },
+    {
+      "label": "final_firmware_enabled_x11",
+      "boot_id": "2da2ba82-5cb8-49b4-8a7a-4515ba42704d",
+      "results": [
+        {
+          "label": "nvidia-1",
+          "command": [
+            "vkcube",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2002,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.243388099999997,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "expected_gpu": "NVIDIA GeForce RTX 4050"
+        },
+        {
+          "label": "intel-1",
+          "command": [
+            "vkcube",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2023,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.1825209,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "expected_gpu": "Intel(R) Iris(R) Xe"
+        },
+        {
+          "label": "nvidia-2",
+          "command": [
+            "vkcube",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2040,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.3527658000000002,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "expected_gpu": "NVIDIA GeForce RTX 4050"
+        },
+        {
+          "label": "intel-2",
+          "command": [
+            "vkcube",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2056,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 1.8489776000000049,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "expected_gpu": "Intel(R) Iris(R) Xe"
+        },
+        {
+          "label": "nvidia-3",
+          "command": [
+            "vkcube",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2069,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.322080300000003,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "expected_gpu": "NVIDIA GeForce RTX 4050"
+        },
+        {
+          "label": "intel-3",
+          "command": [
+            "vkcube",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2083,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.0621863000000005,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "expected_gpu": "Intel(R) Iris(R) Xe"
+        },
+        {
+          "label": "nvidia-cached-readback",
+          "command": [
+            "python3",
+            "/home/stage2/reims-final-on/vulkan-probe.py",
+            "--vendor",
+            "0x10de",
+            "--frames",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540",
+            "--memory-flags",
+            "14"
+          ],
+          "pid": 2096,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 1.0267162000000027,
+          "selected_gpu": null,
+          "expected_gpu": null
+        },
+        {
+          "label": "nvidia-present",
+          "command": [
+            "python3",
+            "/home/stage2/reims-final-on/vulkan-present-probe.py",
+            "--vendor",
+            "0x10de",
+            "--frames",
+            "180"
+          ],
+          "pid": 2098,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.6092656000000005,
+          "selected_gpu": null,
+          "expected_gpu": null
+        },
+        {
+          "label": "intel-cached-readback",
+          "command": [
+            "python3",
+            "/home/stage2/reims-final-on/vulkan-probe.py",
+            "--vendor",
+            "0x8086",
+            "--frames",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540",
+            "--memory-flags",
+            "14"
+          ],
+          "pid": 2103,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 0.9950080000000057,
+          "selected_gpu": null,
+          "expected_gpu": null
+        },
+        {
+          "label": "intel-present",
+          "command": [
+            "python3",
+            "/home/stage2/reims-final-on/vulkan-present-probe.py",
+            "--vendor",
+            "0x8086",
+            "--frames",
+            "180"
+          ],
+          "pid": 2105,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 2.3253503000000038,
+          "selected_gpu": null,
+          "expected_gpu": null
+        }
+      ],
+      "context": {
+        "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/context.json",
+        "bytes": 7388,
+        "sha256": "cfe364e8d0d45e28a390915e49b87669cfaabacf88e776bad6736c16fbb3a946"
+      },
+      "raw": [
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/intel-1.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/intel-2.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/intel-3.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/intel-cached-readback.log",
+          "bytes": 216528,
+          "sha256": "d64e98b203bfd830d875a60ee5a9209a8c1740d958c891dd4a045e1e77f13fb1"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/intel-present.log",
+          "bytes": 442133,
+          "sha256": "ef0ebfe72ec1a0845efcce9f23db544df3c13e42ab4bb8d8d888f3f5fdfcf88d"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/nvidia-1.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/nvidia-2.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/nvidia-3.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/nvidia-cached-readback.log",
+          "bytes": 218211,
+          "sha256": "2f6a7079c1686729a7c75c353511549e77d818ca8c6c2d3a40ebdc00c627e717"
+        },
+        {
+          "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/nvidia-present.log",
+          "bytes": 441826,
+          "sha256": "2063ca0a1059fc175e7102e633731369a9ee1f9e0ce7b49a00f657886007e96d"
+        }
+      ],
+      "results_file": {
+        "path": ".debug/runs/firmware-final-on/reims-final-on/fixed/results.json",
+        "bytes": 4180,
+        "sha256": "1e7b8f6c3f7369f8919ac4b0fdabcf7ebb4af27b4844799aa1f519f0d49e9a23"
+      }
+    },
+    {
+      "label": "final_firmware_enabled_wayland",
+      "boot_id": "679f8147-0c44-4b12-ba84-eb1630ff0b3a",
+      "results": [
+        {
+          "label": "intel-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2378,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 4.268445335999985,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/firmware-final-ready/intel-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "intel-2",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2390,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.2185793559999922,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/firmware-final-ready/intel-2.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "intel-3",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "1",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2402,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.1776522409999757,
+          "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/firmware-final-ready/intel-3.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "nvidia-1",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2412,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.370448842000002,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/firmware-final-ready/nvidia-1.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "nvidia-2",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2422,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.8256545970000104,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/firmware-final-ready/nvidia-2.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        },
+        {
+          "label": "nvidia-3",
+          "command": [
+            "stdbuf",
+            "-oL",
+            "-eL",
+            "vkcube-wayland",
+            "--gpu_number",
+            "0",
+            "--c",
+            "180",
+            "--width",
+            "960",
+            "--height",
+            "540"
+          ],
+          "pid": 2443,
+          "exit": 0,
+          "timeout": false,
+          "seconds": 3.6363971899999967,
+          "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+          "screenshot": {
+            "command": [
+              "gnome-screenshot",
+              "-f",
+              "/home/stage2/reims-native-wayland/firmware-final-ready/nvidia-3.png"
+            ],
+            "code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        }
+      ],
+      "context": {
+        "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/context.json",
+        "bytes": 6337,
+        "sha256": "46925504f43d024ac53465ccc0e9a65cde7a343abae4eb13e80e7637200975b5"
+      },
+      "raw": [
+        {
+          "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/intel-1.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/intel-2.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/intel-3.log",
+          "bytes": 85,
+          "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/nvidia-1.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/nvidia-2.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        },
+        {
+          "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/nvidia-3.log",
+          "bytes": 89,
+          "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+        }
+      ],
+      "results_file": {
+        "path": ".debug/runs/firmware-final-wayland/reims-native-wayland/firmware-final-ready/results.json",
+        "bytes": 4026,
+        "sha256": "54b01f2204229fdab910f9ed7c221be6a434dcedfa608fd0832fdb99bfa58e7c"
+      }
+    }
+  ],
+  "visible_output": [
+    {
+      "protocol": "x11",
+      "gpu": "nvidia",
+      "boot_id": "e5ddef12-7230-4bc3-855f-458bb5c2d25e",
+      "result": {
+        "command": [
+          "stdbuf",
+          "-oL",
+          "-eL",
+          "vkcube",
+          "--gpu_number",
+          "0",
+          "--c",
+          "60000",
+          "--width",
+          "960",
+          "--height",
+          "540"
+        ],
+        "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+        "alive_during_both_captures": true,
+        "visibility_review": "required; screenshots are not automatically accepted"
+      },
+      "context": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/nvidia-retry/context.json",
+        "bytes": 6030,
+        "sha256": "e4896c920f53dd48eaed58915b5a900a5efc1bbdc332f5f3384550079aa2737a"
+      },
+      "selection": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/nvidia-retry/device-selection.json",
+        "bytes": 416,
+        "sha256": "caf1e2d9c2002722299f8e929c057225f6a72a1bc88c6129f5533b910e0228da"
+      },
+      "actions": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/nvidia-retry/actions.json",
+        "bytes": 6897,
+        "sha256": "7f4b82ba44cd42eaab37407c4ebcfb5f6b83af003296b626cbb7726ec2e29932"
+      },
+      "log": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/nvidia-retry/cube.log",
+        "bytes": 89,
+        "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+      },
+      "screenshots": [
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/nvidia-retry/visible-1.png",
+          "bytes": 1100292,
+          "sha256": "2e56e3df04b32fd5b75b325a476bc8a763c1338b2d4fa815f678103dff1e3f68"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/nvidia-retry/visible-2.png",
+          "bytes": 1095477,
+          "sha256": "ac5f0feb43c3f750ba15b7d90be54fa9afb1b036a5eb99452e915a1ba5322dfb"
+        }
+      ],
+      "manual_review": "Both screenshots inspected: complete unobscured cube; cube orientation changes between captures",
+      "scope": "sustained visibility only; own process terminated after capture"
+    },
+    {
+      "protocol": "x11",
+      "gpu": "intel",
+      "boot_id": "e5ddef12-7230-4bc3-855f-458bb5c2d25e",
+      "result": {
+        "command": [
+          "stdbuf",
+          "-oL",
+          "-eL",
+          "vkcube",
+          "--gpu_number",
+          "1",
+          "--c",
+          "60000",
+          "--width",
+          "960",
+          "--height",
+          "540"
+        ],
+        "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+        "alive_during_both_captures": true,
+        "visibility_review": "required; screenshots are not automatically accepted"
+      },
+      "context": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/intel-retry/context.json",
+        "bytes": 6029,
+        "sha256": "fb4b482247ae6658719ee8e223a0f51ac2f93ac442f288acf4ee3c155390852f"
+      },
+      "selection": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/intel-retry/device-selection.json",
+        "bytes": 822,
+        "sha256": "482e656ca6257463daad4c5b2932f0d86d08c83d058de770730149048084fa6a"
+      },
+      "actions": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/intel-retry/actions.json",
+        "bytes": 6895,
+        "sha256": "6941d0ae0e59091d7904d58719cf36ce147fc943e3f13d21bb7d834558e92d77"
+      },
+      "log": {
+        "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/intel-retry/cube.log",
+        "bytes": 85,
+        "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+      },
+      "screenshots": [
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/intel-retry/visible-1.png",
+          "bytes": 1100649,
+          "sha256": "3f5a9721020dccdf67b3168dbdb1c8d29797d287bcc089cd87b09c946baea931"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-final-wayland/reims-visible-final-x11/intel-retry/visible-2.png",
+          "bytes": 1101358,
+          "sha256": "a1699dffde5b49e5cfaaa199e867bb9ee522aa973da473284c77b142e43c4cc9"
+        }
+      ],
+      "manual_review": "Both screenshots inspected: complete unobscured cube; cube orientation changes between captures",
+      "scope": "sustained visibility only; own process terminated after capture"
+    },
+    {
+      "protocol": "wayland",
+      "gpu": "nvidia",
+      "boot_id": "b68f6f45-9f00-440c-acc4-8dfc4f68068f",
+      "result": {
+        "command": [
+          "stdbuf",
+          "-oL",
+          "-eL",
+          "vkcube-wayland",
+          "--gpu_number",
+          "0",
+          "--c",
+          "60000",
+          "--width",
+          "960",
+          "--height",
+          "540"
+        ],
+        "selected_gpu": "Selected GPU 0: Virtio-GPU Venus (NVIDIA GeForce RTX 4050 Laptop GPU), type: DiscreteGpu",
+        "alive_during_both_captures": true,
+        "visibility_review": "required; screenshots are not automatically accepted"
+      },
+      "context": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/nvidia/context.json",
+        "bytes": 6099,
+        "sha256": "9814823d430951002804a9ad4b96b85c63a779a436573a817efaffa21fe15a85"
+      },
+      "selection": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/nvidia/device-selection.json",
+        "bytes": 424,
+        "sha256": "5f13c19507f6349214d73b116bad8027f9a04db5df027e5d2d88f03352710501"
+      },
+      "actions": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/nvidia/actions.json",
+        "bytes": 517,
+        "sha256": "372a6785e8b861676d8a4c62b5340386dc2d6741683e5eb18fa0def5d77fe77f"
+      },
+      "log": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/nvidia/cube.log",
+        "bytes": 89,
+        "sha256": "66ca0155e88de4cdb790b536295fe3516947ccbbfe589efb5e86348642e4ab05"
+      },
+      "screenshots": [
+        {
+          "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/nvidia/visible-1.png",
+          "bytes": 1098523,
+          "sha256": "659ac50d3566023fddab0b4eaba6586779916fd9be940168a3c25282e4948cf1"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/nvidia/visible-2.png",
+          "bytes": 1095838,
+          "sha256": "76af6545ecc039a18352c2cc83f56530afd66aa57ebeb622142e65d8a7ce98c1"
+        }
+      ],
+      "manual_review": "visible-1.png inspected: complete unobscured cube; visible-2.png retained for review",
+      "scope": "sustained visibility only; own process terminated after capture"
+    },
+    {
+      "protocol": "wayland",
+      "gpu": "intel",
+      "boot_id": "b68f6f45-9f00-440c-acc4-8dfc4f68068f",
+      "result": {
+        "command": [
+          "stdbuf",
+          "-oL",
+          "-eL",
+          "vkcube-wayland",
+          "--gpu_number",
+          "1",
+          "--c",
+          "60000",
+          "--width",
+          "960",
+          "--height",
+          "540"
+        ],
+        "selected_gpu": "Selected GPU 1: Virtio-GPU Venus (Intel(R) Iris(R) Xe Graphics), type: IntegratedGpu",
+        "alive_during_both_captures": true,
+        "visibility_review": "required; screenshots are not automatically accepted"
+      },
+      "context": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/intel/context.json",
+        "bytes": 6098,
+        "sha256": "7f522409a2527d12a6408f3144e35d818852b6ed3324732856cab4b71d246dd9"
+      },
+      "selection": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/intel/device-selection.json",
+        "bytes": 838,
+        "sha256": "c685df53eacc7f15afee24a198021296fa0b7bf199f3b6113acfcaceb77149e4"
+      },
+      "actions": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/intel/actions.json",
+        "bytes": 515,
+        "sha256": "cbd315e5586104849b6d613f58ff7e7cad87ca9dc99bf165f7a43d84b77188c0"
+      },
+      "log": {
+        "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/intel/cube.log",
+        "bytes": 85,
+        "sha256": "22427b8fdf8408c50284ad373a69e6882591adc8d83a827a8a8686857eb781dc"
+      },
+      "screenshots": [
+        {
+          "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/intel/visible-1.png",
+          "bytes": 1096358,
+          "sha256": "79ccc8579b27300caf36e694502f69c054060299f05bcb90b1a9bc0b31bcfef8"
+        },
+        {
+          "path": ".debug/runs/firmware-visible-native-final/reims-visible-native-final/intel/visible-2.png",
+          "bytes": 1091415,
+          "sha256": "de0df75c2ecc4860a5eb332f027072adad1f661b34e2e26330fce05156c1a6f3"
+        }
+      ],
+      "manual_review": "visible-1.png inspected: complete unobscured cube; visible-2.png retained for review",
+      "scope": "sustained visibility only; own process terminated after capture"
+    }
+  ],
+  "build_inputs_and_outputs": [
+    {
+      "path": ".debug/runs/cache-upstream/brotli-f4153a09f87cbb9c826d8fc12c74642bb2d879ea.tar.gz",
+      "bytes": 512229,
+      "sha256": "6d6cacce05086b7debe75127415ff9c3661849f564fe2f5f3b0383d48aa4ed77"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/edk2-pinned.tar.gz",
+      "bytes": 17569361,
+      "sha256": "f2872f225686bb91585015ef615373b3f2202947645cc8ee734b6ea5ca079fe4"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/libspdm-50924a4c8145fc721e17208f55814d2b38766fe6.tar.gz",
+      "bytes": 1967479,
+      "sha256": "962aefeeddb130deeb68c6c60c4848ddedd09d7715ed1ba8a8dadabd032d6232"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/mbedtls-8c89224991adff88d53cd380f42a2baa36f91454.tar.gz",
+      "bytes": 4587796,
+      "sha256": "b5c7e7c54e013c168f4aae036e59912785f11b4aeebd57f6165a14e879b9a82c"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/mipisyst-370b5944c046bab043dd8b133727b2135af7747a.tar.gz",
+      "bytes": 378522,
+      "sha256": "9fda3b9a78343ab2be6f06ce6396536e7e065abac29b47c8eb2e42cbb4c4f00b"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/openssl-de90e54bbe82e5be4fb9608b6f5c308bb837d355.tar.gz",
+      "bytes": 15337569,
+      "sha256": "dbfc74f14091d66b95edab229cff9ef8f1f0ab40da30efec36ca3546a3482b76"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/tools-debs/acpica-tools_20251212-1_amd64.deb",
+      "bytes": 935134,
+      "sha256": "03b7d262d807298648cfe51430cec16e330e3730f37557a26e99a63f0e181848"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/tools-debs/libuuid1_2.41.3-3ubuntu2.4_amd64.deb",
+      "bytes": 36886,
+      "sha256": "0b5a224a741df07ada365da4c51962e28f21c467884e13d271cad68119efe7ed"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/tools-debs/nasm_2.16.01-1build1_amd64.deb",
+      "bytes": 458884,
+      "sha256": "22eede0f2dd62343b0298182f62f7485704fe02f166395b02c92a8883377e0b3"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/tools-debs/nasm_3.01-1_amd64.deb",
+      "bytes": 530088,
+      "sha256": "a611d0d8f35d49e8c9f4b76ff6ef77fba2183ef1b46d0699431a848ba8d2cb46"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/tools-debs/uuid-dev_2.41.3-3ubuntu2.4_amd64.deb",
+      "bytes": 49358,
+      "sha256": "b696376eb8d2534c13fddcb706da775ea5ac14a4dac607ceac645467fa04fc53"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/ovmf-patched/OVMF_CODE.fd",
+      "bytes": 3653632,
+      "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/ovmf-patched/OVMF_VARS.fd",
+      "bytes": 540672,
+      "sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    }
+  ],
+  "checks": [
+    {
+      "path": ".debug/runs/cache-upstream/patch-regression-delivery.log",
+      "bytes": 251,
+      "sha256": "0e9eed4d87e5deb923afd2a56da14286d039d17a4061a55a5e5bd1aa297127b1"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/patch-application-check.json",
+      "bytes": 844,
+      "sha256": "67a2c71f157d7010f39a5619a132d1743cd02c2cfd96b6e5d5829136f4aef8f9"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/ovmf-patched-build4.log",
+      "bytes": 73283,
+      "sha256": "b9f2e5e004b21633424c1ab357b662c8d62f98cfdbfea60e50d946a3205ad190"
+    },
+    {
+      "path": ".debug/runs/stage2-firmware-final-check.log",
+      "bytes": 47392,
+      "sha256": "1c16ecc251dc8e73ee5ccc00f8f40b1c13f3c1e4bde2438373ec7cf57984204e"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/final-safe-state.json",
+      "bytes": 2308,
+      "sha256": "1cb26172577cc995fe2d941cee2625dea3ea3e6398709e6b593f32b8480df90f"
+    },
+    {
+      "path": ".debug/runs/cache-upstream/delivery-clean-build-manifest.json",
+      "sha256": "58fe7114fd2e8931838bef8136537890eab6ee3dc28f2111ec3a55d4d2b15afc"
+    }
+  ],
+  "final_state": {
+    "utc": "2026-12-11T09:45:39.567708+00:00",
+    "qemu_processes": 0,
+    "driver_record_sha256": "3e9227939b0eb3edd8bf9b5a26c68858473fbac0ae18eaeef88aaed4525f4476",
+    "lease": null,
+    "prepare_lock": false,
+    "runtime": {
+      "qemu": {
+        "sha256": "a1509091be11d40f4cf0fb83aa2b6fe64c859e60ab5bf42e94b8cc9483bb7d9b",
+        "path": "D:\\unbuntu\\runtime\\alpha10\\bin\\qemu-system-x86_64.exe"
+      },
+      "qemuImg": {
+        "sha256": "9f067e1bb2fd32cb8fcd9854b9a2263d805a60f91b082f424511fdc157843977",
+        "path": "D:\\unbuntu\\runtime\\alpha10\\bin\\qemu-img.exe"
+      },
+      "stable_firmware_code": {
+        "path": "D:\\unbuntu\\runtime\\alpha10\\bin\\share\\edk2-x86_64-code.fd",
+        "sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a"
+      }
+    },
+    "qcow2_check": {
+      "image-end-offset": 15352397824,
+      "total-clusters": 1310720,
+      "check-errors": 0,
+      "allocated-clusters": 234179,
+      "filename": "D:\\unbuntu\\data\\plugins\\data\\community.reims-linux\\vms\\ubuntu-stage2\\disk.qcow2",
+      "format": "qcow2",
+      "fragmented-clusters": 11116
+    },
+    "qcow2_info": {
+      "children": [
+        {
+          "name": "file",
+          "info": {
+            "children": [],
+            "virtual-size": 15352397824,
+            "filename": "D:\\unbuntu\\data\\plugins\\data\\community.reims-linux\\vms\\ubuntu-stage2\\disk.qcow2",
+            "format": "file",
+            "actual-size": 15352397824
+          }
+        }
+      ],
+      "virtual-size": 85899345920,
+      "filename": "D:\\unbuntu\\data\\plugins\\data\\community.reims-linux\\vms\\ubuntu-stage2\\disk.qcow2",
+      "cluster-size": 65536,
+      "format": "qcow2",
+      "actual-size": 15352397824,
+      "format-specific": {
+        "type": "qcow2",
+        "data": {
+          "compat": "1.1",
+          "compression-type": "zlib",
+          "lazy-refcounts": false,
+          "refcount-bits": 16,
+          "corrupt": false,
+          "extended-l2": false
+        }
+      },
+      "dirty-flag": false
+    },
+    "last_exit": {
+      "code": 0,
+      "pid": 14032,
+      "utc": "2026-12-11T09:15:15.9399137Z"
+    },
+    "guest_session_config": "restored byte-for-byte by hash-checking helper before normal poweroff",
+    "vars_sha256_after": "5368a74fb78568fde007ccfbc4745726f8965fdc6740448e403b4d912be9ada9"
+  },
+  "known_limits": [
+    "Long duration stability and other virtual platforms unverified",
+    "Runtime default path and stable installed firmware not changed",
+    "P2 compositor/frame pacing root cause remains unresolved",
+    "Multiple Intel Venus enumeration entries and one device-identity mismatch preserved; cause not established",
+    "Early wallpaper/lock-screen captures are invalid for visible acceptance; final sustained captures supersede them"
+  ],
+  "delivery_files": {
+    "patches/edk2/README.md": {
+      "bytes": 5204,
+      "sha256": "17dad3a6e77bb70a3a2482a3e2c9ce7a741e1600cce43a471fed36c8cfaf6b1a"
+    },
+    "patches/edk2/build-isolated.sh": {
+      "bytes": 3087,
+      "sha256": "270ca48799810d99083b948380122a9eab8c6a2ef26ad7ee4118bcd04adff964"
+    },
+    "patches/edk2/virtio-gpu-shmem-cache.patch": {
+      "bytes": 9394,
+      "sha256": "7a500f2f9c8f691f7aa3d7bd564b96f6e61f1baebe4b938cbf499f25a453afd9"
+    },
+    "patches/edk2/manifest.json": {
+      "bytes": 1331,
+      "sha256": "0f06b70c28a829ba43ce27d89c1f64f21538ce37f650a099fdf91463a6fafd2f"
+    },
+    "patches/edk2/tests/run.py": {
+      "bytes": 3397,
+      "sha256": "b8804c27a800bb6224a924616cd99f1c946223c3c3a0ef071aad21ba08620206"
+    },
+    "patches/edk2/tests/cache-policy-test.c": {
+      "bytes": 7937,
+      "sha256": "fb331b4113bf1f62b8d33a97b2d1088103e58ee927af73bfab4abd832802d680"
+    },
+    "patches/edk2/tests/shared-bar-test.c": {
+      "bytes": 2665,
+      "sha256": "a6cbac5704af31f9ea372745dae09e7df8ea5e9f91ebb5ba835138cf45f7d6a8"
+    },
+    "scripts/stage2-vulkan-visible.py": {
+      "bytes": 9872,
+      "sha256": "7ae32feb773d64e8bb670f1cc9d7d003872741141fdc0370c539f3901df96e3e"
+    },
+    "scripts/stage2-vulkan-visible-test.py": {
+      "bytes": 1286,
+      "sha256": "162c0c92e5e5091a4eee73128b18c5a51aa51c80f0b5248f9a24d59946fc47e7"
+    },
+    "docs/stage2-firmware-cache-2026-12-11.md": {
+      "bytes": 11127,
+      "sha256": "02f897f0439da52b814b4b98cdf546d2b7d58adb25d8165014660fa24e9db11e"
+    },
+    "docs/stage2-cold-validation-2026-12-11.md": {
+      "bytes": 6807,
+      "sha256": "f5ed3eb66b483c31d0a681804ea07a13f524daf425e622d9d2e93d948690ffdc"
+    },
+    ".gitattributes": {
+      "bytes": 763,
+      "sha256": "3063b59af8e8206d5e9d0ec0a2b4ba9ba08c14d4e3ccea2b3e812df476b6b990"
+    }
+  },
+  "builds": {
+    "tested_firmware": {
+      "run": "firmware-visible-native-final",
+      "code": {
+        "path": ".debug/runs/firmware-visible-native-final/OVMF-used.fd",
+        "bytes": 3653632,
+        "sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9"
+      },
+      "firmware_sha256": "520b0d6bbdd2d238954ca73aa720edc3878311a88d7ebd8a27f468954d2c3ba9",
+      "source_manifest_sha256": "0f06b70c28a829ba43ce27d89c1f64f21538ce37f650a099fdf91463a6fafd2f"
+    },
+    "clean_rebuild": {
+      "log": ".debug/runs/cache-upstream/delivery-clean-build-lf.log",
+      "manifest": ".debug/runs/cache-upstream/delivery-clean-build-manifest.json",
+      "output_directory": "/home/liukun/reims-linux-build/edk2-delivery-output",
+      "code_sha256": "cbda02e91648873fbe27a2980276142f10ee0875de437b05f99f4c1932b21f67",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+      "note": "Fresh separate build passed; not the firmware file used for cold-boot acceptance. Both have identical patched source digests and matching artifact sizes."
+    },
+    "regression_log": ".debug/runs/cache-upstream/patch-regression-delivery.log",
+    "go_checks": ".debug/runs/stage2-firmware-final-check.log"
+  }
+}
