@@ -1,0 +1,62 @@
+{
+  "files": [
+    {
+      "path": "src/vrend/vrend_renderer.c",
+      "before_sha256": "a2840a1c6140eb77fd81c3a1ba53f12daba1edb2877175d2ff952437c472a3e6",
+      "after_sha256": "4f72765878817cf51f7287ba9eb41e63bbf9d0a394f1d166cf9b0553bc371118"
+    },
+    {
+      "path": "src/vrend/vrend_renderer.h",
+      "before_sha256": "325b08ed8a17b85bd82cc114f108e95542999838db0adcc96c1fe8779a82d350",
+      "after_sha256": "10a8ad248890cddef601bb08150a89a3735c875854dceba423861ffbe51335a8"
+    },
+    {
+      "path": "src/vrend/vrend_blitter.c",
+      "before_sha256": "f76de6361330f5b72c3a4560199761b6a2172b46fa8038c5c2c1b9b2cb804735",
+      "after_sha256": "988b209150e1ca5ccbc11730dfc945a15be44cd4d20af33027d72bc8220a33b5"
+    },
+    {
+      "path": "src/vrend/vrend_blitter.h",
+      "before_sha256": "eaa9aab3b0c8be0f09f7a43b98c0dc7ed2453be4fdc356e23caf9c8a9aba013e",
+      "after_sha256": "903778e37320e665f9e7f732057924583b07a1f1b1a20c66210564ce30e2b150"
+    },
+    {
+      "path": "src/virglrenderer.c",
+      "before_sha256": "40692d14eb83a3aa75581adc9ac076bb5eb964d311e9f50ed5d28a625ebcf331",
+      "after_sha256": "854c09274c24c98a26c2912b83805d1afe55cc8ac59ebc51b74a0bc4179d55e2"
+    }
+  ],
+  "pinned_source": "e80354b8f5a0dedc62374b905a181874682659cc",
+  "scope": "failed performance experiment; not approved for runtime use",
+  "raw_patch_sha256": "6cb48ec9a17df6bdba60dc9d31f659e2a8e258151fb3c329e4bdf703755f3166",
+  "raw_patch_path": "D:\\unbuntu\\evidence\\reims-optimize-r3-20261212-221443\\worker-v3-experiment.patch",
+  "patch_sha256": "77cd043411de2451e6e38c20116dd62bda53a23ce598897fd186765f7686460f",
+  "patch_format": "UTF-8 LF normalized unified diff, context=3; original byte-exact patch retained in evidence root",
+  "normalized_files": [
+    {
+      "path": "src/vrend/vrend_renderer.c",
+      "before_normalized_sha256": "a2840a1c6140eb77fd81c3a1ba53f12daba1edb2877175d2ff952437c472a3e6",
+      "after_normalized_sha256": "a9689bd25ea7f3827a7e1f786d36d5577782bbcf75dbe3f7806baa45916b8307"
+    },
+    {
+      "path": "src/vrend/vrend_renderer.h",
+      "before_normalized_sha256": "325b08ed8a17b85bd82cc114f108e95542999838db0adcc96c1fe8779a82d350",
+      "after_normalized_sha256": "22eb86245b046132375cbbbe3f835b29e3932c6ad5224e4a9aacd3b32a2ac479"
+    },
+    {
+      "path": "src/vrend/vrend_blitter.c",
+      "before_normalized_sha256": "f76de6361330f5b72c3a4560199761b6a2172b46fa8038c5c2c1b9b2cb804735",
+      "after_normalized_sha256": "0f38315971563f838287ac52770058a9dc58c70dd362dc20563d69a41999559c"
+    },
+    {
+      "path": "src/vrend/vrend_blitter.h",
+      "before_normalized_sha256": "eaa9aab3b0c8be0f09f7a43b98c0dc7ed2453be4fdc356e23caf9c8a9aba013e",
+      "after_normalized_sha256": "58ee5e0bca055af5d84cc2ef083ab2d4422ff5e200c033ac5bfb0fabfe67e348"
+    },
+    {
+      "path": "src/virglrenderer.c",
+      "before_normalized_sha256": "40692d14eb83a3aa75581adc9ac076bb5eb964d311e9f50ed5d28a625ebcf331",
+      "after_normalized_sha256": "4928af6b11c31c71290ee2d03b6daac2041d5b786b90daeb35de8bed7f74426d"
+    }
+  ]
+}
