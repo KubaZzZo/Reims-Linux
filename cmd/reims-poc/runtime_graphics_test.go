@@ -12,10 +12,11 @@ import (
 	"testing"
 
 	"reims-linux/internal/poc"
+	"reims-linux/internal/testutil"
 )
 
 func TestGraphicsDLLsPreviewAndProbeRejectDrift(t *testing.T) {
-	root := t.TempDir()
+	root := testutil.TempDir(t)
 	write := func(name string, content []byte) (string, string) {
 		t.Helper()
 		path := filepath.Join(root, name)
