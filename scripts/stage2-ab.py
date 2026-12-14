@@ -2,6 +2,8 @@
 
 ROOT --xrgb-switch --output NEW.json selects same-DLL XRGB experiments.
 Exit 0 means evidence integrity only. Exit 2 means incomplete/invalid evidence.
+Use --retry-root DIR only for a sample-free tenth WHPX failure and tenth-B retry.
+Retry review always retains failure status and exit 2, with exploratory results separate.
 No performance acceptance is inferred. Existing output is never overwritten.
 """
 import argparse
@@ -163,6 +165,7 @@ def isolation_evidence(run, arm, xrgb_switch):
     hits = switches = 0
     with (run / 'qemu.stderr.log').open('rb') as stream:
         for line in stream:
+            require(b'WHPX: Unexpected VP exit code' not in line, 'WHPX unexpected VP exit in measured boot')
             require(b'REIMS_BLIT_DETAIL' not in line, 'REIMS_BLIT_DETAIL diagnostic in stderr')
             hits += line.count(marker)
             switches += line.count(b'REIMS_XRGB_BLIT')
@@ -191,6 +194,30 @@ def isolation_evidence(run, arm, xrgb_switch):
     return dict(xrgb_hits=hits, xrgb_records=switches, block_isolation=True)
 
 
+def startup_signature(run, arm, expected_hash, xrgb_switch):
+    protected = hashes(read(run / 'originals-before.json'))
+    require(set(protected) == {'disk', 'vars', 'original_vars', 'driver'} and
+            protected == hashes(read(run / 'originals-after.json')), 'protected originals changed')
+    metadata = read(run / 'arm.json')
+    require(metadata['arm'] == arm and metadata['sha256'] == expected_hash and
+            metadata.get('xrgb_switch', False) is xrgb_switch, 'arm manifest mismatch')
+    manifest = hashes(read(run / 'runtime-sha256.json'))
+    files = list((run / 'runtime').rglob('*'))
+    require(not any(p.is_symlink() or (hasattr(p, 'is_junction') and p.is_junction()) for p in files),
+            'runtime contains redirected paths')
+    actual = {p.relative_to(run).as_posix(): sha(p) for p in files if p.is_file()}
+    require(actual == manifest, 'runtime full SHA-256 manifest differs from files')
+    require(manifest.get(VIRGL) == expected_hash and all(k in manifest for k in (
+        'runtime/bin/qemu-system-x86_64.exe', 'runtime/bin/qemu-img.exe',
+        'runtime/bin/SDL2.dll', 'runtime/firmware/gpu-shmem/OVMF_CODE.fd')), 'required runtime files missing')
+    collectors = hashes(read(run / 'collectors-sha256.json'), basenames=True)
+    require(set(collectors) == {'stage2-repeat.py', 'stage2-browser-server.py',
+                               'stage2-browser.html', 'p2-kde-guest.py'}, 'collector manifest incomplete')
+    return dict(protected=protected, collectors=collectors,
+                runtime={k: v for k, v in manifest.items() if k != VIRGL},
+                launch=launch_signature(run, arm, xrgb_switch))
+
+
 def boot(run, arm, expected_hash, xrgb_switch):
     require(not list(run.rglob('failure.txt')) and not (run / 'shutdown-timeout.json').exists(),
             'failure or shutdown timeout record present')
@@ -205,25 +232,8 @@ def boot(run, arm, expected_hash, xrgb_switch):
     overlay = read(run / 'overlay-check.json')
     require(type(overlay.get('check-errors')) is int and overlay['check-errors'] == 0 and not overlay.get('corruptions', 0)
             and not overlay.get('leaks', 0), 'overlay check failed')
-    protected = hashes(read(run / 'originals-before.json'))
-    require(set(protected) == {'disk', 'vars', 'original_vars', 'driver'} and
-            protected == hashes(read(run / 'originals-after.json')), 'protected originals changed')
-    metadata = read(run / 'arm.json')
-    require(metadata['arm'] == arm and metadata['sha256'] == expected_hash and
-            metadata.get('xrgb_switch', False) is xrgb_switch, 'arm manifest mismatch')
+    signature = startup_signature(run, arm, expected_hash, xrgb_switch)
     evidence = isolation_evidence(run, arm, xrgb_switch)
-    manifest = hashes(read(run / 'runtime-sha256.json'))
-    files = list((run / 'runtime').rglob('*'))
-    require(not any(p.is_symlink() or (hasattr(p, 'is_junction') and p.is_junction()) for p in files),
-            'runtime contains redirected paths')
-    actual = {p.relative_to(run).as_posix(): sha(p) for p in files if p.is_file()}
-    require(actual == manifest, 'runtime full SHA-256 manifest differs from files')
-    require(manifest.get(VIRGL) == expected_hash and all(k in manifest for k in (
-        'runtime/bin/qemu-system-x86_64.exe', 'runtime/bin/qemu-img.exe',
-        'runtime/bin/SDL2.dll', 'runtime/firmware/gpu-shmem/OVMF_CODE.fd')), 'required runtime files missing')
-    collectors = hashes(read(run / 'collectors-sha256.json'), basenames=True)
-    require(set(collectors) == {'stage2-repeat.py', 'stage2-browser-server.py',
-                               'stage2-browser.html', 'p2-kde-guest.py'}, 'collector manifest incomplete')
     context = read(run / 'guest-results/context.json')
     require(type(context['repeat_count']) is int and context['repeat_count'] == 1 and context['label'] == run.name, 'guest repeat count or label mismatch')
     require(isinstance(context['boot_id'], str) and context['boot_id'], 'guest boot identity missing')
@@ -239,12 +249,10 @@ def boot(run, arm, expected_hash, xrgb_switch):
                 and resources['pid'] == read(run / 'process.json')['pid'], 'invalid QEMU resource capture')
         require(all(number(resources[k]) for k in ('total_cpu_seconds', 'peak_working_set_bytes', 'peak_commit_bytes')),
                 'invalid QEMU resource counters')
-    return dict(trials=trials, resources=resources, boot_id=context['boot_id'], evidence=evidence,
-                signature=dict(protected=protected, collectors=collectors,
-                    runtime={k: v for k, v in manifest.items() if k != VIRGL},
-                    launch=launch_signature(run, arm, xrgb_switch), desktop=context['desktop'],
-                    environment=context['environment'], startup=context['startup'],
-                    glxinfo=context['glxinfo']['stdout']))
+    signature.update(desktop=context['desktop'], environment=context['environment'],
+                     startup=context['startup'], glxinfo=context['glxinfo']['stdout'])
+    return dict(trials=trials, resources=resources, boot_id=context['boot_id'],
+                evidence=evidence, signature=signature)
 
 
 def aggregate(rows):
@@ -263,6 +271,21 @@ def aggregate(rows):
                     rate=sum(t[key] for t in trials)/count if count else None)
                     for key in ('over33_333ms', 'over100ms', 'over1000ms')}))
     return groups
+
+
+def paired_deltas(rows):
+    deltas = []
+    for round_number in range(1, 6):
+        pair = {r['arm']: r for r in rows if r['round'] == round_number and r['valid']}
+        for workload in ('mixed', 'webgl'):
+            delta = dict(round=round_number, workload=workload, complete=len(pair) == 2,
+                         direction='B minus A', metrics=None)
+            if len(pair) == 2:
+                a, b = [next(t for t in pair[arm]['trials'] if t['workload'] == workload) for arm in ('A', 'B')]
+                delta['metrics'] = {k: b[k]-a[k] for k in
+                                    ('p95', 'p99', 'max', 'averageRAFFrequencyHz', 'over100msRate')}
+            deltas.append(delta)
+    return deltas
 
 
 def analyze(root, xrgb_switch=False):
@@ -321,17 +344,7 @@ def analyze(root, xrgb_switch=False):
     report['complete'] = not report['errors'] and all(row['valid'] for row in report['boots'])
     report['groups'] = aggregate(report['boots'])
     report['comparison_eligible'] = report['complete']
-    report['paired_deltas'] = []
-    for round_number in range(1, 6):
-        pair = {r['arm']: r for r in report['boots'] if r['round'] == round_number and r['valid']}
-        for workload in ('mixed', 'webgl'):
-            delta = dict(round=round_number, workload=workload, complete=len(pair) == 2,
-                         direction='B minus A', metrics=None)
-            if len(pair) == 2:
-                a, b = [next(t for t in pair[arm]['trials'] if t['workload'] == workload) for arm in ('A', 'B')]
-                delta['metrics'] = {k: b[k]-a[k] for k in
-                                    ('p95', 'p99', 'max', 'averageRAFFrequencyHz', 'over100msRate')}
-            report['paired_deltas'].append(delta)
+    report['paired_deltas'] = paired_deltas(report['boots'])
     report['resource_medians'] = []
     for arm in ('A', 'B'):
         values = [r['resources'] for r in report['boots'] if r['valid'] and r['arm'] == arm and r['resources'] is not None]
@@ -341,15 +354,119 @@ def analyze(root, xrgb_switch=False):
     return report
 
 
+def retry_review(root, retry_root, xrgb_switch, report):
+    """Only audit a sample-free tenth WHPX failure followed by one tenth-B retry."""
+    audit = dict(label='exploratory ten valid cold boots with a replacement tenth boot',
+                 audit_valid=False, hardware_cold_boot_acceptance='failed',
+                 complete=False, comparison_eligible=False, errors=[], boots=[], groups=[], paired_deltas=[])
+    report['retry_review'] = audit
+    report['hardware_cold_boot_acceptance'] = 'failed'
+    report['complete'] = report['comparison_eligible'] = False
+    try:
+        require(xrgb_switch, '--retry-root requires --xrgb-switch')
+        root, retry_root = root.resolve(), retry_root.resolve()
+        require(root != retry_root and root not in retry_root.parents and retry_root not in root.parents,
+                'retry root must be independent')
+        original, retry = read(root / 'schedule.json'), read(retry_root / 'schedule.json')
+        for schedule, start, selected in ((original, 1, list(enumerate(SCHEDULE, 1))),
+                                          (retry, 10, [(10, SCHEDULE[-1])])):
+            require(schedule['mode'] == 'ab' and schedule['boots'] == SCHEDULE
+                    and type(schedule['start_index']) is int and schedule['start_index'] == start
+                    and schedule['xrgb_switch'] is True
+                    and schedule['selected_boots'] == json.loads(json.dumps(selected)),
+                    'invalid original or retry schedule selection')
+        require(original['baseline_sha256'] == original['candidate_sha256'] ==
+                retry['baseline_sha256'] == retry['candidate_sha256'], 'retry DLL schedule drift')
+        require(not (root / 'complete.json').exists(), 'failed original cannot have a completion marker')
+        completion = read(retry_root / 'complete.json')
+        require(type(completion['boots']) is int and completion['boots'] == 1
+                and type(completion['start_index']) is int and completion['start_index'] == 10
+                and completion['full_schedule_completed'] is False, 'invalid retry completion marker')
+        expected_names = {f'{root.name}-{i:02d}-round{r}-{a}' for i, (r, a) in enumerate(SCHEDULE, 1)}
+        require({p.name for p in root.iterdir() if p.is_dir()} == expected_names,
+                'original boot directory set differs')
+        retry_run = retry_root / f'{retry_root.name}-10-round5-B'
+        require({p.name for p in retry_root.iterdir() if p.is_dir()} == {retry_run.name},
+                'retry must contain only the tenth B boot')
+        require(not report['failure_records'] and all(row['valid'] for row in report['boots'][:9])
+                and report['boots'][9]['valid'] is False, 'only the tenth original boot may fail')
+        require(not (retry_root / 'failure.txt').exists() and not (retry_root / 'shutdown-timeout.json').exists(),
+                'retry root has failure records')
+        failed = root / f'{root.name}-10-round5-B'
+        # An allowlist proves that the failed attempt never reached any capture phase.
+        allowed = {'runtime', 'arm.json', 'cleanup.json', 'clock-errors.json', 'collectors-sha256.json',
+                   'exit.json', 'failure.txt', 'firmware.log', 'launch.json', 'originals-after.json',
+                   'originals-before.json', 'overlay-check.json', 'process.json', 'qemu-img-create.log',
+                   'qemu-resources.json', 'qemu-trace.log', 'qemu.stderr.log', 'qemu.stdout.log',
+                   'runtime-sha256.json', 'serial.log', 'system-overlay.qcow2', 'vars-copy.fd'}
+        require({p.name for p in failed.iterdir()} <= allowed
+                and all(not p.is_dir() for p in failed.iterdir() if p.name != 'runtime'),
+                'failed tenth boot contains samples or post-SSH artifacts')
+        failure = (failed / 'failure.txt').read_text(encoding='utf-8')
+        require('QEMU exited before SSH readiness' in failure, 'failure must precede SSH readiness')
+        stderr = (failed / 'qemu.stderr.log').read_bytes()
+        require(stderr.count(b'WHPX: Unexpected VP exit code 4') == 1
+                and b'REIMS_XRGB_BLIT' not in stderr and b'REIMS_BLIT_DETAIL' not in stderr,
+                'failed tenth boot lacks the sample-free WHPX exit evidence')
+        exit_row = read(failed / 'exit.json')
+        require(type(exit_row['exit_code']) is int and exit_row['exit_code'] == 0
+                and exit_row['forced'] is False and exit_row['shutdown_errors'] == [], 'failed boot exit record differs')
+        cleanup, overlay = read(failed / 'cleanup.json'), read(failed / 'overlay-check.json')
+        require(cleanup['errors'] == [] and cleanup['clock_errors'] == []
+                and read(failed / 'clock-errors.json') == [], 'failed boot cleanup errors')
+        require(type(overlay.get('check-errors')) is int and overlay['check-errors'] == 0
+                and not overlay.get('corruptions', 0) and not overlay.get('leaks', 0), 'failed boot overlay errors')
+        expected = original['baseline_sha256']
+        results = [boot(pathlib.Path(row['path']), row['arm'], expected, True) for row in report['boots'][:9]]
+        failed_signature = startup_signature(failed, 'B', expected, True)
+        replacement = boot(retry_run, 'B', expected, True)
+        reference = results[0]['signature']
+        require(all(result['signature'] == reference for result in results + [replacement]),
+                'retry or original full signature drift')
+        require(failed_signature == {key: reference[key] for key in failed_signature},
+                'failed tenth boot startup signature drift')
+        ids = [result['boot_id'] for result in results + [replacement]]
+        require(len(set(ids)) == 10, 'retry guest boot ID reused')
+        # OS lifetime times establish nine boots, failed attempt, then retry.
+        paths = [pathlib.Path(row['path']) for row in report['boots'][:9]] + [failed, retry_run]
+        previous_exit = 0
+        for run in paths:
+            resource = read(run / 'qemu-resources.json')
+            require(resource['errors'] == [] and resource['process_exited'] is True
+                    and resource['pid'] == read(run / 'process.json')['pid'], 'missing process order evidence')
+            created, exited = [resource['process_times'][key] for key in ('created_100ns', 'exited_100ns')]
+            require(type(created) is int and type(exited) is int and 0 < created < exited
+                    and previous_exit < created, 'QEMU attempts overlap or run out of order')
+            previous_exit = exited
+        replacement_row = dict(round=5, arm='B', path=str(retry_run), valid=True,
+                               exploratory_replacement=True, **replacement)
+        replacement_row.pop('signature')
+        audit['boots'] = report['boots'][:9] + [replacement_row]
+        audit['groups'] = aggregate(audit['boots'])
+        audit['paired_deltas'] = paired_deltas(audit['boots'])
+        audit['audit_valid'] = True
+        audit['attempts'] = 11
+        audit['valid_boots'] = 10
+        audit['failed_attempt'] = dict(path=str(failed), failure=failure, stderr=stderr.decode('utf-8', errors='replace'),
+                                      guest_boot_id=None, samples_absent=True,
+                                      note='No guest boot ID was collected before SSH readiness.')
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
+        audit['errors'].append(str(error))
+    return report
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=pathlib.Path)
     parser.add_argument('--xrgb-switch', action='store_true')
+    parser.add_argument('--retry-root', type=pathlib.Path, help='Audit only a sample-free tenth failure and tenth-B replacement')
     parser.add_argument('--output', type=pathlib.Path, required=True)
     args = parser.parse_args(argv)
     require(args.root.is_dir(), 'capture root must exist')
     require(not args.output.exists(), 'output already exists')
     report = analyze(args.root, args.xrgb_switch)
+    if args.retry_root is not None:
+        retry_review(args.root, args.retry_root, args.xrgb_switch, report)
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(report, stream, indent=2, allow_nan=False)
     print(json.dumps(dict(complete=report['complete'], errors=report['errors'])))
