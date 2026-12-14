@@ -15,6 +15,8 @@
 /patches/virglrenderer/** text eol=lf
 /patches/virglrenderer/h264-short-config.patch -text -diff
 /patches/virglrenderer/windows-build-support.patch -text -diff
+/patches/virglrenderer/blit-diagnostics.patch -text -diff
+/patches/virglrenderer/xrgb-blit.patch -text -diff
 /scripts/stage2-clock*.py text eol=lf
 /scripts/stage2-fences*.py text eol=lf
 /scripts/vulkan-devices*.py text eol=lf

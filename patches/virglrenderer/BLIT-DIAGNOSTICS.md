@@ -24,10 +24,13 @@ export REIMS_VIRGL_CROSS_FILE=/path/to/windows-cross.ini
 bash patches/virglrenderer/build-blit-diagnostics.sh "$SOURCE" "$OUTPUT" "$HEADERS"
 ```
 
-The entry point checks patched source hashes, enables `REIMS_BLIT_DIAGNOSTICS`
-at compile time, and writes `libvirglrenderer-1.dll` and `build-manifest.json`
-inside `OUTPUT`. It retains `OUTPUT/build` for incremental Ninja builds. Use a
-dedicated build directory for this diagnostic configuration. It does not install
+The entry point requires a new `OUTPUT` directory and checks patched renderer,
+renderer header, patch and pinned Vulkan Win32 header hashes before creating it.
+It enables `REIMS_BLIT_DIAGNOSTICS` at compile time and verifies that the built
+DLL contains `REIMS_BLIT_DETAIL` before copying it to the output root and writing
+`build-manifest.json`. It retains `OUTPUT/build` for subsequent manual incremental
+Ninja builds. Re-running this entry point requires another new output directory.
+An existing directory is rejected even when it is empty. It does not install
 the DLL or launch QEMU. The build manifest records source and header hashes,
 cross-file hash, tool versions and DLL SHA-256. Local build manifests can contain
 absolute paths and remain outside tracked files.
