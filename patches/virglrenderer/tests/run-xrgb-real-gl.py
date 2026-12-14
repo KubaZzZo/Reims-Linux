@@ -1,59 +1,113 @@
 #!/usr/bin/env python3
-"""Extract production XRGB functions and build an isolated Windows GL test."""
+"""Build the isolated Windows GL test. Never execute the resulting PE."""
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
+import shlex
 import shutil
 import subprocess
-p = argparse.ArgumentParser()
-p.add_argument('--source', type=Path, required=True)
-p.add_argument('--patch', type=Path, required=True)
-p.add_argument('--output', type=Path, required=True)
-a = p.parse_args()
-a.output = a.output.resolve()
-root = Path(__file__).resolve().parents[3]
-if not a.output.is_relative_to(root / '.debug'):
-    p.error('output must be inside this worktree .debug')
-a.output.mkdir(parents=True, exist_ok=False)
-patch = a.output / 'input.patch'
-shutil.copyfile(a.patch, patch)
-copy = a.output / 'source'
-shutil.copytree(a.source, copy)
-subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--check', str(patch)], cwd=copy, check=True)
-subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', str(patch)], cwd=copy, check=True)
-text = (copy / 'src/vrend/vrend_renderer.c').read_text(encoding="utf-8")
-names = ['vrend_xrgb_blit_resource', 'vrend_xrgb_blit_eligible', 'vrend_renderer_try_xrgb_blit']
-functions = []
-for name in names:
-    m = re.search(r'static bool ' + name + r'\([^{}]*\{.*?\n\}', text, re.S)
-    if not m:
-        raise SystemExit('missing exact production function ' + name)
-    functions.append(m.group())
-prefix = (Path(__file__).parent / 'xrgb-test-types.h').read_text(encoding="utf-8")
-(a.output / 'production.inc').write_text(prefix + '\n\n'.join(functions))
-shutil.copyfile(Path(__file__).parent / 'xrgb-real-gl.c', a.output / 'xrgb-real-gl.c')
-shutil.copyfile(Path(__file__).parent / 'xrgb-test-adapter.h', a.output / 'xrgb-test-adapter.h')
-def wslpath(path):
-    return '/mnt/' + path.drive[0].lower() + path.as_posix()[2:]
-output = wslpath(a.output)
-import shlex
-out = shlex.quote(output)
-script = ('#!/bin/sh\nset -eu\n'
-    '"$HOME/reims-p2-1214/toolchain/bin/x86_64-w64-mingw32-clang" '
-    '-std=c11 -O2 -Wall -Wextra -Werror '
-    '-I"$HOME/reims-p2-1214/epoxy/ucrt64/include" '
-    + out + '/xrgb-real-gl.c -o ' + out + '/xrgb-real-gl.exe '
-    '-L"$HOME/reims-p2-1214/epoxy/ucrt64/lib" -lepoxy -lopengl32 -lgdi32 -luser32\n'
-    'cp "$HOME/reims-p2-1214/epoxy/ucrt64/bin/libepoxy-0.dll" ' + out + '/\n')
-(a.output / 'build.sh').write_text(script, encoding='utf-8', newline='\n')
-subprocess.run(['wsl.exe', '--exec', '/bin/sh', output + '/build.sh'], check=True)
-def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
-manifest = {'source_renderer_sha256': sha(a.source / 'src/vrend/vrend_renderer.c'),
-            'patch_sha256': sha(patch), 'patched_renderer_sha256': sha(copy / 'src/vrend/vrend_renderer.c'),
-            'extracted_functions': names,
-            'files': {name: sha(a.output / name) for name in
-                      ['production.inc', 'xrgb-test-adapter.h', 'xrgb-real-gl.c', 'xrgb-real-gl.exe', 'libepoxy-0.dll']}}
-(a.output / 'build-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-print(a.output / 'xrgb-real-gl.exe')
+
+
+def absolute_wsl_path(value):
+    if not PurePosixPath(value).is_absolute() or any(c in value for c in '\r\n\x00'):
+        raise argparse.ArgumentTypeError('use an absolute WSL path without control characters')
+    return value
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--source', type=Path, required=True, help='read-only pinned source tree')
+    p.add_argument('--patch', type=Path, required=True)
+    p.add_argument('--output', type=Path, required=True, help='new directory inside this checkout .debug')
+    p.add_argument('--wsl-toolchain', type=absolute_wsl_path, required=True,
+                   help='WSL prefix containing bin/x86_64-w64-mingw32-clang')
+    p.add_argument('--epoxy-root', type=absolute_wsl_path, required=True,
+                   help='WSL installation prefix containing include, lib and bin')
+    p.add_argument('--wsl-distribution', help='optional WSL distribution name')
+    return p
+
+
+def build_script(output, toolchain, epoxy):
+    compiler = str(PurePosixPath(toolchain) / 'bin/x86_64-w64-mingw32-clang')
+    prefix = PurePosixPath(epoxy)
+    out = PurePosixPath(output)
+    command = [compiler, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
+               '-I' + str(prefix / 'include'), str(out / 'xrgb-real-gl.c'),
+               '-o', str(out / 'xrgb-real-gl.exe'), '-L' + str(prefix / 'lib'),
+               '-lepoxy', '-lopengl32', '-lgdi32', '-luser32']
+    dependency = ['cp', '--', str(prefix / 'bin/libepoxy-0.dll'), str(out) + '/']
+    return '#!/bin/sh\nset -eu\n' + shlex.join(command) + '\n' + shlex.join(dependency) + '\n'
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main(argv=None):
+    p = parser()
+    a = p.parse_args(argv)
+    a.output = a.output.resolve()
+    a.source = a.source.resolve()
+    a.patch = a.patch.resolve()
+    root = Path(__file__).resolve().parents[3]
+    if not a.output.is_relative_to(root / '.debug'):
+        p.error('output must be inside this checkout .debug')
+    if a.output.exists():
+        p.error('output must be a new directory')
+    if a.output.is_relative_to(a.source) or a.source.is_relative_to(a.output):
+        p.error('source and output must not overlap')
+    renderer = a.source / 'src/vrend/vrend_renderer.c'
+    if not renderer.is_file() or not a.patch.is_file():
+        p.error('source renderer and patch must be existing files')
+    wsl = ['wsl.exe']
+    if a.wsl_distribution:
+        wsl += ['--distribution', a.wsl_distribution]
+    # Ask the selected distribution for its actual drive mapping. No /mnt assumption.
+    result = subprocess.run(wsl + ['--exec', 'wslpath', '-a', '-u', str(a.output)],
+                            check=True, capture_output=True, text=True, encoding='utf-8')
+    output = result.stdout.strip()
+    try:
+        absolute_wsl_path(output)
+    except argparse.ArgumentTypeError as error:
+        p.error('invalid wslpath output: ' + str(error))
+    a.output.mkdir(parents=True, exist_ok=False)
+    patch = a.output / 'input.patch'
+    shutil.copyfile(a.patch, patch)
+    copy = a.output / 'source'
+    shutil.copytree(a.source, copy)
+    for mode in (['--check'], []):
+        subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', *mode, str(patch)],
+                       cwd=copy, check=True)
+    text = (copy / 'src/vrend/vrend_renderer.c').read_text(encoding='utf-8')
+    names = ['vrend_xrgb_blit_resource', 'vrend_xrgb_blit_eligible', 'vrend_renderer_try_xrgb_blit']
+    functions = []
+    for name in names:
+        match = re.search(r'static bool ' + name + r'\([^{}]*\{.*?\n\}', text, re.S)
+        if not match:
+            raise SystemExit('missing exact production function ' + name)
+        functions.append(match.group())
+    package = Path(__file__).parent
+    prefix = (package / 'xrgb-test-types.h').read_text(encoding='utf-8')
+    (a.output / 'production.inc').write_text(prefix + '\n\n'.join(functions), encoding='utf-8')
+    for name in ('xrgb-real-gl.c', 'xrgb-test-adapter.h'):
+        shutil.copyfile(package / name, a.output / name)
+    script = build_script(output, a.wsl_toolchain, a.epoxy_root)
+    (a.output / 'build.sh').write_text(script, encoding='utf-8', newline='\n')
+    subprocess.run(wsl + ['--exec', '/bin/sh', str(PurePosixPath(output) / 'build.sh')], check=True)
+    manifest = {
+        'source_renderer_sha256': sha(renderer), 'patch_sha256': sha(patch),
+        'patched_renderer_sha256': sha(copy / 'src/vrend/vrend_renderer.c'),
+        'extracted_functions': names,
+        'build': {'wsl_distribution': a.wsl_distribution, 'wsl_output': output,
+                  'wsl_toolchain': a.wsl_toolchain, 'epoxy_root': a.epoxy_root},
+        'files': {name: sha(a.output / name) for name in
+                  ['production.inc', 'xrgb-test-adapter.h', 'xrgb-real-gl.c',
+                   'build.sh', 'xrgb-real-gl.exe', 'libepoxy-0.dll']}}
+    (a.output / 'build-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    print(a.output / 'xrgb-real-gl.exe')
+
+
+if __name__ == '__main__':
+    main()
