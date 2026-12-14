@@ -17,6 +17,9 @@ host_ns - guest_ns is r-Lipschitz in guest monotonic time. All sample intervals
 are intersected with those cones, using exact rational arithmetic. An infeasible
 bound is rejected, never widened automatically. The minimum required ppm is a
 necessary lower bound observed in these samples, not an upper bound on drift.
+The continuous ceiling is the rounded-up exact maximum intersection halfwidth
+over the entire sampled range. Its rational value and an attaining guest time
+are retained separately, before any outward rounding of event timestamps.
 Without a drift assumption there is no finite between-sample error guarantee.
 No extrapolation, browser timeOrigin, Present or physical latency is inferred.
 """
@@ -145,6 +148,67 @@ def correlate(rows, guest_ns, drift_ppm):
     return result
 
 
+def continuous_uncertainty(rows, drift_ppm):
+    """Exact maximum all-anchor intersection halfwidth on the sampled range.
+
+    Between consecutive guest anchors every cone has slope +r or -r. Prefix
+    and suffix extrema reduce each envelope to at most two lines. Their
+    crossings and interval endpoints exhaust the width's linear pieces.
+    No midpoint sampling, transport symmetry or wall time enters this bound.
+    """
+    if not rows:
+        raise ValueError('no clock samples')
+    if len({(r['host_epoch'], r['guest_boot_id']) for r in rows}) != 1:
+        raise ValueError('cannot correlate across host or guest boots')
+    ppm = Fraction(str(drift_ppm))
+    if ppm < 0 or ppm >= 1_000_000:
+        raise ValueError('drift_ppm must be nonnegative and below 1000000')
+    if ppm < minimum_drift(rows):
+        raise ValueError('drift bound inconsistent with exchange intervals')
+    rate = ppm / 1_000_000
+    ordered = sorted(rows, key=lambda row: row['guest_ns'])
+    # Prefix lower/upper intercepts have slopes -r/+r, respectively.
+    left = []
+    lo, hi = None, None
+    for row in ordered:
+        g = row['guest_ns']
+        lower = row['lower'] - g + rate*g
+        upper = row['upper'] - g - rate*g
+        lo = lower if lo is None else max(lo, lower)
+        hi = upper if hi is None else min(hi, upper)
+        left.append((lo, hi))
+    # Suffix lower/upper intercepts have slopes +r/-r.
+    right = [None] * len(ordered)
+    lo, hi = None, None
+    for index in range(len(ordered)-1, -1, -1):
+        row = ordered[index]
+        g = row['guest_ns']
+        lower = row['lower'] - g - rate*g
+        upper = row['upper'] - g + rate*g
+        lo = lower if lo is None else max(lo, lower)
+        hi = upper if hi is None else min(hi, upper)
+        right[index] = (lo, hi)
+    if len(ordered) == 1:
+        return ((ordered[0]['upper']-ordered[0]['lower'])/2,
+                Fraction(ordered[0]['guest_ns']))
+    best, location = Fraction(-1), None
+    for index in range(len(ordered)-1):
+        start, end = ordered[index]['guest_ns'], ordered[index+1]['guest_ns']
+        llo, lhi = left[index]
+        rlo, rhi = right[index+1]
+        candidates = {Fraction(start), Fraction(end)}
+        if rate:
+            candidates.update(x for x in ((llo-rlo)/(2*rate), (rhi-lhi)/(2*rate))
+                              if start <= x <= end)
+        for guest in sorted(candidates):
+            lower = max(llo-rate*guest, rlo+rate*guest)
+            upper = min(lhi+rate*guest, rhi-rate*guest)
+            halfwidth = (upper-lower)/2
+            if halfwidth > best:
+                best, location = halfwidth, guest
+    return best, location
+
+
 def wall_discontinuities(rows, threshold_ns=5_000_000):
     result = []
     for a, b in zip(rows, rows[1:]):
@@ -215,15 +279,15 @@ def analyze(documents, legacy_host_epoch=None, drift_ppm=None, guest_ns=None):
                 raise ValueError('drift_ppm must be nonnegative and below 1000000')
             group['assumed_drift_ppm'] = str(drift_ppm)
             group['drift_bound_consistent'] = rate >= required
-            # Worst-case error envelope across the sampled range. Adjacent
-            # anchors bound every point through their cones. This conservative
-            # ceiling can be larger than the all-anchor query at any one event.
+            # Tight continuous halfwidth of the all-anchor intersection. Keep
+            # the existing integer ceiling field, with exact rational evidence.
             if rate >= required:
-                widths = [r['upper']-r['lower'] for r in rows]
-                ordered = sorted(rows, key=lambda r: r['guest_ns'])
-                gaps = [b['guest_ns']-a['guest_ns'] for a, b in zip(ordered, ordered[1:])]
-                group['continuous_uncertainty_ceiling_ns'] = math.ceil(
-                    max(widths)/2 + rate*max(gaps, default=0)/2_000_000) + 1
+                halfwidth, location = continuous_uncertainty(rows, drift_ppm)
+                group['continuous_uncertainty_ceiling_ns'] = math.ceil(halfwidth)
+                group['continuous_uncertainty_exact_ns'] = dict(
+                    numerator=halfwidth.numerator, denominator=halfwidth.denominator)
+                group['continuous_uncertainty_guest_ns'] = dict(
+                    numerator=location.numerator, denominator=location.denominator)
             if guest_ns is not None:
                 if len(groups) != 1:
                     raise ValueError('select one boot group before querying an event')
