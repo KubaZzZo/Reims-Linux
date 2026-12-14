@@ -64,6 +64,12 @@ class ServerTests(unittest.TestCase):
             process.terminate()
         process.communicate(timeout=5)
 
+    def assert_clean_exit(self, process, timeout):
+        process.wait(timeout=timeout)
+        stdout, stderr = process.communicate(timeout=5)
+        self.assertEqual(process.returncode, 0, stdout + stderr)
+        self.assertNotIn('_enter_buffered_busy', stderr)
+
     def test_normal_and_existing_file_protection(self):
         with tempfile.TemporaryDirectory(dir=TMP) as directory:
             output = pathlib.Path(directory) / 'result.json'
@@ -85,7 +91,7 @@ class ServerTests(unittest.TestCase):
             response.read()
             conn.close()
             self.assertEqual(original, output.read_bytes())
-            process.wait(timeout=4)
+            self.assert_clean_exit(process, timeout=4)
             rejected = subprocess.run([sys.executable, str(SERVER), '--output', str(output)], capture_output=True, timeout=3)
             self.assertNotEqual(rejected.returncode, 0)
             self.assertEqual(original, output.read_bytes())
@@ -97,7 +103,7 @@ class ServerTests(unittest.TestCase):
             process, port = self.start(output, seconds=1)
             with socket.create_connection(('127.0.0.1', port), timeout=2) as sock:
                 sock.sendall(b'POST /result HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\n{')
-                process.wait(timeout=3)
+                self.assert_clean_exit(process, timeout=3)
             self.assertLess(time.monotonic()-started, 3)
             self.assertFalse(output.exists())
 
@@ -107,7 +113,32 @@ class ServerTests(unittest.TestCase):
             process, port = self.start(output, seconds=1)
             with socket.create_connection(('127.0.0.1', port), timeout=2) as sock:
                 sock.sendall(b'POST /result HTTP/1.1\r\nHost:')
-                process.wait(timeout=3)
+                self.assert_clean_exit(process, timeout=3)
+            self.assertFalse(output.exists())
+
+    def test_trickling_body_cannot_extend_lifetime(self):
+        # Per-read socket timeouts alone allow a sender to extend its lifetime
+        # indefinitely. Exercise explicit shutdown of every active handler.
+        with tempfile.TemporaryDirectory(dir=TMP) as directory:
+            output = pathlib.Path(directory) / 'never.json'
+            process, port = self.start(output, seconds=1)
+            stopped = threading.Event()
+            with socket.create_connection(('127.0.0.1', port), timeout=2) as sock:
+                sock.sendall(b'POST /result HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\n{')
+                def trickle():
+                    while not stopped.wait(.05):
+                        try:
+                            sock.sendall(b' ')
+                        except OSError:
+                            break
+                sender = threading.Thread(target=trickle)
+                sender.start()
+                try:
+                    self.assert_clean_exit(process, timeout=3)
+                finally:
+                    stopped.set()
+                    sender.join(timeout=4)
+                self.assertFalse(sender.is_alive())
             self.assertFalse(output.exists())
 
 if __name__ == '__main__':
