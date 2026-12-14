@@ -158,6 +158,39 @@ def launch_signature(run, arm, xrgb_switch):
     return dict(argv=normalized, environment=env)
 
 
+def isolation_evidence(run, arm, xrgb_switch):
+    marker = b'REIMS_XRGB_BLIT v=1 hit same-context blit+alpha-clear'
+    hits = switches = 0
+    with (run / 'qemu.stderr.log').open('rb') as stream:
+        for line in stream:
+            require(b'REIMS_BLIT_DETAIL' not in line, 'REIMS_BLIT_DETAIL diagnostic in stderr')
+            hits += line.count(marker)
+            switches += line.count(b'REIMS_XRGB_BLIT')
+    if xrgb_switch:
+        expected = 1 if arm == 'B' else 0
+        require(hits == expected and switches == expected,
+                'XRGB stderr requires exactly one hit for B and none for A')
+
+    rows = read(run / 'block-nodes.json')['return']
+    nodes = {row['node-name']: row for row in rows}
+    require(len(nodes) == len(rows), 'duplicate QMP block node')
+    argv = read(run / 'launch.json')['argv']
+    blocks = [json.loads(value) for key, value in zip(argv[1::2], argv[2::2]) if key == '-blockdev']
+    bases = [block for block in blocks if block.get('node-name') == 'base']
+    require(len(bases) == 1, 'requires one launch base block node')
+    base_path = pathlib.Path(bases[0]['file']['filename'])
+    require(base_path.is_absolute(), 'launch base path must be absolute')
+    for name, path, readonly in (('base', base_path, True),
+                                  ('osdisk', run / 'system-overlay.qcow2', False)):
+        node = nodes[name]
+        actual = pathlib.Path(node['image']['filename'])
+        require(node['ro'] is readonly and actual.is_absolute() and actual.resolve() == path.resolve(),
+                'QMP block isolation mismatch ' + name)
+    require(base_path.resolve() != (run / 'system-overlay.qcow2').resolve(),
+            'base must differ from this boot overlay')
+    return dict(xrgb_hits=hits, xrgb_records=switches, block_isolation=True)
+
+
 def boot(run, arm, expected_hash, xrgb_switch):
     require(not list(run.rglob('failure.txt')) and not (run / 'shutdown-timeout.json').exists(),
             'failure or shutdown timeout record present')
@@ -178,6 +211,7 @@ def boot(run, arm, expected_hash, xrgb_switch):
     metadata = read(run / 'arm.json')
     require(metadata['arm'] == arm and metadata['sha256'] == expected_hash and
             metadata.get('xrgb_switch', False) is xrgb_switch, 'arm manifest mismatch')
+    evidence = isolation_evidence(run, arm, xrgb_switch)
     manifest = hashes(read(run / 'runtime-sha256.json'))
     files = list((run / 'runtime').rglob('*'))
     require(not any(p.is_symlink() or (hasattr(p, 'is_junction') and p.is_junction()) for p in files),
@@ -205,7 +239,7 @@ def boot(run, arm, expected_hash, xrgb_switch):
                 and resources['pid'] == read(run / 'process.json')['pid'], 'invalid QEMU resource capture')
         require(all(number(resources[k]) for k in ('total_cpu_seconds', 'peak_working_set_bytes', 'peak_commit_bytes')),
                 'invalid QEMU resource counters')
-    return dict(trials=trials, resources=resources, boot_id=context['boot_id'],
+    return dict(trials=trials, resources=resources, boot_id=context['boot_id'], evidence=evidence,
                 signature=dict(protected=protected, collectors=collectors,
                     runtime={k: v for k, v in manifest.items() if k != VIRGL},
                     launch=launch_signature(run, arm, xrgb_switch), desktop=context['desktop'],
@@ -268,7 +302,8 @@ def analyze(root, xrgb_switch=False):
             row['failure_records'] = [dict(path=str(p), text=p.read_text(encoding='utf-8', errors='replace'))
                                       for p in run.rglob('failure.txt')]
             result = boot(run, arm, expected[arm], xrgb_switch)
-            row.update(trials=result['trials'], resources=result['resources'], boot_id=result['boot_id'])
+            row.update(trials=result['trials'], resources=result['resources'], boot_id=result['boot_id'],
+                       evidence=result['evidence'])
             require(result['boot_id'] not in identities, 'guest boot ID reused; not ten cold boots')
             identities.add(result['boot_id'])
             if reference is None:
