@@ -14,16 +14,29 @@ import (
 
 // Config deliberately has no arbitrary extra arguments or PATH lookup.
 type Config struct {
-	Profile       string   `json:"profile"`
-	QEMU          string   `json:"qemu"`
-	QEMUImg       string   `json:"qemuImg"`
-	DataDir       string   `json:"dataDir,omitempty"`
-	Version       string   `json:"version"`
-	QEMUSHA256    string   `json:"qemuSHA256"`
-	QEMUImgSHA256 string   `json:"qemuImgSHA256"`
-	CPU           string   `json:"cpu"`
-	IRQChip       string   `json:"irqchip"`
-	Firmware      Firmware `json:"firmware"`
+	Profile       string       `json:"profile"`
+	QEMU          string       `json:"qemu"`
+	QEMUImg       string       `json:"qemuImg"`
+	DataDir       string       `json:"dataDir,omitempty"`
+	Version       string       `json:"version"`
+	QEMUSHA256    string       `json:"qemuSHA256"`
+	QEMUImgSHA256 string       `json:"qemuImgSHA256"`
+	GraphicsDLLs  GraphicsDLLs `json:"graphicsDLLs,omitempty"`
+	CPU           string       `json:"cpu"`
+	IRQChip       string       `json:"irqchip"`
+	Firmware      Firmware     `json:"firmware"`
+}
+
+// GraphicsDLLs pins the complete graphics group beside the resolved QEMU EXE.
+// Keys are fixed filenames, never caller-supplied load paths.
+type GraphicsDLLs map[string]string
+
+func (g *GraphicsDLLs) UnmarshalJSON(data []byte) error {
+	if strings.TrimSpace(string(data)) == "null" {
+		return fmt.Errorf("graphicsDLLs must be omitted or contain all three DLL SHA-256 digests")
+	}
+	type digests GraphicsDLLs
+	return json.Unmarshal(data, (*digests)(g))
 }
 
 type Firmware struct {
@@ -90,6 +103,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Firmware.GPUSharedBAR != nil && (c.Profile != "winq-emu-alpha10" || c.Version != "11.0.0" || c.Firmware.Layout != "split") {
 		return fmt.Errorf("gpuSharedBAR requires pinned WINQ Alpha10/11.0.0 split firmware")
+	}
+	if c.GraphicsDLLs != nil && (c.Profile != "winq-emu-alpha10" || c.Version != "11.0.0") {
+		return fmt.Errorf("graphicsDLLs requires pinned WINQ Alpha10/11.0.0")
 	}
 	if c.DataDir != "" {
 		if !filepath.IsAbs(c.DataDir) {
@@ -158,6 +174,41 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("gpuSharedBAR CODE must be separate and match original CODE size")
 		}
 		patch.Code = p
+	}
+	return c.validateGraphicsDLLs()
+}
+
+func (c *Config) validateGraphicsDLLs() error {
+	if c.GraphicsDLLs == nil {
+		return nil // Existing configurations retain their original behavior.
+	}
+	names := [...]string{"libvirglrenderer-1.dll", "libepoxy-0.dll", "SDL2.dll"}
+	if len(c.GraphicsDLLs) != len(names) {
+		return fmt.Errorf("graphicsDLLs must contain exactly libvirglrenderer-1.dll, libepoxy-0.dll and SDL2.dll")
+	}
+	for _, name := range names {
+		digest, ok := c.GraphicsDLLs[name]
+		if !ok {
+			return fmt.Errorf("graphicsDLLs missing SHA-256 for %s", name)
+		}
+		path := filepath.Join(filepath.Dir(c.QEMU), name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return fmt.Errorf("graphicsDLLs %s: %w", name, err)
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("graphicsDLLs requires a nonempty regular file without redirection: %s", path)
+		}
+		resolved, err := regularAbsolute(path)
+		if err != nil {
+			return fmt.Errorf("graphicsDLLs %s: %w", name, err)
+		}
+		if resolved != path {
+			return fmt.Errorf("graphicsDLLs does not accept redirection: %s", path)
+		}
+		if err := verifyHash(path, digest); err != nil {
+			return fmt.Errorf("graphicsDLLs: %w", err)
+		}
 	}
 	return nil
 }
