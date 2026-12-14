@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "baseProjectCommit": "d4ee4091c69a50ad342c2197aaf91d78bc95f56c",
+  "input": {
+    "path": "src/vrend/vrend_renderer.c",
+    "sha256": "a2840a1c6140eb77fd81c3a1ba53f12daba1edb2877175d2ff952437c472a3e6",
+    "description": "provided virgl-pinned source with Windows build and H.264 patches"
+  },
+  "patch": {
+    "path": "patches/virglrenderer/xrgb-blit.patch",
+    "sha256": "82e8e4cc4f36a99000ecabd431406c2b9c73bdb3ad7a7e4103f9569e0424d549"
+  },
+  "enableEnvironment": {
+    "REIMS_XRGB_BLIT": "1"
+  },
+  "binaryBuilt": false,
+  "hardwareValidated": false,
+  "scissorState": "GL_MAX_VIEWPORTS enable bits saved, global disable, per-index restore"
+}
