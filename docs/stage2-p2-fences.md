@@ -1,5 +1,50 @@
 # P2 宿主 Fence 与长帧复核
 
+## 第三轮 ReadyAB 的队列与提交边界
+
+**保持 XRGB 默认关闭。** 五轮交错插桩对照中，A 有 9/10,624 个 ≥100 ms rAF 间隔，B 有 10/11,669 个，全部集中在 B2。B 的 GL 回退和跨上下文同步删除均为零。两臂的长帧均出自未通过 1,000 ppm 校时的启动，不能据此调整轮询、同步对象回收或唤醒策略。
+
+### 两组同启动对照
+
+选取 `ReadyAB-03-round2-B` 的两处慢提交记录，各取其后第一条上下文和字节数均相同的提交作对照。两组各自左右紧邻的 ctrl 类型也相同。提交内容没有留存，相同字节数不能证明指令相同。日志行号从 1 开始。
+
+按左右 ctrl 的实测 Fence ID 查找探针事件 20，取左侧创建返回至右侧创建开始的半开区间。四段均为 PID 40424、TID 5804、10 MHz QPC。区间内所有探针调用取并集，避免重复计算嵌套调用。`ctx_submit` 只在 QEMU 日志中出现一次时点，表内另列它到下条 ctrl 的 UTC 差。两种区间的端点不同。
+
+| 提交行 | ctx / 字节 | 左右 Fence ID（十进制） | 提交记录至 ctrl ms | 创建之间 QPC ms | 探针未覆盖 ms |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 23694 | 0xa / 8916 | 8031 → 8032 | 120.507 | 121.4873 | 121.2674 |
+| 23722 | 0xa / 8916 | 8040 → 8041 | 2.114 | 3.1184 | 2.5082 |
+| 44806 | 0x7 / 4104 | 15083 → 15084 | 87.441 | 88.0920 | 87.9461 |
+| 44829 | 0x7 / 4104 | 15091 → 15092 | 0.000 | 0.4851 | 0.4851 |
+
+第一组慢段中，探针序号 112912 的轮询结束到 112914 的首个 blit 开始相隔 120.2485 ms。两次 blit 总计 0.2178 ms，对照为 0.6033 ms。第二组慢段只记录到 0.1459 ms 轮询，其中 `glClientWaitSync` 为 0.0019 ms。对照的两行 UTC 同值，仍可在 QPC 中看到间隔。现有数据没有 `virgl_renderer_submit_cmd` 返回时间、逐条 `decode_table[cmd]` 计时或区间内线程 CPU 时间。未覆盖时间不能直接计为提交执行、驱动等待或调度延迟。
+
+### 隔离复测的事件清单
+
+[`configs/stage2-p2-queue.events`](../configs/stage2-p2-queue.events) 供短时诊断手动启用，保留原有七个 GPU 事件，增加 `virtio_queue_notify`、`virtqueue_pop`、`virtio_gpu_cmd_suspended`、`virtqueue_fill`、`virtqueue_flush` 和 `virtio_notify`。独立 QEMU 可用 `-trace events=configs/stage2-p2-queue.events`，另用 `-D` 指向该次启动的全新日志。原采集器审核了启动参数，未自动加载这份清单。沿用 QMP 时可在原采集点逐个核对清单中的事件名及启用状态，保留实际启用时间。禁止把加开全设备追踪的结果混入无探针验收。
+
+队列事件覆盖网卡、块设备等所有 virtio 设备。先独立确认本次启动的 GPU 控制队列，再按 `vq` 区分队列，按同队列 `elem` 的单次 pop 到 fill 匹配描述符，保留批量 flush 与地址重复使用情况。没有唯一关联时将设备、命令或 Fence 归属留空。宿主通知不能代替客体入队，资源刷新与 GL `glFlush` 分开记录。仅凭相邻日志不能将通知、描述符、提交和 Fence 绑定为一条命令。
+
+用同 SHA 的独立 QEMU 副本执行 `-machine none -nodefaults -no-user-config -S -display none -nic none -monitor none -serial none -qmp stdio` 预检。`query-block` 为空，`trace-event-get-state` 查询 `virt*` 时，未加载清单启用 0 项，LF 和 CRLF 清单均启用指定的 13 项。首轮连续输入发生 QMP JSON 解析错误，保留原输出，分开发送带 ID 的请求后正常退出。仅验证开关，未启动客体，未测事件开销或性能收益。
+
+### 复算与限制
+
+归档根目录为 `D:/P2ProfileR3-1214`。`measure/.debug/ReadyAB` 十次启动按 `scripts/stage2-p2-gaps.py` 默认口径复算，共 187,682 对 ctrl/resp，452 段 ≥50 ms，其中 249 段 ≥100 ms（224 段零在途、25 段有在途）。这些计数含页面外时段。48 段需要宿主时间外推，剔除后剩 404 段 ≥50 ms。仅 06、07、08、09 通过客体单调时钟与 QPC 校验。
+
+同一归档下的 `join/tracejoin.py` 可用 `--launch` 指向 `ReadyAB-03-round2-B` 目录，以 `--windows` 读取[四段 QPC 窗口](stage2-p2-ready03-windows.json)，`--schema` 选 `probe/locked4086/schema.txt`。为保护归档，在新目录复制 `join` 的四个模块（tracejoin、clockmap、fenceaudit、probe），将 `--out` 设为副本下的新目录。`--evidence` 使用 `stage2-p2-gaps.py --threshold-ms 33.333` 对该次启动单独产生的 JSON，以匹配关联工具固定阈值。86 段的行号、时长和在途 ID 均一致。取 `windows.jsonl` 中 `source=specified_qpc` 的四条，避免混入工具自动列出的空档。
+
+| 输入 | SHA-256 |
+| --- | --- |
+| QEMU | `a1509091be11d40f4cf0fb83aa2b6fe64c859e60ab5bf42e94b8cc9483bb7d9b` |
+| locked4086 / probe.patch | `ee476848e84af11366f8a316d8437a939c60abedd31307b0b4655deda043f902` |
+| vrend_renderer.c | `436e61ccb624371b06b9a78afa473ff409b3e685a21bb82a43a0b757d06b42ea` |
+| reims_p2_trace.h | `2ffd40258a3b2ebd17c5709b23cec9c3f03e0684d21c358d4ac09fa71c972c72` |
+| libvirglrenderer-1.dll | `4086ac508317918171f3f63ed32e50662615f65e02ebc713cc64c15afe335d34` |
+| ReadyAB-03 / qemu-trace.log | `36767090e4cef87ca4becfc931dac415bb9b7272440e2993d6653825b79a6bc7` |
+| ReadyAB-03 / virgl.bin | `77295c31f2a95b348903695fb54a15dcda90d56d52f8ec977d034ea40834865b` |
+
+保留 TimingAB 构建不符、FrozenAB 与 TraceAB 的 WHPX 异常、LateAB 超时与缺输入、ReadyAB 七次启动期模块枚举不全及 v2 审计失败。v3 事后核对未补齐启动瞬间证据。KWin 仅有测量前后状态，普通权限 ETW 预检返回 `0x80070005`，缺同轮 Present、合成完成帧和实物指标。当前未生成无探针修复构建，仍需在定位可复现的阻塞后单独完成至少五轮同负载交错 A/B。
+
 ## 第二轮 RefAB 的相邻事件空档
 
 Profile 第二轮重新采集了五轮完整的 AB、BA、AB、BA、AB。以下是对这批数据的离线复算。早批失败与补跑单列在后文。两批共用下表中的修订 DLL，XRGB 继续默认关闭。
