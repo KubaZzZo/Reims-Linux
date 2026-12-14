@@ -15,7 +15,7 @@ typedef unsigned GLenum;
 typedef unsigned char GLboolean;
 typedef float GLfloat;
 enum {
- GL_NONE, GL_TEXTURE_2D, GL_RGBA8, GL_TEXTURE_BINDING_2D,
+ GL_MAX_VIEWPORTS, GL_NONE, GL_TEXTURE_2D, GL_RGBA8, GL_TEXTURE_BINDING_2D,
  GL_TEXTURE_INTERNAL_FORMAT, GL_SCISSOR_TEST, GL_FRAMEBUFFER_SRGB,
  GL_RASTERIZER_DISCARD, GL_READ_FRAMEBUFFER_BINDING,
  GL_DRAW_FRAMEBUFFER_BINDING, GL_SCISSOR_BOX, GL_COLOR_WRITEMASK,
@@ -74,14 +74,18 @@ static bool vrend_blit_needs_redblue_swizzle(struct vrend_resource *s,
  struct vrend_resource *d,const struct pipe_blit_info *b)
 {(void)s;(void)d;(void)b;return redblue;}
 
-struct state {GLint texture,read,draw,scissor[4];GLboolean mask[4],scissor_on,srgb,discard;};
+enum { TEST_MAX_VIEWPORTS = 65 };
+static GLint max_viewports=16;
+static bool global_scissor_disabled;
+struct state {GLint texture,read,draw,scissor[4],other_boxes[TEST_MAX_VIEWPORTS-1][4];GLboolean mask[4],scissor_on[TEST_MAX_VIEWPORTS],srgb,discard;};
 static struct state state;
 static bool complete=true;
 static int src_actual=GL_RGBA8,dst_actual=GL_RGBA8,blits,clears;
 static int src_rect[4],dst_rect[4],clear_rect[4];
 static GLuint source_view,destination_view;
 static void glGetIntegerv(GLenum p,GLint *v) {
- if(p==GL_TEXTURE_BINDING_2D)*v=state.texture;
+ if(p==GL_MAX_VIEWPORTS)*v=max_viewports;
+ else if(p==GL_TEXTURE_BINDING_2D)*v=state.texture;
  else if(p==GL_READ_FRAMEBUFFER_BINDING)*v=state.read;
  else {assert(p==GL_DRAW_FRAMEBUFFER_BINDING);*v=state.draw;}
 }
@@ -91,7 +95,7 @@ static void glGetTexLevelParameteriv(GLenum t,int l,GLenum p,GLint *v) {
  assert((GLuint)state.texture==source_view||(GLuint)state.texture==destination_view);
  *v=(GLuint)state.texture==source_view?src_actual:dst_actual;
 }
-static GLboolean glIsEnabledi(GLenum p,GLuint i) {assert(p==GL_SCISSOR_TEST&&i==0);return state.scissor_on;}
+static GLboolean glIsEnabledi(GLenum p,GLuint i) {assert(p==GL_SCISSOR_TEST&&i<(GLuint)max_viewports);return state.scissor_on[i];}
 static GLboolean glIsEnabled(GLenum p) {assert(p==GL_FRAMEBUFFER_SRGB||p==GL_RASTERIZER_DISCARD);return p==GL_FRAMEBUFFER_SRGB?state.srgb:state.discard;}
 static void glGetIntegeri_v(GLenum p,GLuint i,GLint *v) {assert(p==GL_SCISSOR_BOX&&i==0);memcpy(v,state.scissor,sizeof(state.scissor));}
 static void glGetBooleani_v(GLenum p,GLuint i,GLboolean *v) {assert(p==GL_COLOR_WRITEMASK&&i==0);memcpy(v,state.mask,sizeof(state.mask));}
@@ -105,21 +109,25 @@ static void glFramebufferTexture2D(GLenum p,GLenum a,GLenum t,GLuint n,int l) {
 static void glReadBuffer(GLenum p) {assert(p==GL_COLOR_ATTACHMENT0&&state.read==91);}
 static void glDrawBuffer(GLenum p) {assert(p==GL_COLOR_ATTACHMENT0&&state.draw==92);}
 static GLenum glCheckFramebufferStatus(GLenum p) {(void)p;return complete?GL_FRAMEBUFFER_COMPLETE:0;}
-static void glDisablei(GLenum p,GLuint i) {assert(p==GL_SCISSOR_TEST&&i==0);state.scissor_on=false;}
-static void glEnablei(GLenum p,GLuint i) {assert(p==GL_SCISSOR_TEST&&i==0);state.scissor_on=true;}
-static void glDisable(GLenum p) {if(p==GL_FRAMEBUFFER_SRGB)state.srgb=false;else {assert(p==GL_RASTERIZER_DISCARD);state.discard=false;}}
+static void glDisablei(GLenum p,GLuint i) {assert(p==GL_SCISSOR_TEST&&i<(GLuint)max_viewports);state.scissor_on[i]=false;}
+static void glEnablei(GLenum p,GLuint i) {assert(p==GL_SCISSOR_TEST&&i<(GLuint)max_viewports);state.scissor_on[i]=true;}
+static void glDisable(GLenum p) {if(p==GL_SCISSOR_TEST){memset(state.scissor_on,0,(size_t)max_viewports);global_scissor_disabled=true;}else if(p==GL_FRAMEBUFFER_SRGB)state.srgb=false;else {assert(p==GL_RASTERIZER_DISCARD);state.discard=false;}}
 static void glEnable(GLenum p) {if(p==GL_FRAMEBUFFER_SRGB)state.srgb=true;else {assert(p==GL_RASTERIZER_DISCARD);state.discard=true;}}
 static void glColorMaski(GLuint i,GLboolean r,GLboolean g,GLboolean b,GLboolean a) {assert(i==0);state.mask[0]=r;state.mask[1]=g;state.mask[2]=b;state.mask[3]=a;}
 static void glScissorIndexed(GLuint i,GLint x,GLint y,GLint w,GLint h) {assert(i==0);state.scissor[0]=x;state.scissor[1]=y;state.scissor[2]=w;state.scissor[3]=h;}
 static void glScissorIndexedv(GLuint i,const GLint *v) {assert(i==0);memcpy(state.scissor,v,sizeof(state.scissor));}
 static void glBlitFramebuffer(int x0,int y0,int x1,int y1,int dx0,int dy0,int dx1,int dy1,GLenum m,GLenum f) {
- assert(state.read==91&&state.draw==92&&!state.scissor_on&&!state.srgb&&!state.discard);
+ assert(state.read==91&&state.draw==92&&!state.srgb&&!state.discard);
+ /* Model the Intel regression: an indexed disable cannot replace the global call. */
+ assert(global_scissor_disabled);
+ for(GLint i=0;i<max_viewports;i++)assert(!state.scissor_on[i]);
  assert(m==GL_COLOR_BUFFER_BIT);(void)f;
  int s[]={x0,y0,x1,y1},d[]={dx0,dy0,dx1,dy1};
  memcpy(src_rect,s,sizeof(s));memcpy(dst_rect,d,sizeof(d));blits++;
 }
 static void glClearBufferfv(GLenum p,int b,const GLfloat *v) {
- assert(p==GL_COLOR&&b==0&&v[3]==1.0f&&state.draw==92&&state.scissor_on);
+ assert(p==GL_COLOR&&b==0&&v[3]==1.0f&&state.draw==92&&state.scissor_on[0]);
+ for(GLint i=1;i<max_viewports;i++)assert(!state.scissor_on[i]);
  assert(!state.mask[0]&&!state.mask[1]&&!state.mask[2]&&state.mask[3]);
  assert(!state.srgb&&!state.discard);memcpy(clear_rect,state.scissor,sizeof(clear_rect));clears++;
 }
@@ -167,13 +175,22 @@ int main(void) {
  dst.base.format=VIRGL_FORMAT_R8G8B8A8_SRGB;
  REJECT(info.dst_view,22);info.dst_view=56;
  assert(vrend_xrgb_blit_eligible(&ctx,&src,&dst,&info));
+ const GLint viewport_counts[]={1,4,16,37,65};
+ for(unsigned count=0;count<sizeof(viewport_counts)/sizeof(viewport_counts[0]);count++)
+ for(int pattern=0;pattern<4;pattern++)
  for(int h=44;h<=194;h+=150)for(int bits=0;bits<128;bits++) {
+  max_viewports=viewport_counts[count];
+  global_scissor_disabled=false;
   info.b.src.box.height=-h;info.b.dst.box.height=h;
   info.src_y1=1080-h;info.dst_y1=h;
   if(h==44){dst.base.format=VIRGL_FORMAT_R8G8B8A8_UNORM;info.dst_view=22;dst.base.height0=44;}
   else {dst.base.format=VIRGL_FORMAT_R8G8B8A8_SRGB;info.dst_view=56;dst.base.height0=1080;info.b.filter=1;info.b.render_condition_enable=true;}
   source_view=info.src_view;destination_view=info.dst_view;
-  state=(struct state){.texture=33,.read=34,.draw=35,.scissor={11,12,13,14},.mask={bits&1,(bits>>1)&1,(bits>>2)&1,(bits>>3)&1},.scissor_on=(bits>>4)&1,.srgb=(bits>>5)&1,.discard=(bits>>6)&1};
+  state=(struct state){.texture=33,.read=34,.draw=35,.scissor={11,12,13,14},.mask={bits&1,(bits>>1)&1,(bits>>2)&1,(bits>>3)&1},.scissor_on={0},.srgb=(bits>>5)&1,.discard=(bits>>6)&1};
+  for(GLint i=0;i<max_viewports;i++)state.scissor_on[i]=
+   pattern==0?false:pattern==1?true:pattern==2?(i==0):((i+bits)%3==0);
+  state.scissor_on[0]=(bits>>4)&1;
+  for(int i=0;i<TEST_MAX_VIEWPORTS-1;i++)for(int j=0;j<4;j++)state.other_boxes[i][j]=100+i*4+j;
   struct state saved=state;
   assert(vrend_renderer_try_xrgb_blit(&ctx,&src,&dst,&info));assert(!memcmp(&saved,&state,sizeof(state)));
   assert(src_rect[0]==0&&src_rect[1]==1080-h&&src_rect[2]==1920&&src_rect[3]==1080);
@@ -196,6 +213,9 @@ int main(void) {
  complete=false;assert(!vrend_renderer_try_xrgb_blit(&ctx,&src,&dst,&info));assert(!memcmp(&saved,&state,sizeof(state))&&blits==before);
  complete=true;dst_actual=99;assert(!vrend_renderer_try_xrgb_blit(&ctx,&src,&dst,&info));assert(!memcmp(&saved,&state,sizeof(state))&&blits==before);
  dst_actual=GL_RGBA8;src_actual=99;assert(!vrend_renderer_try_xrgb_blit(&ctx,&src,&dst,&info));assert(!memcmp(&saved,&state,sizeof(state))&&blits==before);
- assert(blits==257&&clears==257);
- printf("PASS %u rejection cases, 256 admitted state combinations, offset rect, actual-format and incomplete-FBO fallback\n",rejected);
+ assert(blits==5121&&clears==5121);
+ src_actual=GL_RGBA8;
+ max_viewports=0;assert(!vrend_renderer_try_xrgb_blit(&ctx,&src,&dst,&info));
+ assert(!memcmp(&saved,&state,sizeof(state))&&blits==before);
+ printf("PASS %u rejection cases, 5120 admitted state combinations across 1/4/16/37/65 viewports, offset rect, actual-format and incomplete-FBO fallback\n",rejected);
 }

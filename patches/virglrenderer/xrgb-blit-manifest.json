@@ -8,11 +8,12 @@
   },
   "patch": {
     "path": "patches/virglrenderer/xrgb-blit.patch",
-    "sha256": "313efc0288b7751a48787070f0c020261379a93f340f20d08e3113a7e58e520d"
+    "sha256": "82e8e4cc4f36a99000ecabd431406c2b9c73bdb3ad7a7e4103f9569e0424d549"
   },
   "enableEnvironment": {
     "REIMS_XRGB_BLIT": "1"
   },
   "binaryBuilt": false,
-  "hardwareValidated": false
+  "hardwareValidated": false,
+  "scissorState": "GL_MAX_VIEWPORTS enable bits saved, global disable, per-index restore"
 }
