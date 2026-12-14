@@ -19,7 +19,7 @@ diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
     if (!has_feature(feat_gles31_vertex_attrib_binding)) {
-@@ -11186,6 +11190,160 @@
+@@ -11186,6 +11190,177 @@
 
  }
 
@@ -111,7 +111,15 @@ diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
 +
 +   GLint read_fb, draw_fb, scissor[4];
 +   GLboolean mask[4];
-+   GLboolean scissor_enabled = glIsEnabledi(GL_SCISSOR_TEST, 0);
++   GLint max_viewports = 0;
++   glGetIntegerv(GL_MAX_VIEWPORTS, &max_viewports);
++   if (max_viewports <= 0)
++      return false;
++   GLboolean *scissor_enabled = calloc((size_t)max_viewports, sizeof(*scissor_enabled));
++   if (!scissor_enabled)
++      return false;
++   for (GLint i = 0; i < max_viewports; i++)
++      scissor_enabled[i] = glIsEnabledi(GL_SCISSOR_TEST, i);
 +   GLboolean srgb_enabled = glIsEnabled(GL_FRAMEBUFFER_SRGB);
 +   GLboolean discard_enabled = glIsEnabled(GL_RASTERIZER_DISCARD);
 +   glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fb);
@@ -121,8 +129,10 @@ diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
 +
 +   if (!ctx->sub->xrgb_blit_fb_ids[0])
 +      glGenFramebuffers(2, ctx->sub->xrgb_blit_fb_ids);
-+   if (!ctx->sub->xrgb_blit_fb_ids[0] || !ctx->sub->xrgb_blit_fb_ids[1])
++   if (!ctx->sub->xrgb_blit_fb_ids[0] || !ctx->sub->xrgb_blit_fb_ids[1]) {
++      free(scissor_enabled);
 +      return false;
++   }
 +   glBindFramebuffer(GL_READ_FRAMEBUFFER, ctx->sub->xrgb_blit_fb_ids[0]);
 +   glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
 +                          GL_TEXTURE_2D, info->src_view, 0);
@@ -135,7 +145,9 @@ diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
 +      glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE &&
 +      glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
 +   if (complete) {
-+      glDisablei(GL_SCISSOR_TEST, 0);
++      /* Intel's global-scissor case requires the non-indexed disable.
++       * It changes every enable bit, so preserve and restore ALL indices. */
++      glDisable(GL_SCISSOR_TEST);
 +      glDisable(GL_FRAMEBUFFER_SRGB);
 +      glDisable(GL_RASTERIZER_DISCARD);
 +      glBlitFramebuffer(info->b.src.box.x, info->src_y1,
@@ -154,8 +166,12 @@ diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
 +      glClearBufferfv(GL_COLOR, 0, alpha_one);
 +      glColorMaski(0, mask[0], mask[1], mask[2], mask[3]);
 +      glScissorIndexedv(0, scissor);
-+      if (!scissor_enabled)
-+         glDisablei(GL_SCISSOR_TEST, 0);
++      for (GLint i = 0; i < max_viewports; i++) {
++         if (scissor_enabled[i])
++            glEnablei(GL_SCISSOR_TEST, i);
++         else
++            glDisablei(GL_SCISSOR_TEST, i);
++      }
 +      if (srgb_enabled)
 +         glEnable(GL_FRAMEBUFFER_SRGB);
 +      if (discard_enabled)
@@ -173,6 +189,7 @@ diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
 +                          GL_TEXTURE_2D, 0, 0);
 +   glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fb);
 +   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw_fb);
++   free(scissor_enabled);
 +   return complete;
 +}
 +
@@ -180,7 +197,7 @@ diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
  static void vrend_renderer_blit_int(struct vrend_context *ctx,
                                      struct vrend_resource *src_res,
                                      struct vrend_resource *dst_res,
-@@ -11210,7 +11368,9 @@
+@@ -11210,7 +11385,9 @@
 
     vrend_renderer_prepare_blit_extra_info(ctx, src_res, dst_res, &blit_info);
 

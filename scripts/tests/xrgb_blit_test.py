@@ -45,6 +45,18 @@ def main():
         assert result.stderr.splitlines() == [marker], result.stderr
         print(result.stdout, end="")
         print("PASS one stderr hit marker and no synchronization/context calls")
+        # Reintroducing the previous index-zero-only disable must fail even
+        # though index zero itself is disabled successfully.
+        regression = helper.replace("glDisable(GL_SCISSOR_TEST);",
+                                    "glDisablei(GL_SCISSOR_TEST, 0);")
+        assert regression != helper
+        source.write_text(fixture.replace("/* PATCH_HELPER */", regression), encoding="utf-8")
+        subprocess.run([args.cc, "-std=gnu11", "-Wall", "-Wextra", "-Werror",
+                        str(source), "-o", str(binary)], check=True)
+        result = subprocess.run([str(binary)], capture_output=True, text=True,
+                                env=environment, cwd=directory)
+        assert result.returncode != 0 and "global_scissor_disabled" in result.stderr, result
+        print("PASS regression fixture rejects the previous indexed-only disable")
 
 
 if __name__ == "__main__":
