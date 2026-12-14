@@ -1,0 +1,56 @@
+[
+  {
+    "launch": "QueueAB-04-round2-A",
+    "label": "src15-slow",
+    "submit_line": 234523,
+    "right_fence": "0x448b",
+    "operations": [6293, 6294],
+    "begin_qpc": 2943365701083,
+    "end_qpc": 2943367359155
+  },
+  {
+    "launch": "QueueAB-04-round2-A",
+    "label": "src15-control",
+    "submit_line": 235402,
+    "right_fence": "0x44be",
+    "operations": [6314, 6315],
+    "begin_qpc": 2943372298326,
+    "end_qpc": 2943372400259
+  },
+  {
+    "launch": "QueueAB-04-round2-A",
+    "label": "src7-slow",
+    "submit_line": 234646,
+    "right_fence": "0x4494",
+    "operations": [6297, 6298],
+    "begin_qpc": 2943367525665,
+    "end_qpc": 2943369535479
+  },
+  {
+    "launch": "QueueAB-04-round2-A",
+    "label": "src7-control",
+    "submit_line": 235119,
+    "right_fence": "0x44ae",
+    "operations": [6309, 6310],
+    "begin_qpc": 2943371819621,
+    "end_qpc": 2943371944011
+  },
+  {
+    "launch": "QueueAB-04-round2-A",
+    "label": "src24-slow",
+    "submit_line": 234850,
+    "right_fence": "0x449e",
+    "operations": [6302, 6303],
+    "begin_qpc": 2943369765911,
+    "end_qpc": 2943371100999
+  },
+  {
+    "launch": "QueueAB-04-round2-A",
+    "label": "src24-control",
+    "submit_line": 235292,
+    "right_fence": "0x44b3",
+    "operations": [6311, 6312],
+    "begin_qpc": 2943372017948,
+    "end_qpc": 2943372165991
+  }
+]
