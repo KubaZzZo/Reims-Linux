@@ -1,0 +1,272 @@
+--- a/src/vrend/vrend_renderer.c
++++ b/src/vrend/vrend_renderer.c
+@@ -10879,6 +10879,136 @@
+    return src_needs_swizzle ^ dst_needs_swizzle;
+ }
+ 
++/* Included by vrend_renderer.c after its private types and format helpers.
++ * No GL queries or synchronization. Diagnostic observations are per thread.
++ * stderr can block, so do not use this build for performance acceptance. */
++#ifdef REIMS_BLIT_DIAGNOSTICS
++#define REIMS_BLIT_LIMIT 65536u
++#define REIMS_BLIT_REASONS 12u
++static const char *const reims_blit_reason_names[REIMS_BLIT_REASONS] = {
++   "format_swizzle", "external_redblue", "scaled_ms_no_extension",
++   "manual_srgb_decode", "manual_srgb_encode", "can_fbo_unexplained",
++   "src_not_renderable", "depth_format", "depth_filter",
++   "gles_rgbx_import_ms", "gles_ms_restriction", "layer_depth"
++};
++#define REIMS_BLIT_REASON(info, bit) ((info)->reims_reject |= 1u << (bit))
++#define REIMS_BLIT_REJECT(bit) do { \
++   REIMS_BLIT_REASON(info, bit); \
++   return false; \
++} while (0)
++
++static void reims_blit_resource(char *buf, size_t size,
++                                const struct vrend_resource *res,
++                                enum virgl_formats format, GLuint view)
++{
++   const struct vrend_format_table *base = &tex_conv_table[res->base.format];
++   const struct vrend_format_table *requested = &tex_conv_table[format];
++   /* These are allocation metadata, not a GL internal-format query. */
++   snprintf(buf, size,
++            "base=%s(%u),requested=%s(%u),table_ifmt=0x%x,view_ifmt=0x%x,"
++            "allocation_override=0x%x,glfmt=0x%x,type=0x%x,flags=0x%x,"
++            "size=%ux%ux%u,array=%u,last_level=%u,samples=%u,"
++            "target=0x%x,storage=0x%x,imported=%u,y_top=%u,gl_id=%u,view=%u,"
++            "table_swizzle=%u/%u/%u/%u,view_supported=%u",
++            util_format_name(res->base.format), res->base.format,
++            util_format_name(format), format, base->internalformat,
++            requested->internalformat, vrend_resource_get_internal_format_override(res),
++            base->glformat, base->gltype, base->flags,
++            res->base.width0, res->base.height0, res->base.depth0,
++            res->base.array_size, res->base.last_level, res->base.nr_samples,
++            res->target, res->storage_bits, res->is_imported, res->y_0_top,
++            res->gl_id, view, requested->swizzle[0], requested->swizzle[1],
++            requested->swizzle[2], requested->swizzle[3],
++            vrend_resource_supports_view(res, format));
++}
++
++static void reims_blit_observe(struct vrend_context *ctx,
++                               struct vrend_resource *src,
++                               struct vrend_resource *dst,
++                               const struct vrend_blit_info *info, bool fbo)
++{
++   static _Thread_local bool initialized, enabled;
++   static _Thread_local unsigned total, fbo_count, fallback_count;
++   static _Thread_local unsigned counts[REIMS_BLIT_REASONS];
++   static _Thread_local unsigned samples[REIMS_BLIT_REASONS];
++   static _Thread_local unsigned fbo_samples;
++   if (!initialized) {
++      const char *value = getenv("REIMS_BLIT_DIAGNOSTICS");
++      enabled = value && !strcmp(value, "1");
++      initialized = true;
++   }
++   if (!enabled || total == REIMS_BLIT_LIMIT)
++      return;
++   ++total;
++   if (fbo) ++fbo_count; else ++fallback_count;
++   bool detail = fbo && fbo_samples++ < 4;
++   for (unsigned i = 0; i < REIMS_BLIT_REASONS; ++i) {
++      if (!(info->reims_reject & (1u << i))) continue;
++      ++counts[i];
++      if (samples[i] < 4) { ++samples[i]; detail = true; }
++   }
++   /* Adjacent samples preserve both phases of alternating blits. */
++   if (!fbo && ((fallback_count & 63u) == 0 ||
++                (fallback_count > 64 && (fallback_count & 63u) == 1)))
++      detail = true;
++   bool summary = total == 1 || !(total & 255u);
++   if (!detail && !summary) return;
++   unsigned long long tick = 0, frequency = 0;
++   unsigned long tid = 0;
++#ifdef _WIN32
++   LARGE_INTEGER qpc, qpf;
++   QueryPerformanceCounter(&qpc);
++   QueryPerformanceFrequency(&qpf);
++   tick = (unsigned long long)qpc.QuadPart;
++   frequency = (unsigned long long)qpf.QuadPart;
++   tid = GetCurrentThreadId();
++#endif
++   if (detail) {
++      char src_state[768], dst_state[768];
++      reims_blit_resource(src_state, sizeof(src_state), src, info->b.src.format, info->src_view);
++      reims_blit_resource(dst_state, sizeof(dst_state), dst, info->b.dst.format, info->dst_view);
++      fprintf(stderr, "REIMS_BLIT_DETAIL v=1 tid=%lu qpc=%llu qpf=%llu seq=%u "
++              "ctx=%d sub=%d path=%s reject=0x%x gles=%u can_fbo=%u "
++              "mask=0x%x filter=%u gl_filter=0x%x scissor=%u(%u,%u,%u,%u) "
++              "render_condition=%u alpha_blend=%u "
++              "src_level=%u src_box=%d,%d,%d,%d,%d,%d "
++              "dst_level=%u dst_box=%d,%d,%d,%d,%d,%d "
++              "y=%d,%d,%d,%d swizzle=%u/%u/%u/%u needs_swizzle=%u "
++              "srgb_decode=%u srgb_encode=%u src={%s} dst={%s}\n",
++              tid, tick, frequency, total, ctx->ctx_id, ctx->sub->sub_ctx_id,
++              fbo ? "fbo" : "gl_fallback", info->reims_reject,
++              vrend_state.use_gles, info->can_fbo_blit,
++              info->b.mask, info->b.filter, info->gl_filter, info->b.scissor_enable,
++              info->b.scissor.minx, info->b.scissor.miny,
++              info->b.scissor.maxx, info->b.scissor.maxy,
++              info->b.render_condition_enable, info->b.alpha_blend,
++              info->b.src.level, info->b.src.box.x, info->b.src.box.y, info->b.src.box.z,
++              info->b.src.box.width, info->b.src.box.height, info->b.src.box.depth,
++              info->b.dst.level, info->b.dst.box.x, info->b.dst.box.y, info->b.dst.box.z,
++              info->b.dst.box.width, info->b.dst.box.height, info->b.dst.box.depth,
++              info->src_y1, info->src_y2, info->dst_y1, info->dst_y2,
++              info->swizzle[0], info->swizzle[1], info->swizzle[2], info->swizzle[3],
++              info->needs_swizzle, info->needs_manual_srgb_decode,
++              info->needs_manual_srgb_encode, src_state, dst_state);
++   }
++   if (summary) {
++      char reasons[768];
++      size_t used = 0;
++      for (unsigned i = 0; i < REIMS_BLIT_REASONS; ++i)
++         used += snprintf(reasons + used, sizeof(reasons) - used, " %s=%u",
++                          reims_blit_reason_names[i], counts[i]);
++      fprintf(stderr, "REIMS_BLIT_SUMMARY v=1 tid=%lu qpc=%llu qpf=%llu "
++              "total=%u fbo=%u fallback=%u limit=%u done=%u%s\n",
++              tid, tick, frequency, total, fbo_count, fallback_count,
++              REIMS_BLIT_LIMIT, total == REIMS_BLIT_LIMIT, reasons);
++   }
++}
++#else
++#define REIMS_BLIT_REASON(info, bit) ((void)0)
++#define REIMS_BLIT_REJECT(bit) return false
++#define reims_blit_observe(ctx, src, dst, info, fbo) ((void)0)
++#endif
++
+ static void vrend_renderer_prepare_blit_extra_info(struct vrend_context *ctx,
+                                                    struct vrend_resource *src_res,
+                                                    struct vrend_resource *dst_res,
+@@ -10905,6 +11035,7 @@
+    }
+ 
+    if (vrend_blit_needs_swizzle(info->b.dst.format, info->b.src.format)) {
++      REIMS_BLIT_REASON(info, 0);
+       info->needs_swizzle = true;
+       info->can_fbo_blit = false;
+    }
+@@ -10914,6 +11045,7 @@
+ 
+    if (vrend_blit_needs_redblue_swizzle(src_res, dst_res, &info->b)) {
+       VREND_DEBUG(dbg_blit, ctx, "Applying red/blue swizzle during blit involving an external BGR* resource\n");
++      REIMS_BLIT_REASON(info, 1);
+       uint8_t temp = info->swizzle[0];
+       info->swizzle[0] = info->swizzle[2];
+       info->swizzle[2] = temp;
+@@ -10928,18 +11060,22 @@
+         info->b.src.box.height != info->b.dst.box.height)) {
+       if (has_feature(feat_ms_scaled_blit))
+          info->gl_filter = GL_SCALED_RESOLVE_NICEST_EXT;
+-      else
++      else {
++         REIMS_BLIT_REASON(info, 2);
+          info->can_fbo_blit = false;
++      }
+    }
+ 
+    /* need to apply manual gamma correction in the blitter for external
+     * resources that don't support colorspace conversion via views
+     * (EGL-image bgr* textures). */
+    if (vrend_resource_needs_srgb_decode(src_res, info->b.src.format)) {
++      REIMS_BLIT_REASON(info, 3);
+       info->needs_manual_srgb_decode = true;
+       info->can_fbo_blit = false;
+    }
+    if (vrend_resource_needs_srgb_encode(dst_res, info->b.dst.format)) {
++      REIMS_BLIT_REASON(info, 4);
+       info->needs_manual_srgb_encode = true;
+       info->can_fbo_blit = false;
+    }
+@@ -10949,19 +11085,23 @@
+ static bool vrend_renderer_prepare_blit(struct vrend_context *ctx,
+                                         struct vrend_resource *src_res,
+                                         struct vrend_resource *dst_res,
+-                                        const struct vrend_blit_info *info)
+-{
+-   if (!info->can_fbo_blit)
++                                        struct vrend_blit_info *info)
++{
++   if (!info->can_fbo_blit) {
++#ifdef REIMS_BLIT_DIAGNOSTICS
++      if (!info->reims_reject) REIMS_BLIT_REASON(info, 5);
++#endif
+       return false;
++   }
+ 
+    /* if we can't make FBO's use the fallback path */
+    if (!vrend_format_can_render(src_res->base.format) &&
+        !vrend_format_is_ds(src_res->base.format))
+-      return false;
++      REIMS_BLIT_REJECT(6);
+ 
+    if (!vrend_format_can_render(src_res->base.format) &&
+        !vrend_format_is_ds(src_res->base.format))
+-      return false;
++      REIMS_BLIT_REJECT(6);
+ 
+    /* different depth formats */
+    if (vrend_format_is_ds(src_res->base.format) &&
+@@ -10969,14 +11109,14 @@
+       if (src_res->base.format != dst_res->base.format) {
+          if (!(src_res->base.format == PIPE_FORMAT_S8_UINT_Z24_UNORM &&
+                (dst_res->base.format == PIPE_FORMAT_Z24X8_UNORM))) {
+-            return false;
++            REIMS_BLIT_REJECT(7);
+          }
+       }
+    }
+    /* glBlitFramebuffer - can support depth stencil with NEAREST
+       which we use for mipmaps */
+    if ((info->b.mask & (PIPE_MASK_Z | PIPE_MASK_S)) && info->gl_filter != GL_NEAREST)
+-      return false;
++      REIMS_BLIT_REJECT(8);
+ 
+    /* since upstream mesa change
+     * https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/5034
+@@ -10990,7 +11130,7 @@
+        has_bit(src_res->storage_bits, VREND_STORAGE_EGL_IMAGE) !=
+        has_bit(dst_res->storage_bits, VREND_STORAGE_EGL_IMAGE) &&
+        (src_res->base.nr_samples || dst_res->base.nr_samples)) {
+-      return false;
++      REIMS_BLIT_REJECT(9);
+    }
+ 
+    /* GLES generally doesn't support blitting to a multi-sample FB, and also not
+@@ -11009,12 +11149,12 @@
+       VREND_DEBUG(dbg_blit, ctx, "Use GL fallback because dst:ms:%d src:ms:%d (%d %d %d %d) -> (%d %d %d %d)\n",
+                   dst_res->base.nr_samples, src_res->base.nr_samples, info->b.src.box.x, info->b.src.box.x + info->b.src.box.width,
+                   info->src_y1, info->src_y2, info->b.dst.box.x, info->b.dst.box.x + info->b.dst.box.width, info->dst_y1, info->dst_y2);
+-         return false;
++         REIMS_BLIT_REJECT(10);
+    }
+ 
+    /* for 3D mipmapped blits - hand roll time */
+    if (info->b.src.box.depth != info->b.dst.box.depth)
+-      return false;
++      REIMS_BLIT_REJECT(11);
+ 
+    return true;
+ }
+@@ -11210,7 +11350,9 @@
+ 
+    vrend_renderer_prepare_blit_extra_info(ctx, src_res, dst_res, &blit_info);
+ 
+-   if (vrend_renderer_prepare_blit(ctx, src_res, dst_res, &blit_info)) {
++   bool reims_fbo = vrend_renderer_prepare_blit(ctx, src_res, dst_res, &blit_info);
++   reims_blit_observe(ctx, src_res, dst_res, &blit_info, reims_fbo);
++   if (reims_fbo) {
+       VREND_DEBUG(dbg_blit, ctx, "BLIT_INT: use FBO blit\n");
+       vrend_renderer_blit_fbo(ctx, src_res, dst_res, &blit_info);
+    } else {
+--- a/src/vrend/vrend_renderer.h
++++ b/src/vrend/vrend_renderer.h
+@@ -559,6 +559,9 @@
+    bool has_srgb_write_control;
+    bool needs_manual_srgb_decode;
+    bool needs_manual_srgb_encode;
++#ifdef REIMS_BLIT_DIAGNOSTICS
++   unsigned reims_reject;
++#endif
+ };
+ 
+ void vrend_renderer_resource_get_info(struct pipe_resource *pres,
