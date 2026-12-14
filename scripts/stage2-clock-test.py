@@ -5,6 +5,8 @@ import sys
 import tempfile
 import unittest
 import argparse
+import hashlib
+import random
 from unittest import mock
 from fractions import Fraction
 
@@ -187,7 +189,110 @@ class CorrelationTests(unittest.TestCase):
     def test_continuous_error_ceiling_includes_gap_drift(self):
         data = legacy([(0, 100, 110), (1_000_000_000, 1_000_000_100, 1_000_000_110)])
         result = c.analyze([('a', data)], 'host', 100)
-        self.assertEqual(result['groups'][0]['continuous_uncertainty_ceiling_ns'], 50007)
+        self.assertEqual(result['groups'][0]['continuous_uncertainty_ceiling_ns'], 50006)
+
+    def cone_rows(self, samples):
+        rows = self.rows([(g, g+100, g+100) for g, _, _ in samples])
+        for row, (g, lo, hi) in zip(rows, samples):
+            row.update(lower=Fraction(g+lo), upper=Fraction(g+hi))
+        return rows
+
+    def exhaustive_envelope_maximum(self, rows, ppm):
+        # Independent small-input oracle. Enumerate every cone branch pair's
+        # intersection, including inactive branches, then evaluate all anchors.
+        rate = Fraction(str(ppm))/1_000_000
+        start = min(r['guest_ns'] for r in rows)
+        end = max(r['guest_ns'] for r in rows)
+        points = {Fraction(start), Fraction(end)}
+        lines = []
+        for row in rows:
+            g = row['guest_ns']
+            points.add(Fraction(g))
+            for value in (row['lower']-g, row['upper']-g):
+                for slope in (-rate, rate):
+                    lines.append((slope, value-slope*g))
+        for a, intercept_a in lines:
+            for b, intercept_b in lines:
+                if a != b:
+                    point = (intercept_b-intercept_a)/(a-b)
+                    if start <= point <= end:
+                        points.add(point)
+        def halfwidth(point):
+            lo = max(r['lower']-r['guest_ns']-rate*abs(point-r['guest_ns']) for r in rows)
+            hi = min(r['upper']-r['guest_ns']+rate*abs(point-r['guest_ns']) for r in rows)
+            return (hi-lo)/2
+        return max(halfwidth(point) for point in points)
+
+    def test_continuous_fractional_interior_extremum(self):
+        rows = self.cone_rows([(0, -1, 1), (11, -2, 2)])
+        halfwidth, location = c.continuous_uncertainty(rows, 250000)
+        self.assertEqual(halfwidth, Fraction(23, 8))
+        self.assertEqual(location, Fraction(15, 2))
+        self.assertNotEqual(location, Fraction(11, 2))
+
+    def test_continuous_all_anchors_tighten_wide_samples(self):
+        rows = self.cone_rows([(0, -1000, 1000), (10, -1, 1),
+                               (20, -1000, 1000), (30, -1, 1)])
+        halfwidth, location = c.continuous_uncertainty(rows, 100000)
+        self.assertEqual(halfwidth, 2)
+        self.assertEqual(location, 0)
+        self.assertLess(halfwidth, 1000)
+
+    def test_continuous_duplicates_single_and_zero_drift(self):
+        for samples, ppm, expected in (
+                ([(0, -3, 5)], 0, 4),
+                ([(0, -3, 5), (0, -1, 1)], 100, 1),
+                ([(0, -100, 100), (10, -1, 1), (20, -5, 5)], 0, 1)):
+            rows = self.cone_rows(samples)
+            self.assertEqual(c.continuous_uncertainty(rows, ppm)[0], expected)
+
+    def test_continuous_rejects_invalid_drift_or_mixed_boots(self):
+        rows = self.rows([(0, 100, 100), (1_000_000, 1_001_100, 1_001_100)])
+        for ppm in (-1, 900, 1000000):
+            with self.assertRaises(ValueError):
+                c.continuous_uncertainty(rows, ppm)
+        rows[1]['guest_boot_id'] = 'other'
+        with self.assertRaisesRegex(ValueError, 'across'):
+            c.continuous_uncertainty(rows, 2000)
+        with self.assertRaisesRegex(ValueError, 'no clock samples'):
+            c.continuous_uncertainty([], 0)
+
+    def test_continuous_envelope_matches_exhaustive_branch_oracle(self):
+        rng = random.Random(60208)
+        for _ in range(50):
+            # Every interval contains zero offset, hence the drift is feasible.
+            samples = [(rng.randrange(40), -rng.randrange(1, 40), rng.randrange(1, 40))
+                       for _ in range(rng.randrange(1, 8))]
+            rows = self.cone_rows(samples)
+            ppm = rng.choice([0, 100, 100000, 250000, Fraction(1_000_000, 3)])
+            actual, _ = c.continuous_uncertainty(rows, ppm)
+            self.assertEqual(actual, self.exhaustive_envelope_maximum(rows, ppm))
+            self.assertEqual(actual, c.continuous_uncertainty(list(reversed(rows)), ppm)[0])
+
+    def test_continuous_serialization_and_wall_independence(self):
+        data = legacy([(0, 100, 102), (11, 110, 114)])
+        before = c.analyze([('test', data)], 'host', 250000)['groups'][0]
+        for sample in data['samples']:
+            sample['guest']['unix_ns'] *= 1234567
+            sample['host_before_ns'] *= -7654321
+        after = c.analyze([('test', data)], 'host', 250000)['groups'][0]
+        for key in ('continuous_uncertainty_ceiling_ns', 'continuous_uncertainty_exact_ns',
+                    'continuous_uncertainty_guest_ns'):
+            self.assertEqual(before[key], after[key])
+        exact = before['continuous_uncertainty_exact_ns']
+        self.assertEqual(Fraction(exact['numerator'], exact['denominator']), Fraction(31, 8))
+        self.assertEqual(before['continuous_uncertainty_ceiling_ns'], 4)
+
+    def test_continuous_asymmetric_drifting_offsets_and_fractional_qpc(self):
+        rng = random.Random(60209)
+        origin = Fraction((2**57+7)*10**9, 3_000_001)
+        for _ in range(20):
+            samples = [(g, origin+Fraction(g, 10)-rng.randrange(1, 10),
+                        origin+Fraction(g, 10)+rng.randrange(1, 20))
+                       for g in sorted(rng.sample(range(50), 5))]
+            rows = self.cone_rows(samples)
+            actual, _ = c.continuous_uncertainty(rows, 200000)
+            self.assertEqual(actual, self.exhaustive_envelope_maximum(rows, 200000))
 
     def test_host_wall_jump_reported_with_raw_brackets(self):
         data = legacy([(0, 100, 110), (1000, 1100, 1110)])
@@ -220,6 +325,11 @@ class HistoricalEvidenceTests(unittest.TestCase):
             self.skipTest('pass --evidence-dir to validate local historical evidence')
         paths = [EVIDENCE_DIR/'clock-before.json', *sorted(EVIDENCE_DIR.glob('clock-periodic-*.json')),
                  EVIDENCE_DIR/'clock-after.json']
+        evidence_paths = paths + [EVIDENCE_DIR/'clock-analysis.json']
+        def fingerprints():
+            return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in evidence_paths}
+        original_hashes = fingerprints()
+        self.addCleanup(lambda: self.assertEqual(fingerprints(), original_hashes))
         docs = [(p.name, json.loads(p.read_text())) for p in paths]
         previous = json.loads((EVIDENCE_DIR/'clock-analysis.json').read_text())
         group = c.analyze(docs, 'explicit-r3-host-boot')['groups'][0]
@@ -241,6 +351,23 @@ class HistoricalEvidenceTests(unittest.TestCase):
         failed = c.analyze(docs, 'explicit-r3-host-boot', 1000)['groups'][0]
         self.assertFalse(failed['drift_bound_consistent'])
         self.assertNotIn('continuous_uncertainty_ceiling_ns', failed)
+        self.assertNotIn('continuous_uncertainty_exact_ns', failed)
+        accepted = c.analyze(docs, 'explicit-r3-host-boot', 5000)['groups'][0]
+        self.assertTrue(accepted['drift_bound_consistent'])
+        rows = [row for source, doc in docs
+                for row in c.anchors(doc, source, 'explicit-r3-host-boot')]
+        exact = accepted['continuous_uncertainty_exact_ns']
+        width = Fraction(exact['numerator'], exact['denominator'])
+        where = accepted['continuous_uncertainty_guest_ns']
+        guest = Fraction(where['numerator'], where['denominator'])
+        rate = Fraction(5000, 1_000_000)
+        lower = max(r['lower']-r['guest_ns']-rate*abs(guest-r['guest_ns']) for r in rows)
+        upper = min(r['upper']-r['guest_ns']+rate*abs(guest-r['guest_ns']) for r in rows)
+        self.assertEqual(width, (upper-lower)/2)
+        ordered = sorted(rows, key=lambda r: r['guest_ns'])
+        old_ceiling = max(r['upper']-r['lower'] for r in rows)/2 + rate*max(
+            b['guest_ns']-a['guest_ns'] for a, b in zip(ordered, ordered[1:]))/2
+        self.assertLessEqual(width, old_ceiling)
 
 
 if __name__ == '__main__':
