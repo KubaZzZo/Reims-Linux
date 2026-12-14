@@ -380,5 +380,159 @@ class ABTests(unittest.TestCase):
         self.rejected('nonfinite JSON')
 
 
+class RetryTests(unittest.TestCase):
+    change = ABTests.change
+    def setUp(self):
+        ABTests.setUp(self)
+        self.retry = self.root.parent / 'retry'
+        self.retry.mkdir()
+        failed = self.runs[-1]
+        self.replacement = self.retry / 'retry-10-round5-B'
+        failed.rename(self.replacement)
+        for path in self.replacement.rglob('*.json'):
+            text = path.read_text(encoding='utf-8')
+            text = text.replace(json.dumps(str(failed))[1:-1], json.dumps(str(self.replacement))[1:-1])
+            text = text.replace(failed.name, self.replacement.name)
+            path.write_text(text, encoding='utf-8')
+        launch_path = self.replacement / 'launch.json'
+        launch = ab.read(launch_path)
+        block = json.loads(launch['argv'][4])
+        block['file']['filename'] = str(self.replacement / 'vars-copy.fd')
+        launch['argv'][4] = json.dumps(block)
+        save(launch_path, launch)
+        context = self.replacement / 'guest-results/context.json'
+        value = ab.read(context)
+        value['boot_id'] = 'retry-boot-10'
+        save(context, value)
+        failed.mkdir()
+        for name in ('runtime', 'arm.json', 'cleanup.json', 'clock-errors.json', 'collectors-sha256.json',
+                     'exit.json', 'launch.json', 'originals-after.json', 'originals-before.json',
+                     'overlay-check.json', 'process.json', 'runtime-sha256.json'):
+            source = self.replacement / name
+            if source.is_dir():
+                shutil.copytree(source, failed / name)
+            else:
+                text = source.read_text(encoding='utf-8').replace(
+                    json.dumps(str(self.replacement))[1:-1], json.dumps(str(failed))[1:-1])
+                (failed / name).write_text(text, encoding='utf-8')
+        launch_path = failed / 'launch.json'
+        launch = ab.read(launch_path)
+        block = json.loads(launch['argv'][4])
+        block['file']['filename'] = str(failed / 'vars-copy.fd')
+        launch['argv'][4] = json.dumps(block)
+        save(launch_path, launch)
+        (failed / 'failure.txt').write_text('RuntimeError: QEMU exited before SSH readiness', encoding='utf-8')
+        (failed / 'qemu.stderr.log').write_bytes(b'WHPX: Unexpected VP exit code 4\n')
+        for i, run in enumerate(self.runs + [self.replacement], 1):
+            save(run / 'process.json', dict(pid=i))
+            save(run / 'qemu-resources.json', dict(pid=i, process_exited=True, errors=[],
+                 total_cpu_seconds=1, peak_working_set_bytes=100, peak_commit_bytes=200,
+                 process_times=dict(created_100ns=i*100, exited_100ns=i*100+50)))
+        original = ab.read(self.root / 'schedule.json')
+        original.update(start_index=1, selected_boots=list(enumerate(ab.SCHEDULE, 1)))
+        save(self.root / 'schedule.json', original)
+        retry = dict(original, start_index=10, selected_boots=[[10, [5, 'B']]])
+        save(self.retry / 'schedule.json', retry)
+        (self.root / 'complete.json').unlink()
+        save(self.retry / 'complete.json', dict(boots=1, start_index=10, full_schedule_completed=False))
+
+    def review(self):
+        report = ab.analyze(self.root, True)
+        return ab.retry_review(self.root, self.retry, True, report)
+
+    def test_retry_valid_but_never_complete_or_eligible(self):
+        report = self.review()
+        audit = report['retry_review']
+        self.assertTrue(audit['audit_valid'], audit['errors'])
+        self.assertFalse(report['complete'])
+        self.assertFalse(report['comparison_eligible'])
+        self.assertEqual(report['hardware_cold_boot_acceptance'], 'failed')
+        self.assertFalse(report['boots'][-1]['valid'])
+        self.assertTrue(report['boots'][-1]['failure_records'])
+        self.assertEqual(audit['attempts'], 11)
+        self.assertEqual(audit['valid_boots'], 10)
+        self.assertTrue(all(g['rounds'] == 5 for g in audit['groups']))
+        self.assertTrue(all(p['complete'] for p in audit['paired_deltas']))
+        self.assertFalse(report['paired_deltas'][-1]['complete'])
+        self.assertIsNone(audit['failed_attempt']['guest_boot_id'])
+
+    def test_retry_rejects_samples_in_failed_boot(self):
+        save(self.runs[-1] / 'guest-results/01-mixed/browser.json', {'frames': []})
+        audit = self.review()['retry_review']
+        self.assertFalse(audit['audit_valid'])
+        self.assertIn('samples or post-SSH', str(audit['errors']))
+
+    def test_retry_rejects_prior_invalid_boot(self):
+        self.change('exit.json', lambda d: d.update(forced=True), index=4)
+        audit = self.review()['retry_review']
+        self.assertFalse(audit['audit_valid'])
+        self.assertIn('only the tenth', str(audit['errors']))
+
+    def test_retry_rejects_failed_startup_signature_drift(self):
+        self.change('launch.json', lambda d: d['argv'].__setitem__(2, '8'), index=9)
+        audit = self.review()['retry_review']
+        self.assertFalse(audit['audit_valid'])
+        self.assertIn('startup signature drift', str(audit['errors']))
+
+    def test_retry_rejects_full_signature_drift(self):
+        path = self.replacement / 'guest-results/context.json'
+        value = ab.read(path)
+        value['desktop'] = 'different'
+        save(path, value)
+        audit = self.review()['retry_review']
+        self.assertFalse(audit['audit_valid'])
+        self.assertIn('full signature drift', str(audit['errors']))
+
+    def test_retry_rejects_boot_id_reuse(self):
+        path = self.replacement / 'guest-results/context.json'
+        value = ab.read(path)
+        value['boot_id'] = 'boot-1'
+        save(path, value)
+        audit = self.review()['retry_review']
+        self.assertFalse(audit['audit_valid'])
+        self.assertIn('boot ID reused', str(audit['errors']))
+
+    def test_retry_rejects_non_whpx_failure_and_original_completion(self):
+        (self.runs[-1] / 'qemu.stderr.log').write_bytes(b'other failure')
+        self.assertIn('WHPX exit evidence', str(self.review()['retry_review']['errors']))
+        save(self.root / 'complete.json', dict(boots=10))
+        self.assertIn('completion marker', str(self.review()['retry_review']['errors']))
+
+    def test_retry_failed_boot_cannot_have_even_empty_sampler_file(self):
+        (self.runs[-1] / 'host-threads.jsonl').write_bytes(b'')
+        self.assertIn('samples or post-SSH', str(self.review()['retry_review']['errors']))
+
+    def test_retry_rejects_incomplete_replacement(self):
+        (self.retry / 'complete.json').unlink()
+        self.assertFalse(self.review()['retry_review']['audit_valid'])
+
+    def test_retry_rejects_order_and_schedule(self):
+        path = self.replacement / 'qemu-resources.json'
+        value = ab.read(path)
+        value['process_times']['created_100ns'] = 1040
+        save(path, value)
+        audit = self.review()['retry_review']
+        self.assertFalse(audit['audit_valid'])
+        self.assertIn('out of order', str(audit['errors']))
+        value = ab.read(self.retry / 'schedule.json')
+        value['selected_boots'] = [[9, [5, 'A']], [10, [5, 'B']]]
+        save(self.retry / 'schedule.json', value)
+        self.assertIn('schedule selection', str(self.review()['retry_review']['errors']))
+
+    def test_retry_keeps_all_existing_replacement_checks(self):
+        (self.replacement / 'qemu.stderr.log').write_bytes(b'')
+        audit = self.review()['retry_review']
+        self.assertFalse(audit['audit_valid'])
+        self.assertIn('exactly one hit', str(audit['errors']))
+
+    def test_retry_cli_always_exits_two(self):
+        output = self.root.parent / 'review.json'
+        cmd = [sys.executable, '-B', str(SCRIPT), str(self.root), '--xrgb-switch',
+               '--retry-root', str(self.retry), '--output', str(output)]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertTrue(ab.read(output)['retry_review']['audit_valid'])
+
+
 if __name__ == '__main__':
     unittest.main()
