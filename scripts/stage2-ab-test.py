@@ -77,8 +77,16 @@ class ABTests(unittest.TestCase):
             if arm == 'B':
                 env['REIMS_XRGB_BLIT'] = '1'
             block = dict(file=dict(filename=str(run / 'vars-copy.fd')))
+            base = {'driver': 'qcow2', 'node-name': 'base', 'read-only': True,
+                    'file': dict(driver='file', filename=str(self.root.parent / 'original.qcow2'))}
+            save(run / 'block-nodes.json', {'return': [
+                {'node-name': 'base', 'ro': True, 'image': {'filename': base['file']['filename']}},
+                {'node-name': 'osdisk', 'ro': False,
+                 'image': {'filename': str(run / 'system-overlay.qcow2')}}]})
+            (run / 'qemu.stderr.log').write_bytes(
+                b'REIMS_XRGB_BLIT v=1 hit same-context blit+alpha-clear\n' if arm == 'B' else b'')
             save(run / 'launch.json', dict(argv=[str(run / 'runtime/bin/qemu-system-x86_64.exe'),
-                 '-smp', '4', '-blockdev', json.dumps(block)], environment=env,
+                 '-smp', '4', '-blockdev', json.dumps(block), '-blockdev', json.dumps(base)], environment=env,
                  warmup_seconds=2, measurement_seconds=20, pairs_per_boot=1))
             save(run / 'guest-results/context.json', dict(label=run.name, repeat_count=1,
                  boot_id=f'boot-{index}', desktop='plasmashell', startup='same process, mixed then webgl', resolution=SCREEN,
@@ -289,6 +297,80 @@ class ABTests(unittest.TestCase):
         self.assertEqual(report['failure_records'][0]['text'], 'capture interrupted')
         self.change('cleanup.json', lambda d: d.update(errors=['shutdown failed']))
         self.rejected('cleanup or clock errors')
+
+    def test_xrgb_stderr_exactly_one_hit_in_every_b(self):
+        marker = b'REIMS_XRGB_BLIT v=1 hit same-context blit+alpha-clear'
+        for index, (_, arm) in enumerate(ab.SCHEDULE):
+            if arm != 'B':
+                continue
+            path = self.runs[index] / 'qemu.stderr.log'
+            for contents in (b'', marker + b'\n' + marker + b'\n',
+                             marker.replace(b'v=1 ', b'v=2 ') + b'\n'):
+                with self.subTest(boot=index+1, contents=contents):
+                    path.write_bytes(contents)
+                    with self.assertRaisesRegex(ValueError, 'exactly one hit'):
+                        ab.isolation_evidence(self.runs[index], arm, True)
+            path.write_bytes(b'QEMU startup\n' + marker + b'\r\n')
+            self.assertEqual(ab.isolation_evidence(self.runs[index], arm, True)['xrgb_hits'], 1)
+
+    def test_xrgb_a_cannot_log_marker_or_other_xrgb_record(self):
+        for contents in (b'REIMS_XRGB_BLIT v=1 hit same-context blit+alpha-clear\n',
+                         b'REIMS_XRGB_BLIT v=1 disabled\n'):
+            with self.subTest(contents=contents):
+                (self.runs[0] / 'qemu.stderr.log').write_bytes(contents)
+                self.rejected('exactly one hit')
+
+    def test_stderr_detail_rejected_in_both_arms(self):
+        for index in (0, 1):
+            path = self.runs[index] / 'qemu.stderr.log'
+            original = path.read_bytes()
+            path.write_bytes(original + b'\xff REIMS_BLIT_DETAIL v=1 fallback\r\n')
+            with self.subTest(arm=ab.SCHEDULE[index][1]):
+                self.rejected('REIMS_BLIT_DETAIL diagnostic')
+            path.write_bytes(original)
+
+    def test_missing_stderr_and_block_nodes_rejected(self):
+        path = self.runs[1] / 'qemu.stderr.log'
+        original = path.read_bytes()
+        path.unlink()
+        self.rejected('qemu.stderr.log')
+        path.write_bytes(original)
+        (self.runs[1] / 'block-nodes.json').unlink()
+        self.rejected('block-nodes.json')
+
+    def test_base_and_overlay_access_require_real_booleans(self):
+        for node_index, invalid in ((0, False), (0, 1), (1, True), (1, 0)):
+            with self.subTest(node=node_index, value=invalid):
+                path = self.runs[0] / 'block-nodes.json'
+                original = ab.read(path)
+                value = ab.read(path)
+                value['return'][node_index]['ro'] = invalid
+                save(path, value)
+                self.rejected('QMP block isolation mismatch')
+                save(path, original)
+
+    def test_qmp_paths_must_match_launch_base_and_this_boot_overlay(self):
+        for node_index, filename in ((0, str(self.root.parent / 'other-base.qcow2')),
+                                     (1, str(self.runs[1] / 'system-overlay.qcow2')),
+                                     (1, str(self.root.parent / 'original.qcow2')),
+                                     (1, 'system-overlay.qcow2')):
+            with self.subTest(node=node_index, filename=filename):
+                path = self.runs[0] / 'block-nodes.json'
+                original = ab.read(path)
+                value = ab.read(path)
+                value['return'][node_index]['image']['filename'] = filename
+                save(path, value)
+                self.rejected('QMP block isolation mismatch')
+                save(path, original)
+
+    def test_qmp_missing_and_duplicate_nodes_rejected(self):
+        path = self.runs[0] / 'block-nodes.json'
+        original = ab.read(path)
+        self.change('block-nodes.json', lambda d: d['return'].append(d['return'][0]))
+        self.rejected('duplicate QMP block node')
+        save(path, original)
+        self.change('block-nodes.json', lambda d: d['return'].pop(0))
+        self.rejected('base')
 
     def test_duplicate_json_and_nonfinite(self):
         path = self.runs[0] / 'exit.json'
