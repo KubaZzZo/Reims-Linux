@@ -37,6 +37,7 @@ type Snapshot struct {
 }
 
 type record struct {
+	manifestFile *handle // Set only while loaded, never serialized.
 	Snapshot
 	StoreID string `json:"storeID"`
 	DirID   string `json:"dirID"`
@@ -139,6 +140,7 @@ func load(g *guards, dir, name, storeID string, mode int) (record, error) {
 		return r, fmt.Errorf("invalid snapshot %q", name)
 	}
 	r = doc.Record
+	r.manifestFile = f
 	canonical, err := r.encode()
 	if err != nil || !bytes.Equal(canonical, b) || r.Name != name || r.StoreID != storeID || r.DirID != d.id || r.Created.IsZero() || !hashRE.MatchString(r.Disk) || !hashRE.MatchString(r.Vars) {
 		return r, fmt.Errorf("invalid snapshot metadata or identity: %q", name)
