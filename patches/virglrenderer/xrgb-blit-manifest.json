@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 1,
+  "baseProjectCommit": "d4ee4091c69a50ad342c2197aaf91d78bc95f56c",
+  "input": {
+    "path": "src/vrend/vrend_renderer.c",
+    "sha256": "a2840a1c6140eb77fd81c3a1ba53f12daba1edb2877175d2ff952437c472a3e6",
+    "description": "provided virgl-pinned source with Windows build and H.264 patches"
+  },
+  "patch": {
+    "path": "patches/virglrenderer/xrgb-blit.patch",
+    "sha256": "82e8e4cc4f36a99000ecabd431406c2b9c73bdb3ad7a7e4103f9569e0424d549"
+  },
+  "enableEnvironment": {
+    "REIMS_XRGB_BLIT": "1"
+  },
+  "binaryBuilt": true,
+  "hardwareValidated": false,
+  "scissorState": "GL_MAX_VIEWPORTS enable bits saved, global disable, per-index restore",
+  "experiment": {
+    "status": "rejected",
+    "strictAcceptance": "failed",
+    "reviewSource": "D:/reims-p2-1214/.debug/runs/xrgb-review.json",
+    "reviewSection": "retry_review",
+    "auditValid": true,
+    "complete": false,
+    "comparisonEligible": false,
+    "attempts": 11,
+    "validMeasurements": 10,
+    "measurementScope": "10 valid cold boots, each containing Mixed and WebGL browser rAF measurements, 20 workload trials",
+    "dll": {
+      "path": "D:/reims-p2-1214/.debug/runs/xrgb/libvirglrenderer-1.dll",
+      "bytes": 3386368,
+      "sha256": "1afb386f4a287128899e32f14c3f36da449d9abf285707ed1c0ad887bf33fde3",
+      "provenanceIndex": "D:/reims-p2-1214/.debug/runs/xrgb/verified.json",
+      "provenanceScope": "Offline consistency and provenance only. Does not independently prove compilation from these source bytes."
+    },
+    "realGL": {
+      "index": "D:/reims-p2-1214/.debug/runs/gl-fixed",
+      "allIndexResult": "all-index-results.txt",
+      "index0Result": "index0-results.txt",
+      "casesPerMode": 514,
+      "failuresPerMode": 0,
+      "scope": "Recorded Intel Iris Xe GL 4.6 pixel and ambient-state tests, not full VM acceptance"
+    },
+    "failedAttempt": {
+      "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-10-round5-B",
+      "phase": "PEI (reported in experiment context)",
+      "error": "WHPX: Unexpected VP exit code 4",
+      "samplesAbsent": true,
+      "replacementDoesNotEraseFailure": true,
+      "attribution": "Failure cause not established"
+    },
+    "boots": [
+      {
+        "round": 1,
+        "arm": "A",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-01-round1-A",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 0,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-01-round1-A/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-01-round1-A/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 1,
+        "arm": "B",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-02-round1-B",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 1,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-02-round1-B/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-02-round1-B/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 2,
+        "arm": "B",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-03-round2-B",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 1,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-03-round2-B/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-03-round2-B/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 2,
+        "arm": "A",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-04-round2-A",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 0,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-04-round2-A/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-04-round2-A/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 3,
+        "arm": "A",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-05-round3-A",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 0,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-05-round3-A/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-05-round3-A/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 3,
+        "arm": "B",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-06-round3-B",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 1,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-06-round3-B/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-06-round3-B/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 4,
+        "arm": "B",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-07-round4-B",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 1,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-07-round4-B/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-07-round4-B/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 4,
+        "arm": "A",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-08-round4-A",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 0,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-08-round4-A/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-08-round4-A/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 5,
+        "arm": "A",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-09-round5-A",
+        "valid": true,
+        "replacement": false,
+        "xrgbHits": 0,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-09-round5-A/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbAB/xrgbAB-09-round5-A/guest-results/02-webgl/browser.json"
+        ]
+      },
+      {
+        "round": 5,
+        "arm": "B",
+        "path": "D:/reims-p2-1214/.debug/runs/xrgbRetry/xrgbRetry-10-round5-B",
+        "valid": true,
+        "replacement": true,
+        "xrgbHits": 1,
+        "trialResults": [
+          "D:/reims-p2-1214/.debug/runs/xrgbRetry/xrgbRetry-10-round5-B/guest-results/01-mixed/browser.json",
+          "D:/reims-p2-1214/.debug/runs/xrgbRetry/xrgbRetry-10-round5-B/guest-results/02-webgl/browser.json"
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "arm": "A",
+        "workload": "mixed",
+        "rounds": 5,
+        "five_rounds": true,
+        "worstIntervalMs": 101.27999999999884,
+        "medians": {
+          "p95": 17.340000000000146,
+          "p99": 33.30000000000109,
+          "max": 85.65999999999985,
+          "averageRAFFrequencyHz": 58.68632533700934
+        },
+        "thresholds": {
+          "over33_333ms": {
+            "count": 65,
+            "denominator": 5857,
+            "rate": 0.011097831654430595
+          },
+          "over100ms": {
+            "count": 1,
+            "denominator": 5857,
+            "rate": 0.00017073587160662456
+          },
+          "over1000ms": {
+            "count": 0,
+            "denominator": 5857,
+            "rate": 0.0
+          }
+        }
+      },
+      {
+        "arm": "A",
+        "workload": "webgl",
+        "rounds": 5,
+        "five_rounds": true,
+        "worstIntervalMs": 230.3399999999965,
+        "medians": {
+          "p95": 17.320000000001528,
+          "p99": 33.419999999998254,
+          "max": 83.31999999999971,
+          "averageRAFFrequencyHz": 58.42696629213483
+        },
+        "thresholds": {
+          "over33_333ms": {
+            "count": 75,
+            "denominator": 5799,
+            "rate": 0.012933264355923435
+          },
+          "over100ms": {
+            "count": 5,
+            "denominator": 5799,
+            "rate": 0.000862217623728229
+          },
+          "over1000ms": {
+            "count": 0,
+            "denominator": 5799,
+            "rate": 0.0
+          }
+        }
+      },
+      {
+        "arm": "B",
+        "workload": "mixed",
+        "rounds": 5,
+        "five_rounds": true,
+        "worstIntervalMs": 263.5999999999999,
+        "medians": {
+          "p95": 17.30000000000109,
+          "p99": 17.5,
+          "max": 116.97999999999956,
+          "averageRAFFrequencyHz": 59.25194667124961
+        },
+        "thresholds": {
+          "over33_333ms": {
+            "count": 503,
+            "denominator": 4457,
+            "rate": 0.11285618128786179
+          },
+          "over100ms": {
+            "count": 44,
+            "denominator": 4457,
+            "rate": 0.00987211128561813
+          },
+          "over1000ms": {
+            "count": 0,
+            "denominator": 4457,
+            "rate": 0.0
+          }
+        }
+      },
+      {
+        "arm": "B",
+        "workload": "webgl",
+        "rounds": 5,
+        "five_rounds": true,
+        "worstIntervalMs": 307.67999999999984,
+        "medians": {
+          "p95": 17.279999999998836,
+          "p99": 17.44000000000233,
+          "max": 33.02000000000044,
+          "averageRAFFrequencyHz": 59.950421001831494
+        },
+        "thresholds": {
+          "over33_333ms": {
+            "count": 514,
+            "denominator": 4762,
+            "rate": 0.10793784124317514
+          },
+          "over100ms": {
+            "count": 12,
+            "denominator": 4762,
+            "rate": 0.00251994960100798
+          },
+          "over1000ms": {
+            "count": 0,
+            "denominator": 4762,
+            "rate": 0.0
+          }
+        }
+      }
+    ],
+    "pairedDeltasIndex": "xrgb-review.json#/retry_review/paired_deltas",
+    "aboutSupport": {
+      "collected": 19,
+      "expected": 20,
+      "missing": "xrgbAB-06-round3-B Mixed",
+      "source": "Experiment context supplied by user, not independently audited by this documentation update"
+    },
+    "clocks": {
+      "source": "D:/reims-p2-1214/.debug/runs/xrgb-clocks.json",
+      "groups": 10,
+      "assumedDriftPPM": 1000,
+      "consistentGroups": 8,
+      "inconsistentGroups": 2,
+      "conditionalUncertaintyCeilingMsRange": [
+        2.928968,
+        5.427868
+      ],
+      "limitation": "Conditional on caller drift bound, not a guaranteed physical timing bound. Two groups reject 1000 ppm. No same-run ETW or physical output measurement."
+    },
+    "limitations": [
+      "B rounds 2 and 3 have substantial browser rAF regressions. Better medians in other rounds do not establish acceptance.",
+      "Five B boots have hit markers and five A boots have none. A once-only marker does not measure hit count or prove causality.",
+      "No same-run ETW, compositor frame-time, actual Present or physical output measurements.",
+      "Browser rAF scheduling metrics do not establish displayed FPS or physical input latency.",
+      "hardwareValidated remains false for overall acceptance. binaryBuilt records the supplied candidate, not a build performed in this worktree.",
+      "Retain all failures and keep the feature opt-in. Do not replace the stable runtime on this evidence."
+    ]
+  }
+}

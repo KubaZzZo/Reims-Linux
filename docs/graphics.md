@@ -31,6 +31,26 @@ L3 新 VM 默认 `gpu=auto`。只有以下条件同时满足才选择 VirGL：
 
 阶段 0 `reims-poc` 的 `auto` 仍为配置级预览策略，不执行 L3 的宿主设备检测；不要用它的预览结果推断 L3 最终模式。
 
+## 受控图形 DLL 摘要
+
+WINQ Alpha10/QEMU `11.0.0` 配置可显式增加可选 `graphicsDLLs` 对象，绑定经过路径解析的 QEMU EXE 同目录中已存在的三个图形 DLL。对象必须同时包含以下三个大小写精确匹配的文件名，每个值均为该文件的 64 位十六进制 SHA-256 摘要，摘要允许大写或小写。
+
+```json
+{
+  "graphicsDLLs": {
+    "libvirglrenderer-1.dll": "填写该 DLL 的完整 64 位 SHA-256 摘要",
+    "libepoxy-0.dll": "填写该 DLL 的完整 64 位 SHA-256 摘要",
+    "SDL2.dll": "填写该 DLL 的完整 64 位 SHA-256 摘要"
+  }
+}
+```
+
+示例中的摘要说明文字必须替换为真实摘要。该字段只接收固定文件名和摘要，不提供路径覆盖。空对象、`null`、缺项、额外项、非摘要值、错误摘要、缺失或空文件、目录以及 DLL 符号链接或路径重定向均会被拒绝。配置属于其他 profile 或 QEMU 版本时也拒绝此字段。校验覆盖所有图形模式，包括 2D，避免切换模式时绕过显式绑定。
+
+正常 `reims-poc boot` 预览和 `probe` 会在调用运行时前校验摘要。实际启动通过 VM 锁内的 `Config.Validate` 重新读取三个 DLL 并校验，L3 driver 的 Create/ValidateCreate、Set/ValidateSet 和 Start 复用同一校验逻辑。未添加字段的存量配置保持原有行为，因此仍不提供 DLL 摘要保护。显式摘要验证仅覆盖这三个 DLL 在校验时的内容，不保证 Windows 加载器的全部传递依赖，也不提供校验后到加载前的文件锁定。
+
+该机制不安装或替换 DLL，不更改既有配置，也不继承其他构建的实机验收结果。准备交付的每组 DLL 仍须按最终摘要独立完成实机验收。
+
 ## 受控共享 BAR 固件
 
 可在固定 WINQ Alpha10/QEMU 11.0.0 的 split `firmware` 中显式增加 `gpuSharedBAR: {code, codeSHA256}`，参考[完整配置](../configs/winq-emu-cache.example.json)。`code`/`codeSHA256` 仍保存原固件 CODE，`vars` 仍是原模板身份。补丁 CODE 必须为另一个经过 SHA-256 校验、大小与原 CODE 相同的普通文件；不能放进 VM 数据目录。

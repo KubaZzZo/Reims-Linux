@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "path": "src/vrend/vrend_renderer.c",
+      "before_sha256": "a2840a1c6140eb77fd81c3a1ba53f12daba1edb2877175d2ff952437c472a3e6",
+      "after_sha256": "27dba1362d82ca27a7c730561a73125d1851cfaddfa0146c14bc591148d97534"
+    },
+    {
+      "path": "src/vrend/vrend_renderer.h",
+      "before_sha256": "325b08ed8a17b85bd82cc114f108e95542999838db0adcc96c1fe8779a82d350",
+      "after_sha256": "8201f0c239067252058d9b86a7d822473ddefc285c8262bc33caadb482c86e9d"
+    }
+  ],
+  "patch_sha256": "270a4039451777df77a5eebc174f4b75b4adf15878f6f427abfde40c126fe944",
+  "scope": "bounded prepare_blit attribution only, no VM validation"
+}

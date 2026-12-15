@@ -1,0 +1,38 @@
+[
+  {
+    "launch": "Repeat-04-round2-A",
+    "label": "blit-1-before-measured-intervals",
+    "begin_qpc": 155397696065,
+    "end_qpc": 155422841662
+  },
+  {
+    "launch": "Repeat-04-round2-A",
+    "label": "blit-4335-previous-23-22",
+    "begin_qpc": 155821269534,
+    "end_qpc": 155821304116
+  },
+  {
+    "launch": "Repeat-04-round2-A",
+    "label": "blit-4344-23-22",
+    "begin_qpc": 155821867303,
+    "end_qpc": 155961308374
+  },
+  {
+    "launch": "Repeat-04-round2-A",
+    "label": "blit-4355-next-23-22",
+    "begin_qpc": 155963906013,
+    "end_qpc": 155963937052
+  },
+  {
+    "launch": "Repeat-04-round2-A",
+    "label": "webgl-336-raf-conditional-inner",
+    "begin_qpc": 155821887063,
+    "end_qpc": 155961987600
+  },
+  {
+    "launch": "Repeat-04-round2-A",
+    "label": "webgl-336-callback-conditional-inner",
+    "begin_qpc": 155821926542,
+    "end_qpc": 155962249723
+  }
+]

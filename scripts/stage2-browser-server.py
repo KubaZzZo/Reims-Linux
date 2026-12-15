@@ -4,6 +4,8 @@ import http.server
 import json
 import os
 import pathlib
+import socket
+import threading
 import tempfile
 import time
 from urllib.parse import urlsplit
@@ -67,8 +69,41 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b'saved')
 
 class Server(http.server.ThreadingHTTPServer):
-    daemon_threads = True
-    block_on_close = False
+    # Finish handlers before Python finalizes buffered stderr. Interrupt their
+    # sockets at the deadline so incomplete requests cannot delay the join.
+    daemon_threads = False
+    block_on_close = True
+
+    def __init__(self, *args, **kwargs):
+        self.active_requests = set()
+        self.active_lock = threading.Lock()
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        with self.active_lock:
+            self.active_requests.add(request)
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            with self.active_lock:
+                self.active_requests.discard(request)
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self.active_lock:
+                self.active_requests.discard(request)
+
+    def server_close(self):
+        with self.active_lock:
+            for request in self.active_requests:
+                try:
+                    request.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass  # The handler may already have closed its socket.
+        super().server_close()
 
     def get_request(self):
         sock, address = super().get_request()
@@ -78,7 +113,9 @@ class Server(http.server.ThreadingHTTPServer):
 server = Server(('127.0.0.1', args.port), Handler)
 server.timeout = 1
 print(json.dumps({'port': server.server_port, 'bind': '127.0.0.1', 'lifetime_seconds': min(max(args.seconds, 1), 600)}), flush=True)
-while time.monotonic() < deadline:
-    server.timeout = min(1, max(.01, deadline-time.monotonic()))
-    server.handle_request()
-server.server_close()
+try:
+    while time.monotonic() < deadline:
+        server.timeout = min(1, max(.01, deadline-time.monotonic()))
+        server.handle_request()
+finally:
+    server.server_close()

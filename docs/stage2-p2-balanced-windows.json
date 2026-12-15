@@ -1,0 +1,53 @@
+[
+  {
+    "launch": "Balanced4-06-round3-B",
+    "label": "webgl-762-conditional-inner",
+    "queue_lines": [220442, 220479, 220480],
+    "begin_qpc": 46657103572,
+    "end_qpc": 46658091897
+  },
+  {
+    "launch": "Balanced4-06-round3-B",
+    "label": "webgl-785-conditional-inner",
+    "queue_lines": [222193, 222199, 222200],
+    "begin_qpc": 46662792951,
+    "end_qpc": 46663591311
+  },
+  {
+    "launch": "Balanced4-06-round3-B",
+    "label": "webgl-795-conditional-inner",
+    "queue_lines": [222947, 222962, 222963],
+    "begin_qpc": 46665492948,
+    "end_qpc": 46667111308
+  },
+  {
+    "launch": "Balanced4-04-round2-A",
+    "label": "webgl-1036-conditional-inner",
+    "queue_lines": [242552, 242553],
+    "begin_qpc": 42155691052,
+    "end_qpc": 42157590306
+  },
+  {
+    "launch": "Balanced4-04-round2-A",
+    "label": "webgl-1171-conditional-inner",
+    "queue_lines": [251802, 251803],
+    "begin_qpc": 42183067679,
+    "end_qpc": 42184185055
+  },
+  {
+    "launch": "Balanced4-05-round3-A",
+    "label": "mixed-825-fence-callback",
+    "probe_sequence": 96003,
+    "fence": "0x18b2",
+    "begin_qpc": 43518873230,
+    "end_qpc": 43521773692
+  },
+  {
+    "launch": "Balanced4-05-round3-A",
+    "label": "webgl-997-fence-callback",
+    "probe_sequence": 229345,
+    "fence": "0x3b54",
+    "begin_qpc": 43818624146,
+    "end_qpc": 43819818701
+  }
+]

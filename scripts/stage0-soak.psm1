@@ -86,10 +86,20 @@ function Invoke-Stage0Sampling {
         [Parameter(Mandatory)][double]$DurationSeconds,
         [Parameter(Mandatory)][double]$IntervalSeconds,
         [Parameter(Mandatory)][scriptblock]$ReadSample,
-        [Parameter(Mandatory)][scriptblock]$WriteRecord
+        [Parameter(Mandatory)][scriptblock]$WriteRecord,
+        # Fixture timing can be independent of host scheduling. Normal callers
+        # use the real monotonic stopwatch and sleep below.
+        [scriptblock]$GetElapsedSeconds,
+        [scriptblock]$WaitInterval
     )
     if ($DurationSeconds -le 0 -or $IntervalSeconds -le 0) { throw 'Duration and interval must be positive' }
     $timer = [Diagnostics.Stopwatch]::StartNew()
+    if ($null -eq $GetElapsedSeconds) {
+        $GetElapsedSeconds = { $timer.Elapsed.TotalSeconds }.GetNewClosure()
+    }
+    if ($null -eq $WaitInterval) {
+        $WaitInterval = { param($seconds) Start-Sleep -Milliseconds ([int][Math]::Ceiling($seconds * 1000)) }
+    }
     $started = [DateTime]::UtcNow
     $samples = 0
     $anomalies = 0
@@ -98,11 +108,11 @@ function Invoke-Stage0Sampling {
     $maxGap = 0.0
     try {
         do {
-            $sampleStarted = $timer.Elapsed.TotalSeconds
+            $sampleStarted = & $GetElapsedSeconds
             $sample = & $ReadSample
             $sample['kind'] = 'sample'
             $sample['utc'] = [DateTime]::UtcNow.ToString('o')
-            $sample['elapsed_seconds'] = $timer.Elapsed.TotalSeconds
+            $sample['elapsed_seconds'] = & $GetElapsedSeconds
             $sample['collection_seconds'] = $sample['elapsed_seconds'] - $sampleStarted
             if ($sample['collection_seconds'] -gt $IntervalSeconds * 2) {
                 $sample['anomalies'] += 'sample_collection_exceeds_two_intervals'
@@ -119,15 +129,15 @@ function Invoke-Stage0Sampling {
             $samples++
             & $WriteRecord $sample
             if ($sample['fatal']) { $fatal = [string]$sample['fatal']; break }
-            if ($timer.Elapsed.TotalSeconds -ge $DurationSeconds) { break }
-            $wait = [Math]::Min($IntervalSeconds, $DurationSeconds - $timer.Elapsed.TotalSeconds)
-            Start-Sleep -Milliseconds ([int][Math]::Ceiling($wait * 1000))
+            if ((& $GetElapsedSeconds) -ge $DurationSeconds) { break }
+            $wait = [Math]::Min($IntervalSeconds, $DurationSeconds - (& $GetElapsedSeconds))
+            & $WaitInterval $wait
         } while ($true)
     } catch {
         $fatal = $_.Exception.Message
         $anomalies++
     } finally {
-        $elapsed = $timer.Elapsed.TotalSeconds
+        $elapsed = & $GetElapsedSeconds
         $summary = [ordered]@{ kind = 'summary'; started_utc = $started.ToString('o');
             finished_utc = [DateTime]::UtcNow.ToString('o'); requested_seconds = $DurationSeconds;
             elapsed_seconds = $elapsed; sample_count = $samples; anomaly_count = $anomalies;

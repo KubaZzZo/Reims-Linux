@@ -1,0 +1,1325 @@
+{
+  "schema": 1,
+  "status": "Stage 2 未通过，尚无获验证源码修复",
+  "branch": "kettu/reimslinux-stage-2-p2-kde-100157-ms",
+  "start_commit": "0f270880813323a55ef3edd0967346bc8b5bb520",
+  "fixed_baseline": "842b99ff85e7efe69faa2972197db7f893565516",
+  "evidence_root": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514",
+  "profile_artifact": "art_01M9MNSJN8HZWYACHSS4DYQDPM",
+  "runs": [
+    {
+      "run": "consumer-flush-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\consumer-flush-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "consumer-flush-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T09:42:23.742Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 948,
+          "meanIntervalMs": 21.117341772151896,
+          "averageRAFFrequencyHz": 47.354445023887024,
+          "p50": 16.93999999999869,
+          "p95": 33.93999999999869,
+          "p99": 50.18000000000029,
+          "max": 100,
+          "over33_333ms": 130,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 19,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            108,
+            14,
+            8,
+            7,
+            7
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\consumer-flush-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "consumer-flush-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T09:42:50.932Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 983,
+          "meanIntervalMs": 20.360996948118007,
+          "averageRAFFrequencyHz": 49.11350866306334,
+          "p50": 16.700000000000728,
+          "p95": 33.79999999999927,
+          "p99": 63.01999999999998,
+          "max": 126.01999999999998,
+          "over33_333ms": 117,
+          "over100ms": 1,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 7,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            10,
+            11,
+            15,
+            21,
+            9
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 14,
+        "max_exchange_halfwidth_ms": 24.73445,
+        "offset_range_ms": 24.25756999850273,
+        "boot_ids": [
+          "f0571caf-c3fd-4567-ae7c-016691cce641"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\consumer-flush.dll",
+        "sha256": "53fc24f69752cf103f2ebc9e035e7b4fc192e6ab7d989004f1b359c4b99a2dc5"
+      }
+    },
+    {
+      "run": "deferred-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\deferred-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "deferred-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T09:08:50.031Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1162,
+          "meanIntervalMs": 17.22641996557659,
+          "averageRAFFrequencyHz": 58.05036693626949,
+          "p50": 16.659999999999854,
+          "p95": 17.339999999998327,
+          "p99": 33.40000000000009,
+          "max": 121.53999999999724,
+          "over33_333ms": 13,
+          "over100ms": 2,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 7,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            18,
+            9,
+            6,
+            9,
+            12
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\deferred-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "deferred-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T09:09:16.899Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1170,
+          "meanIntervalMs": 17.10076923076923,
+          "averageRAFFrequencyHz": 58.47690162385857,
+          "p50": 16.600000000002183,
+          "p95": 17.31999999999971,
+          "p99": 33.45999999999913,
+          "max": 127.38000000000102,
+          "over33_333ms": 14,
+          "over100ms": 1,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 3,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            4,
+            4,
+            8,
+            11,
+            14
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 14,
+        "max_exchange_halfwidth_ms": 5.687,
+        "offset_range_ms": 177.61502100527287,
+        "boot_ids": [
+          "46984a41-71d4-424f-a8b5-4e3e1d512fee"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\deferred-checked.dll",
+        "sha256": "a4803bdb58f7f2ff3b3841c7938ca567e068934f99aca5527b834bf53815db59"
+      }
+    },
+    {
+      "run": "deferred-timing-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\deferred-timing-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "deferred-timing-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T09:14:35.910Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1168,
+          "meanIntervalMs": 17.139349315068493,
+          "averageRAFFrequencyHz": 58.34527213473762,
+          "p50": 16.659999999999854,
+          "p95": 17.279999999998836,
+          "p99": 33.57999999999993,
+          "max": 66.85999999999967,
+          "over33_333ms": 17,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 5,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            8,
+            11,
+            1,
+            7,
+            14
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\deferred-timing-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "deferred-timing-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T09:15:02.430Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1187,
+          "meanIntervalMs": 16.8767649536647,
+          "averageRAFFrequencyHz": 59.253061990583404,
+          "p50": 16.659999999999854,
+          "p95": 17.30000000000109,
+          "p99": 32.56000000000131,
+          "max": 75.81999999999971,
+          "over33_333ms": 8,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 3,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            16,
+            2,
+            15,
+            12,
+            20
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 13,
+        "max_exchange_halfwidth_ms": 3.8333,
+        "offset_range_ms": 6.207654997706413,
+        "boot_ids": [
+          "bc6fb088-2963-49a0-aa2f-525bd88626d1"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\deferred-timing.dll",
+        "sha256": "09a64b4ef3576d2c4add2f18d91f9620ebef66749d2894849436124e0338ebb7"
+      }
+    },
+    {
+      "run": "diagnostic-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "diagnostic-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T08:46:13.400Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1190,
+          "meanIntervalMs": 16.816470588235294,
+          "averageRAFFrequencyHz": 59.46551000419757,
+          "p50": 16.659999999999854,
+          "p95": 17.31999999999971,
+          "p99": 17.520000000000437,
+          "max": 59.099999999998545,
+          "over33_333ms": 5,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 5,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            13,
+            11,
+            12,
+            3,
+            17
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "diagnostic-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T08:46:39.964Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1185,
+          "meanIntervalMs": 16.893772151898734,
+          "averageRAFFrequencyHz": 59.19341109898937,
+          "p50": 16.659999999999854,
+          "p95": 17.299999999999272,
+          "p99": 17.539999999999964,
+          "max": 88.72000000000025,
+          "over33_333ms": 5,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 4,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            10,
+            4,
+            5,
+            12,
+            9
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-run\\guest-results\\03-webgl\\browser.json",
+          "mode": "diagnostic-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T08:47:06.242Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1185,
+          "meanIntervalMs": 16.901654008438822,
+          "averageRAFFrequencyHz": 59.165807056558506,
+          "p50": 16.539999999999964,
+          "p95": 17.26000000000022,
+          "p99": 17.519999999998618,
+          "max": 81.35999999999876,
+          "over33_333ms": 7,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 3,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            8,
+            10,
+            15,
+            16,
+            2
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-run\\guest-results\\04-mixed\\browser.json",
+          "mode": "diagnostic-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T08:47:32.566Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1158,
+          "meanIntervalMs": 17.296442141623487,
+          "averageRAFFrequencyHz": 57.81535831542622,
+          "p50": 16.659999999999854,
+          "p95": 17.320000000000164,
+          "p99": 44.05999999999949,
+          "max": 82.89999999999964,
+          "over33_333ms": 25,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 4,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            11,
+            6,
+            10,
+            17,
+            3
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-run\\guest-results\\05-mixed\\browser.json",
+          "mode": "diagnostic-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T08:47:58.970Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1197,
+          "meanIntervalMs": 16.709005847953218,
+          "averageRAFFrequencyHz": 59.84796516918425,
+          "p50": 16.55999999999767,
+          "p95": 17.26000000000022,
+          "p99": 17.44000000000233,
+          "max": 34.55999999999949,
+          "over33_333ms": 1,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 6,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            6,
+            16,
+            2,
+            8,
+            11
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-run\\guest-results\\06-webgl\\browser.json",
+          "mode": "diagnostic-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T08:48:25.348Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1167,
+          "meanIntervalMs": 17.138080548414738,
+          "averageRAFFrequencyHz": 58.34959155285913,
+          "p50": 16.659999999999854,
+          "p95": 17.300000000000182,
+          "p99": 33.33999999999969,
+          "max": 119.84000000000015,
+          "over33_333ms": 12,
+          "over100ms": 1,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 2,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            11,
+            9,
+            12,
+            15,
+            19
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 50,
+        "max_exchange_halfwidth_ms": 11.89185,
+        "offset_range_ms": 35.132506996393204,
+        "boot_ids": [
+          "57ebb0d0-d343-4c3a-b92a-f330b141cce0"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-build\\src\\libvirglrenderer-1.dll",
+        "sha256": "3d76606ca98578cc5acdf9920c4cb5a370285d7d1ae4ff9c29321049c1be7c8f"
+      }
+    },
+    {
+      "run": "finish-all-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\finish-all-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "finish-all-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T09:32:06.799Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1014,
+          "meanIntervalMs": 19.73958579881657,
+          "averageRAFFrequencyHz": 50.659624279449275,
+          "p50": 16.68000000000029,
+          "p95": 33.68000000000029,
+          "p99": 50.40000000000009,
+          "max": 67.25999999999976,
+          "over33_333ms": 97,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 14,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            31,
+            24,
+            20,
+            19,
+            19
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\finish-all-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "finish-all-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T09:32:34.185Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1041,
+          "meanIntervalMs": 19.239500480307395,
+          "averageRAFFrequencyHz": 51.97640141559552,
+          "p50": 16.68000000000029,
+          "p95": 33.539999999997235,
+          "p99": 50,
+          "max": 83.29999999999927,
+          "over33_333ms": 81,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 4,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            6,
+            17,
+            1,
+            7,
+            6
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 13,
+        "max_exchange_halfwidth_ms": 13.1258,
+        "offset_range_ms": 6.561922997236252,
+        "boot_ids": [
+          "9bb25cb6-0515-459d-8f55-2109380e25af"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\finish-all-diagnostic.dll",
+        "sha256": "0ebadcc150de01dc2c7f350c2bc96b218d89cdc0e67bdb4af8c7a2bb0dfef016"
+      }
+    },
+    {
+      "run": "finish-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\finish-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "finish-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T09:18:34.279Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1106,
+          "meanIntervalMs": 18.09710669077758,
+          "averageRAFFrequencyHz": 55.25745176214315,
+          "p50": 16.67999999999938,
+          "p95": 33,
+          "p99": 33.94000000000051,
+          "max": 149.71999999999935,
+          "over33_333ms": 35,
+          "over100ms": 1,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 8,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            28,
+            20,
+            26,
+            11,
+            35
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\finish-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "finish-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T09:19:01.349Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1143,
+          "meanIntervalMs": 17.501277340332457,
+          "averageRAFFrequencyHz": 57.138686540065066,
+          "p50": 16.659999999999854,
+          "p95": 17.38000000000102,
+          "p99": 34.02000000000044,
+          "max": 162.59999999999854,
+          "over33_333ms": 20,
+          "over100ms": 2,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 8,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            9,
+            13,
+            7,
+            14,
+            12
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 14,
+        "max_exchange_halfwidth_ms": 11.0796,
+        "offset_range_ms": 30.6715489923954,
+        "boot_ids": [
+          "ace45b66-9903-4f89-aa8c-8c9005e985d8"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\finish-diagnostic.dll",
+        "sha256": "b5fb9e55d7594a29de3f728a410504882fd541a55dab2c880281c855a0e14a36"
+      }
+    },
+    {
+      "run": "flush-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\flush-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "flush-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T08:54:00.251Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1170,
+          "meanIntervalMs": 17.10391452991453,
+          "averageRAFFrequencyHz": 58.46614810024996,
+          "p50": 16.659999999999854,
+          "p95": 17.340000000000146,
+          "p99": 33.2400000000016,
+          "max": 150.47999999999956,
+          "over33_333ms": 10,
+          "over100ms": 1,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 8,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            3,
+            7,
+            10,
+            17,
+            13
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\flush-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "flush-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T08:54:26.746Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1154,
+          "meanIntervalMs": 17.371022530329284,
+          "averageRAFFrequencyHz": 57.56713505229931,
+          "p50": 16.659999999999854,
+          "p95": 17.31999999999971,
+          "p99": 33.51999999999953,
+          "max": 166.34000000000015,
+          "over33_333ms": 15,
+          "over100ms": 3,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 4,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            16,
+            4,
+            1,
+            3,
+            6
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 13,
+        "max_exchange_halfwidth_ms": 9.68665,
+        "offset_range_ms": 2.654223009943962,
+        "boot_ids": [
+          "12d9f1c6-87cc-4f4c-a8ca-ffecc45eae0f"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\diagnostic-flush.dll",
+        "sha256": "5ac43c66f6cc6d400cc46ac61fdb3be102b07f2d4aa659cb9656e6b770fdaaba"
+      }
+    },
+    {
+      "run": "lifetime-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\lifetime-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "lifetime-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T09:37:54.971Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 954,
+          "meanIntervalMs": 20.980545073375264,
+          "averageRAFFrequencyHz": 47.66320400650697,
+          "p50": 16.860000000000582,
+          "p95": 33.98000000000047,
+          "p99": 50.539999999999054,
+          "max": 86.20000000000073,
+          "over33_333ms": 119,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 20,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            67,
+            39,
+            39,
+            32,
+            15
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\lifetime-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "lifetime-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T09:38:22.200Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 1055,
+          "meanIntervalMs": 18.976303317535546,
+          "averageRAFFrequencyHz": 52.697302697302696,
+          "p50": 16.68000000000029,
+          "p95": 33.44000000000233,
+          "p99": 49.61999999999989,
+          "max": 66.44000000000051,
+          "over33_333ms": 79,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 4,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            11,
+            16,
+            4,
+            5,
+            11
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 13,
+        "max_exchange_halfwidth_ms": 14.50895,
+        "offset_range_ms": 1.9040499925613403,
+        "boot_ids": [
+          "66966293-f50b-4f86-90b2-4b1ed782b36f"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\lifetime-diagnostic.dll",
+        "sha256": "fb31cf33d87daca3d2193e486ef4366f15f0a3eca83569307b8f6527e9abd4d8"
+      }
+    },
+    {
+      "run": "owner-run",
+      "pages": [
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\owner-run\\guest-results\\01-mixed\\browser.json",
+          "mode": "owner-run",
+          "workload": "mixed",
+          "utc": "2026-12-12T09:27:41.532Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 850,
+          "meanIntervalMs": 23.538211764705885,
+          "averageRAFFrequencyHz": 42.48411094250749,
+          "p50": 17.11999999999898,
+          "p95": 49.840000000000146,
+          "p99": 66.86000000000058,
+          "max": 132.15999999999985,
+          "over33_333ms": 180,
+          "over100ms": 1,
+          "over1000ms": 0,
+          "drawP95": 2,
+          "drawMax": 26,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            26,
+            21,
+            14,
+            7,
+            6
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        },
+        {
+          "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\owner-run\\guest-results\\02-webgl\\browser.json",
+          "mode": "owner-run",
+          "workload": "webgl",
+          "utc": "2026-12-12T09:28:08.734Z",
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1,
+            "screenWidth": 1920,
+            "screenHeight": 1080
+          },
+          "visible": true,
+          "pixelPass": true,
+          "count": 968,
+          "meanIntervalMs": 20.684173553719006,
+          "averageRAFFrequencyHz": 48.346142397369334,
+          "p50": 17,
+          "p95": 33.88000000000102,
+          "p99": 50,
+          "max": 90.23999999999796,
+          "over33_333ms": 117,
+          "over100ms": 0,
+          "over1000ms": 0,
+          "drawP95": 1,
+          "drawMax": 5,
+          "inputs": 5,
+          "inputSources": [
+            "xdotool-XTEST-guest"
+          ],
+          "eventToRAFCallbackMs": [
+            28,
+            1,
+            16,
+            8,
+            13
+          ],
+          "limitations": "Per-trial browser scheduling only; no pooled distribution, physical input or GPU timing."
+        }
+      ],
+      "clock": {
+        "groups": 13,
+        "max_exchange_halfwidth_ms": 32.17135,
+        "offset_range_ms": 17.14776600897312,
+        "boot_ids": [
+          "a01e361f-ff32-497c-9c9a-06c96bbbda23"
+        ],
+        "limitation": "Anchor exchange bounds only. Browser wall-clock mapping and continuous interpolation error remain unbounded."
+      },
+      "originals_unchanged": true,
+      "exit": {
+        "exit": 0,
+        "forced": false
+      },
+      "candidate": {
+        "path": "D:\\unbuntu\\evidence\\reims-optimize-r2-20261212-163514\\owner-diagnostic.dll",
+        "sha256": "2dae3598818a8e01f06e8abb88728a56b1bad4ecc3f3a28994f5a916b2c75c66"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "test": "stage2-fences-test.py",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "......\n----------------------------------------------------------------------\nRan 6 tests in 0.007s\n\nOK\n"
+    },
+    {
+      "test": "stage2-clock-test.py",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.232s\n\nOK\n"
+    },
+    {
+      "test": "stage2-summary-test.py",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.003s\n\nOK\n"
+    },
+    {
+      "test": "stage2-repeat-test.py",
+      "exit": 0,
+      "stdout": "",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.028s\n\nOK\n"
+    },
+    {
+      "overlay": "diagnostic-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 537067520,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 8165,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\diagnostic-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 504\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "flush-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 165609472,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2496,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\flush-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 371\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "deferred-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 165675008,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2496,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\deferred-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 373\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "deferred-timing-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 168624128,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2540,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\deferred-timing-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 379\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "finish-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 186122240,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2809,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\finish-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 413\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "owner-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 155713536,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2347,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\owner-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 375\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "finish-all-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 169541632,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2555,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\finish-all-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 405\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "lifetime-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 152895488,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2303,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\lifetime-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 365\n}\n",
+      "stderr": ""
+    },
+    {
+      "overlay": "consumer-flush-run",
+      "exit": 0,
+      "stdout": "{\n    \"image-end-offset\": 159252480,\n    \"total-clusters\": 1310720,\n    \"check-errors\": 0,\n    \"allocated-clusters\": 2401,\n    \"filename\": \"D:\\\\unbuntu\\\\evidence\\\\reims-optimize-r2-20261212-163514\\\\consumer-flush-run\\\\system-overlay.qcow2\",\n    \"format\": \"qcow2\",\n    \"fragmented-clusters\": 380\n}\n",
+      "stderr": ""
+    }
+  ],
+  "project_checks": {
+    "test": 0,
+    "build": 0,
+    "source": "0f270880813323a55ef3edd0967346bc8b5bb520",
+    "shortPath": "D:/reims-opt-r2-check-20261212",
+    "vet": 0
+  },
+  "fence_summary": {
+    "guest_commands": 113925,
+    "host_fences": 59262,
+    "join_counts": {
+      "unique": 59249,
+      "missing": 0,
+      "ambiguous-reused-id": 0
+    },
+    "guest_issues": 0,
+    "host_issues": 0,
+    "guest_unmatched": 0,
+    "host_unmatched": 0,
+    "guest_duration": {
+      "count": 113925,
+      "p50_ms": 2.899,
+      "p95_ms": 10.904,
+      "p99_ms": 20.971,
+      "max_ms": 171.028
+    },
+    "host_duration": {
+      "count": 59262,
+      "p50_ms": 2.998,
+      "p95_ms": 9.413,
+      "p99_ms": 15.392,
+      "max_ms": 94.495
+    }
+  },
+  "timing_integrity": [
+    {
+      "run": "consumer-flush-run",
+      "prefixed_timing_records": 6504,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "deferred-run",
+      "prefixed_timing_records": 0,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "deferred-timing-run",
+      "prefixed_timing_records": 10600,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "diagnostic-run",
+      "prefixed_timing_records": 32228,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "finish-all-run",
+      "prefixed_timing_records": 23814,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "finish-run",
+      "prefixed_timing_records": 8692,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "flush-run",
+      "prefixed_timing_records": 10352,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "lifetime-run",
+      "prefixed_timing_records": 6692,
+      "incomplete_records": [],
+      "runtime_files": 123
+    },
+    {
+      "run": "owner-run",
+      "prefixed_timing_records": 6020,
+      "incomplete_records": [],
+      "runtime_files": 123
+    }
+  ],
+  "key_files": [
+    {
+      "path": "experiment-summary.json",
+      "size": 32907,
+      "sha256": "341a6f8ce925d5fd8abb3c069753a30d8f6d07c40e3068588498a050c5263e93"
+    },
+    {
+      "path": "experiment-build-inputs.json",
+      "size": 5788,
+      "sha256": "f3a0673a9dac14dddd670419a0ef1dfbce3d9aa26305ae6bd28e3b8c45772f00"
+    },
+    {
+      "path": "diagnostic-window-estimates.json",
+      "size": 2661,
+      "sha256": "174340bd08c7f2f4a41b760c551354d27ddcd8b4749160728c02840bd559439f"
+    },
+    {
+      "path": "diagnostic-fences-summary.json",
+      "size": 526,
+      "sha256": "d49e8b2714d76b163ca73adfea1c3c44a83d28bedee4f2e1202f82c486461ee0"
+    },
+    {
+      "path": "source-identity-v2.json",
+      "size": 66553,
+      "sha256": "4066cbbdecf3a313e95d39617463a65b7ac2b97de2d91c5ecc4b7bcc73b5ba8b"
+    },
+    {
+      "path": "timing-record-integrity.json",
+      "size": 1219,
+      "sha256": "5150a127c88f1ed3d15820029fe4cc4d7874c5fccdfd65d7e07eec19bb379297"
+    },
+    {
+      "path": "validation.json",
+      "size": 4672,
+      "sha256": "81c4af70f8099fb2972ebba78562996443938770a528f0a0ad55b260b522debe"
+    },
+    {
+      "path": "project-checks.json",
+      "size": 154,
+      "sha256": "73d15b984d3b0a802e8c5b282342a66d8e1a4995428de3f084c5094fce55c929"
+    },
+    {
+      "path": "final-safety-state.json",
+      "size": 326,
+      "sha256": "3c84f1a255367a4c794fa4c8e518506828747ef24192d276f49760e56d5b40f1"
+    },
+    {
+      "path": "evidence-sha256-v1.json",
+      "size": 440941,
+      "sha256": "9c69836fb92065d1839b91f9d23e8f8a143766e6ae46ad11b9d59072de6d13ac"
+    },
+    {
+      "path": "evidence-sha256-v2.json",
+      "size": 441271,
+      "sha256": "76fd0511405de46202ced59209a6a531faf405ef8abf9d8b838cfab9be691873"
+    },
+    {
+      "path": "independent-review-final.md",
+      "size": 6750,
+      "sha256": "b31a0ed9b9808bcd6a2ca8f6d6937044b40f05a2364779e3b40d381dc668a7fd"
+    }
+  ],
+  "limitations": [
+    "所有候选均未建立稳定收益",
+    "各实验开销与轮次数有差异，缺正式五轮A/B",
+    "前段实验存在并发构建活动",
+    "本轮无新增ETW，单帧依赖和驱动线程身份仍待关联",
+    "浏览器映射与锚点中间漂移无严格误差上界",
+    "联合源码原始提交到DLL的可重现构建映射仍待完成",
+    "真实hostCLI集成测试跳过",
+    "Stage2完整实机验收矩阵未完成"
+  ],
+  "final_manifest": {
+    "path": "evidence-sha256-v2.json",
+    "sha256": "76fd0511405de46202ced59209a6a531faf405ef8abf9d8b838cfab9be691873",
+    "files": 2385,
+    "bytes": 7527253946,
+    "unreadable_symlinks": 2
+  }
+}

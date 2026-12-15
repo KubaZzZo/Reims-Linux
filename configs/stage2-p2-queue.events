@@ -1,0 +1,13 @@
+virtio_queue_notify
+virtqueue_pop
+virtio_gpu_cmd_ctx_submit
+virtio_gpu_cmd_res_flush
+virtio_gpu_cmd_res_xfer_toh_3d
+virtio_gpu_cmd_suspended
+virtio_gpu_fence_ctrl
+virtio_gpu_fence_resp
+virtio_gpu_inc_inflight_fences
+virtio_gpu_dec_inflight_fences
+virtqueue_fill
+virtqueue_flush
+virtio_notify

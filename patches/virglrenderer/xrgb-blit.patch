@@ -1,0 +1,210 @@
+diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
+--- a/src/vrend/vrend_renderer.c
++++ b/src/vrend/vrend_renderer.c
+@@ -775,6 +775,7 @@
+    bool fbo_origin_upper_left;
+
+    GLuint blit_fb_ids[2];
++   GLuint xrgb_blit_fb_ids[2];
+
+    struct vrend_depth_stencil_alpha_state *dsa;
+
+@@ -7887,6 +7888,9 @@
+    if (sub->blit_fb_ids[0])
+       glDeleteFramebuffers(2, sub->blit_fb_ids);
+
++   if (sub->xrgb_blit_fb_ids[0])
++      glDeleteFramebuffers(2, sub->xrgb_blit_fb_ids);
++
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+    if (!has_feature(feat_gles31_vertex_attrib_binding)) {
+@@ -11186,6 +11190,177 @@
+
+ }
+
++/* Opt-in same-context XRGB blit. Framebuffer copies ignore texture swizzles,
++ * so alpha MUST be written separately. Private FBOs preserve guest and
++ * general-blitter attachment state. */
++static bool vrend_xrgb_blit_resource(struct vrend_resource *res)
++{
++   const uint32_t allowed = VREND_STORAGE_GUEST_MEMORY |
++      VREND_STORAGE_GL_TEXTURE | VREND_STORAGE_GL_IMMUTABLE;
++   return res->gl_id && res->target == GL_TEXTURE_2D &&
++      res->base.target == PIPE_TEXTURE_2D &&
++      res->base.depth0 == 1 && res->base.array_size == 1 &&
++      res->base.last_level == 0 && res->base.nr_samples == 0 &&
++      !res->y_0_top && !res->is_imported && !res->egl_image &&
++      !res->gbm_bo && !res->memobj && !res->rbo_id &&
++      (res->storage_bits & VREND_STORAGE_GL_TEXTURE) &&
++      !(res->storage_bits & ~allowed) &&
++      vrend_resource_get_internal_format_override(res) == GL_NONE;
++}
++
++static bool vrend_xrgb_blit_eligible(struct vrend_context *ctx,
++                                   struct vrend_resource *src,
++                                   struct vrend_resource *dst,
++                                   const struct vrend_blit_info *info)
++{
++   const char *enabled = getenv("REIMS_XRGB_BLIT");
++   const struct pipe_box *s = &info->b.src.box, *d = &info->b.dst.box;
++   const struct vrend_format_table *sf = vrend_get_format_table_entry(src->base.format);
++   const struct vrend_format_table *df = vrend_get_format_table_entry(info->b.dst.format);
++   if (!enabled || strcmp(enabled, "1") || vrend_state.use_gles ||
++       !has_feature(feat_viewport_array) ||
++       !vrend_xrgb_blit_resource(src) || !vrend_xrgb_blit_resource(dst) ||
++       src == dst || src->gl_id == dst->gl_id ||
++       src->base.format != VIRGL_FORMAT_B8G8R8X8_UNORM ||
++       info->b.src.format != VIRGL_FORMAT_B8G8R8X8_UNORM ||
++       info->b.dst.format != VIRGL_FORMAT_R8G8B8A8_UNORM ||
++       (dst->base.format != VIRGL_FORMAT_R8G8B8A8_UNORM &&
++        dst->base.format != VIRGL_FORMAT_R8G8B8A8_SRGB) ||
++       sf->internalformat != GL_RGBA8 || df->internalformat != GL_RGBA8 ||
++       sf->swizzle[0] != PIPE_SWIZZLE_X || sf->swizzle[1] != PIPE_SWIZZLE_Y ||
++       sf->swizzle[2] != PIPE_SWIZZLE_Z || sf->swizzle[3] != PIPE_SWIZZLE_1 ||
++       (df->flags & VIRGL_TEXTURE_NEED_SWIZZLE) ||
++       info->src_view != src->gl_id || !info->dst_view ||
++       (dst->base.format == VIRGL_FORMAT_R8G8B8A8_SRGB &&
++        info->dst_view == dst->gl_id) ||
++       info->needs_manual_srgb_decode || info->needs_manual_srgb_encode ||
++       vrend_blit_needs_redblue_swizzle(src, dst, &info->b) ||
++       info->swizzle[0] != 0 || info->swizzle[1] != 1 ||
++       info->swizzle[2] != 2 || info->swizzle[3] != 3 ||
++       info->b.src.level || info->b.dst.level ||
++       info->b.mask != PIPE_MASK_RGBA || info->b.scissor_enable ||
++       info->b.alpha_blend || ctx->sub->cond_render_q_id ||
++       ctx->sub->cond_render_gl_mode ||
++       (info->b.filter != PIPE_TEX_FILTER_NEAREST &&
++        info->b.filter != PIPE_TEX_FILTER_LINEAR) ||
++       s->z || d->z || s->depth != 1 || d->depth != 1 ||
++       s->x < 0 || d->x < 0 || d->y < 0 ||
++       s->width <= 0 || d->width != s->width || d->height <= 0 ||
++       (int64_t)s->height != -(int64_t)d->height ||
++       (int64_t)s->y + s->height < 0 ||
++       (int64_t)s->y > src->base.height0 ||
++       (int64_t)d->y + d->height > dst->base.height0 ||
++       (int64_t)s->x + s->width > src->base.width0 ||
++       (int64_t)d->x + d->width > dst->base.width0)
++      return false;
++   return true;
++}
++
++static bool vrend_renderer_try_xrgb_blit(struct vrend_context *ctx,
++                                       struct vrend_resource *src,
++                                       struct vrend_resource *dst,
++                                       const struct vrend_blit_info *info)
++{
++   if (!vrend_xrgb_blit_eligible(ctx, src, dst, info))
++      return false;
++
++   /* Verify actual storage rather than inferring the format from the table.
++    * Binding changes stay on the current texture unit and are restored. */
++   GLint texture, src_format = 0, dst_format = 0;
++   glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
++   glBindTexture(GL_TEXTURE_2D, info->src_view);
++   glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &src_format);
++   glBindTexture(GL_TEXTURE_2D, info->dst_view);
++   glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &dst_format);
++   glBindTexture(GL_TEXTURE_2D, texture);
++   if (src_format != GL_RGBA8 || dst_format != GL_RGBA8)
++      return false;
++
++   GLint read_fb, draw_fb, scissor[4];
++   GLboolean mask[4];
++   GLint max_viewports = 0;
++   glGetIntegerv(GL_MAX_VIEWPORTS, &max_viewports);
++   if (max_viewports <= 0)
++      return false;
++   GLboolean *scissor_enabled = calloc((size_t)max_viewports, sizeof(*scissor_enabled));
++   if (!scissor_enabled)
++      return false;
++   for (GLint i = 0; i < max_viewports; i++)
++      scissor_enabled[i] = glIsEnabledi(GL_SCISSOR_TEST, i);
++   GLboolean srgb_enabled = glIsEnabled(GL_FRAMEBUFFER_SRGB);
++   GLboolean discard_enabled = glIsEnabled(GL_RASTERIZER_DISCARD);
++   glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fb);
++   glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fb);
++   glGetIntegeri_v(GL_SCISSOR_BOX, 0, scissor);
++   glGetBooleani_v(GL_COLOR_WRITEMASK, 0, mask);
++
++   if (!ctx->sub->xrgb_blit_fb_ids[0])
++      glGenFramebuffers(2, ctx->sub->xrgb_blit_fb_ids);
++   if (!ctx->sub->xrgb_blit_fb_ids[0] || !ctx->sub->xrgb_blit_fb_ids[1]) {
++      free(scissor_enabled);
++      return false;
++   }
++   glBindFramebuffer(GL_READ_FRAMEBUFFER, ctx->sub->xrgb_blit_fb_ids[0]);
++   glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++                          GL_TEXTURE_2D, info->src_view, 0);
++   glReadBuffer(GL_COLOR_ATTACHMENT0);
++   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, ctx->sub->xrgb_blit_fb_ids[1]);
++   glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++                          GL_TEXTURE_2D, info->dst_view, 0);
++   glDrawBuffer(GL_COLOR_ATTACHMENT0);
++   bool complete =
++      glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE &&
++      glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
++   if (complete) {
++      /* Intel's global-scissor case requires the non-indexed disable.
++       * It changes every enable bit, so preserve and restore ALL indices. */
++      glDisable(GL_SCISSOR_TEST);
++      glDisable(GL_FRAMEBUFFER_SRGB);
++      glDisable(GL_RASTERIZER_DISCARD);
++      glBlitFramebuffer(info->b.src.box.x, info->src_y1,
++                        info->b.src.box.x + info->b.src.box.width, info->src_y2,
++                        info->b.dst.box.x, info->dst_y1,
++                        info->b.dst.box.x + info->b.dst.box.width, info->dst_y2,
++                        GL_COLOR_BUFFER_BIT, info->gl_filter);
++
++      /* Blit ignores color masks. Clear obeys them and scissor index zero.
++       * Touch only destination alpha inside the requested rectangle. */
++      const GLfloat alpha_one[4] = {0.0f, 0.0f, 0.0f, 1.0f};
++      glColorMaski(0, GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
++      glScissorIndexed(0, info->b.dst.box.x, info->dst_y2,
++                       info->b.dst.box.width, info->b.dst.box.height);
++      glEnablei(GL_SCISSOR_TEST, 0);
++      glClearBufferfv(GL_COLOR, 0, alpha_one);
++      glColorMaski(0, mask[0], mask[1], mask[2], mask[3]);
++      glScissorIndexedv(0, scissor);
++      for (GLint i = 0; i < max_viewports; i++) {
++         if (scissor_enabled[i])
++            glEnablei(GL_SCISSOR_TEST, i);
++         else
++            glDisablei(GL_SCISSOR_TEST, i);
++      }
++      if (srgb_enabled)
++         glEnable(GL_FRAMEBUFFER_SRGB);
++      if (discard_enabled)
++         glEnable(GL_RASTERIZER_DISCARD);
++
++      static atomic_bool reported = false;
++      if (!atomic_exchange(&reported, true))
++         fprintf(stderr, "REIMS_XRGB_BLIT v=1 hit same-context blit+alpha-clear\n");
++   }
++   /* Detach temporary views before the caller deletes them. Read/draw buffer
++    * selections belong to these private FBOs, not the restored guest FBOs. */
++   glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++                          GL_TEXTURE_2D, 0, 0);
++   glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++                          GL_TEXTURE_2D, 0, 0);
++   glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fb);
++   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw_fb);
++   free(scissor_enabled);
++   return complete;
++}
++
++
+ static void vrend_renderer_blit_int(struct vrend_context *ctx,
+                                     struct vrend_resource *src_res,
+                                     struct vrend_resource *dst_res,
+@@ -11210,7 +11385,9 @@
+
+    vrend_renderer_prepare_blit_extra_info(ctx, src_res, dst_res, &blit_info);
+
+-   if (vrend_renderer_prepare_blit(ctx, src_res, dst_res, &blit_info)) {
++   if (vrend_renderer_try_xrgb_blit(ctx, src_res, dst_res, &blit_info)) {
++      /* Completed without switching contexts or changing fence semantics. */
++   } else if (vrend_renderer_prepare_blit(ctx, src_res, dst_res, &blit_info)) {
+       VREND_DEBUG(dbg_blit, ctx, "BLIT_INT: use FBO blit\n");
+       vrend_renderer_blit_fbo(ctx, src_res, dst_res, &blit_info);
+    } else {

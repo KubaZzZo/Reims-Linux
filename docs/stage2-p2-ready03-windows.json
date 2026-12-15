@@ -1,0 +1,34 @@
+[
+  {
+    "launch": "ReadyAB-03-round2-B",
+    "label": "ctx-a-8916-slow",
+    "submit_line": 23694,
+    "fence_create_ids": [8031, 8032],
+    "begin_qpc": 2824703372400,
+    "end_qpc": 2824704587273
+  },
+  {
+    "launch": "ReadyAB-03-round2-B",
+    "label": "ctx-a-8916-next",
+    "submit_line": 23722,
+    "fence_create_ids": [8040, 8041],
+    "begin_qpc": 2824704828398,
+    "end_qpc": 2824704859582
+  },
+  {
+    "launch": "ReadyAB-03-round2-B",
+    "label": "ctx-7-4104-slow",
+    "submit_line": 44806,
+    "fence_create_ids": [15083, 15084],
+    "begin_qpc": 2824962367772,
+    "end_qpc": 2824963248692
+  },
+  {
+    "launch": "ReadyAB-03-round2-B",
+    "label": "ctx-7-4104-next",
+    "submit_line": 44829,
+    "fence_create_ids": [15091, 15092],
+    "begin_qpc": 2824963503964,
+    "end_qpc": 2824963508815
+  }
+]
