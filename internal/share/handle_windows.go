@@ -50,6 +50,20 @@ const (
 )
 
 func component(s string) bool {
+	// Device names with extensions vary by Windows version. Reject the
+	// reserved stem even when this host considers the full path local.
+	stem, _, _ := strings.Cut(s, ".")
+	stem = strings.ToUpper(strings.TrimRight(stem, " "))
+	switch stem {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return false
+	}
+	if strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT") {
+		suffix := stem[3:]
+		if utf8.RuneCountInString(suffix) == 1 && strings.Contains("0123456789¹²³", suffix) {
+			return false
+		}
+	}
 	return s != "" && s != "." && s != ".." && len(s) <= 1020 && utf8.ValidString(s) &&
 		!strings.ContainsAny(s, "/\\:*?\"<>|") && !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, " ") &&
 		!strings.HasPrefix(strings.ToLower(s), staging) && !strings.ContainsAny(s, "\ufffe\uffff") &&
