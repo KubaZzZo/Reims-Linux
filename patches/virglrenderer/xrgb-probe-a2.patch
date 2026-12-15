@@ -1,0 +1,181 @@
+--- a/src/vrend/vrend_renderer.c
++++ b/src/vrend/vrend_renderer.c
+@@ -11237,73 +11237,72 @@
+       vrend_resource_get_internal_format_override(res) == GL_NONE;
+ }
+
+-static bool vrend_xrgb_blit_eligible(struct vrend_context *ctx,
++/* Pure first-failure classification. has_feature() can log feature use,
++ * so read the same cached bit directly for this diagnostic. */
++static uint32_t p2_xrgb_static_reason(struct vrend_context *ctx,
+                                    struct vrend_resource *src,
+                                    struct vrend_resource *dst,
+                                    const struct vrend_blit_info *info)
+ {
+-   const char *enabled = getenv("REIMS_XRGB_BLIT");
+    const struct pipe_box *s = &info->b.src.box, *d = &info->b.dst.box;
+    const struct vrend_format_table *sf = vrend_get_format_table_entry(src->base.format);
+    const struct vrend_format_table *df = vrend_get_format_table_entry(info->b.dst.format);
+-   p2_xreason = 0;
+-   if (!enabled) { p2_xreason = 1001; return false; }
+-   if (strcmp(enabled, "1")) { p2_xreason = 1002; return false; }
+-   if (vrend_state.use_gles) { p2_xreason = 1003; return false; }
+-   if (!has_feature(feat_viewport_array)) { p2_xreason = 1004; return false; }
+-   if (!vrend_xrgb_blit_resource(src)) { p2_xreason = 1005; return false; }
+-   if (!vrend_xrgb_blit_resource(dst)) { p2_xreason = 1006; return false; }
+-   if (src == dst) { p2_xreason = 1007; return false; }
+-   if (src->gl_id == dst->gl_id) { p2_xreason = 1008; return false; }
+-   if (src->base.format != VIRGL_FORMAT_B8G8R8X8_UNORM) { p2_xreason = 1009; return false; }
+-   if (info->b.src.format != VIRGL_FORMAT_B8G8R8X8_UNORM) { p2_xreason = 1010; return false; }
+-   if (info->b.dst.format != VIRGL_FORMAT_R8G8B8A8_UNORM) { p2_xreason = 1011; return false; }
++   if (vrend_state.use_gles) return 1003;
++   if (!(vrend_state.features[feat_viewport_array / 64] &
++         (1ull << (feat_viewport_array & 63)))) return 1004;
++   if (!vrend_xrgb_blit_resource(src)) return 1005;
++   if (!vrend_xrgb_blit_resource(dst)) return 1006;
++   if (src == dst) return 1007;
++   if (src->gl_id == dst->gl_id) return 1008;
++   if (src->base.format != VIRGL_FORMAT_B8G8R8X8_UNORM) return 1009;
++   if (info->b.src.format != VIRGL_FORMAT_B8G8R8X8_UNORM) return 1010;
++   if (info->b.dst.format != VIRGL_FORMAT_R8G8B8A8_UNORM) return 1011;
+    if ((dst->base.format != VIRGL_FORMAT_R8G8B8A8_UNORM &&
+-        dst->base.format != VIRGL_FORMAT_R8G8B8A8_SRGB)) { p2_xreason = 1012; return false; }
+-   if (sf->internalformat != GL_RGBA8) { p2_xreason = 1013; return false; }
+-   if (df->internalformat != GL_RGBA8) { p2_xreason = 1014; return false; }
+-   if (sf->swizzle[0] != PIPE_SWIZZLE_X) { p2_xreason = 1015; return false; }
+-   if (sf->swizzle[1] != PIPE_SWIZZLE_Y) { p2_xreason = 1016; return false; }
+-   if (sf->swizzle[2] != PIPE_SWIZZLE_Z) { p2_xreason = 1017; return false; }
+-   if (sf->swizzle[3] != PIPE_SWIZZLE_1) { p2_xreason = 1018; return false; }
+-   if ((df->flags & VIRGL_TEXTURE_NEED_SWIZZLE)) { p2_xreason = 1019; return false; }
+-   if (info->src_view != src->gl_id) { p2_xreason = 1020; return false; }
+-   if (!info->dst_view) { p2_xreason = 1021; return false; }
++        dst->base.format != VIRGL_FORMAT_R8G8B8A8_SRGB)) return 1012;
++   if (sf->internalformat != GL_RGBA8) return 1013;
++   if (df->internalformat != GL_RGBA8) return 1014;
++   if (sf->swizzle[0] != PIPE_SWIZZLE_X) return 1015;
++   if (sf->swizzle[1] != PIPE_SWIZZLE_Y) return 1016;
++   if (sf->swizzle[2] != PIPE_SWIZZLE_Z) return 1017;
++   if (sf->swizzle[3] != PIPE_SWIZZLE_1) return 1018;
++   if ((df->flags & VIRGL_TEXTURE_NEED_SWIZZLE)) return 1019;
++   if (info->src_view != src->gl_id) return 1020;
++   if (!info->dst_view) return 1021;
+    if ((dst->base.format == VIRGL_FORMAT_R8G8B8A8_SRGB &&
+-        info->dst_view == dst->gl_id)) { p2_xreason = 1022; return false; }
+-   if (info->needs_manual_srgb_decode) { p2_xreason = 1023; return false; }
+-   if (info->needs_manual_srgb_encode) { p2_xreason = 1024; return false; }
+-   if (vrend_blit_needs_redblue_swizzle(src, dst, &info->b)) { p2_xreason = 1025; return false; }
+-   if (info->swizzle[0] != 0) { p2_xreason = 1026; return false; }
+-   if (info->swizzle[1] != 1) { p2_xreason = 1027; return false; }
+-   if (info->swizzle[2] != 2) { p2_xreason = 1028; return false; }
+-   if (info->swizzle[3] != 3) { p2_xreason = 1029; return false; }
+-   if (info->b.src.level) { p2_xreason = 1030; return false; }
+-   if (info->b.dst.level) { p2_xreason = 1031; return false; }
+-   if (info->b.mask != PIPE_MASK_RGBA) { p2_xreason = 1032; return false; }
+-   if (info->b.scissor_enable) { p2_xreason = 1033; return false; }
+-   if (info->b.alpha_blend) { p2_xreason = 1034; return false; }
+-   if (ctx->sub->cond_render_q_id) { p2_xreason = 1035; return false; }
+-   if (ctx->sub->cond_render_gl_mode) { p2_xreason = 1036; return false; }
++        info->dst_view == dst->gl_id)) return 1022;
++   if (info->needs_manual_srgb_decode) return 1023;
++   if (info->needs_manual_srgb_encode) return 1024;
++   if (vrend_blit_needs_redblue_swizzle(src, dst, &info->b)) return 1025;
++   if (info->swizzle[0] != 0) return 1026;
++   if (info->swizzle[1] != 1) return 1027;
++   if (info->swizzle[2] != 2) return 1028;
++   if (info->swizzle[3] != 3) return 1029;
++   if (info->b.src.level) return 1030;
++   if (info->b.dst.level) return 1031;
++   if (info->b.mask != PIPE_MASK_RGBA) return 1032;
++   if (info->b.scissor_enable) return 1033;
++   if (info->b.alpha_blend) return 1034;
++   if (ctx->sub->cond_render_q_id) return 1035;
++   if (ctx->sub->cond_render_gl_mode) return 1036;
+    if ((info->b.filter != PIPE_TEX_FILTER_NEAREST &&
+-        info->b.filter != PIPE_TEX_FILTER_LINEAR)) { p2_xreason = 1037; return false; }
+-   if (s->z) { p2_xreason = 1038; return false; }
+-   if (d->z) { p2_xreason = 1039; return false; }
+-   if (s->depth != 1) { p2_xreason = 1040; return false; }
+-   if (d->depth != 1) { p2_xreason = 1041; return false; }
+-   if (s->x < 0) { p2_xreason = 1042; return false; }
+-   if (d->x < 0) { p2_xreason = 1043; return false; }
+-   if (d->y < 0) { p2_xreason = 1044; return false; }
+-   if (s->width <= 0) { p2_xreason = 1045; return false; }
+-   if (d->width != s->width) { p2_xreason = 1046; return false; }
+-   if (d->height <= 0) { p2_xreason = 1047; return false; }
+-   if ((int64_t)s->height != -(int64_t)d->height) { p2_xreason = 1048; return false; }
+-   if ((int64_t)s->y + s->height < 0) { p2_xreason = 1049; return false; }
+-   if ((int64_t)s->y > src->base.height0) { p2_xreason = 1050; return false; }
+-   if ((int64_t)d->y + d->height > dst->base.height0) { p2_xreason = 1051; return false; }
+-   if ((int64_t)s->x + s->width > src->base.width0) { p2_xreason = 1052; return false; }
+-   if ((int64_t)d->x + d->width > dst->base.width0) { p2_xreason = 1053; return false; }
+-   return true;
++        info->b.filter != PIPE_TEX_FILTER_LINEAR)) return 1037;
++   if (s->z) return 1038;
++   if (d->z) return 1039;
++   if (s->depth != 1) return 1040;
++   if (d->depth != 1) return 1041;
++   if (s->x < 0) return 1042;
++   if (d->x < 0) return 1043;
++   if (d->y < 0) return 1044;
++   if (s->width <= 0) return 1045;
++   if (d->width != s->width) return 1046;
++   if (d->height <= 0) return 1047;
++   if ((int64_t)s->height != -(int64_t)d->height) return 1048;
++   if ((int64_t)s->y + s->height < 0) return 1049;
++   if ((int64_t)s->y > src->base.height0) return 1050;
++   if ((int64_t)d->y + d->height > dst->base.height0) return 1051;
++   if ((int64_t)s->x + s->width > src->base.width0) return 1052;
++   if ((int64_t)d->x + d->width > dst->base.width0) return 1053;
++   return 0;
+ }
+
+ static bool vrend_renderer_try_xrgb_blit(struct vrend_context *ctx,
+@@ -11311,7 +11310,19 @@
+                                        struct vrend_resource *dst,
+                                        const struct vrend_blit_info *info)
+ {
+-   if (!vrend_xrgb_blit_eligible(ctx, src, dst, info))
++   const char *enabled = getenv("REIMS_XRGB_BLIT");
++   uint32_t gate = !enabled ? 1001 : strcmp(enabled, "1") ? 1002 : 0;
++   uint64_t start = p2_now();
++   /* Keep the cheap disabled path outside a capture. Event 2 retains its
++    * v1 switch/result contract. Event 6 describes only static checks. */
++   p2_xreason = gate;
++   if (gate && !start)
++      return false;
++   uint32_t reason = p2_xrgb_static_reason(ctx, src, dst, info);
++   p2_emit(start, 6, ctx->ctx_id, P2_UNKNOWN, reason, !gate,
++           info->src_view, info->dst_view);
++   p2_xreason = gate ? gate : reason;
++   if (p2_xreason)
+       return false;
+
+    /* Verify actual storage rather than inferring the format from the table.
+@@ -11344,6 +11355,9 @@
+    if (!ctx->sub->xrgb_blit_fb_ids[0])
+       glGenFramebuffers(2, ctx->sub->xrgb_blit_fb_ids);
+    if (!ctx->sub->xrgb_blit_fb_ids[0] || !ctx->sub->xrgb_blit_fb_ids[1]) {
++      /* Release either name on partial creation before returning ownership. */
++      glDeleteFramebuffers(2, ctx->sub->xrgb_blit_fb_ids);
++      ctx->sub->xrgb_blit_fb_ids[0] = ctx->sub->xrgb_blit_fb_ids[1] = 0;
+       p2_xreason = 1104;
+       free(scissor_enabled);
+       return false;
+@@ -11356,9 +11370,14 @@
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, info->dst_view, 0);
+    glDrawBuffer(GL_COLOR_ATTACHMENT0);
+-   bool complete =
+-      glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE &&
+-      glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
++   /* Preserve the original short circuit. Zero means DRAW was untested. */
++   start = p2_now();
++   GLenum read_status = glCheckFramebufferStatus(GL_READ_FRAMEBUFFER);
++   GLenum draw_status = read_status == GL_FRAMEBUFFER_COMPLETE ?
++      glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) : 0;
++   bool complete = draw_status == GL_FRAMEBUFFER_COMPLETE;
++   p2_emit(start, 7, ctx->ctx_id, P2_UNKNOWN, complete ? 0 : 1105, complete,
++           read_status, draw_status);
+    if (complete) {
+       /* Intel's global-scissor case requires the non-indexed disable.
+        * It changes every enable bit, so preserve and restore ALL indices. */
