@@ -199,7 +199,7 @@ func verifyDelete(ctx context.Context, dir, name, id string, remove bool) error 
 		return fmt.Errorf("refusing to delete damaged snapshot %q", name)
 	}
 	if remove {
-		for _, f := range g[1:] { // The first guard holds the directory.
+		for _, f := range []*handle{p.disk, p.vars, r.manifestFile} {
 			if err = f.discard(); err != nil {
 				return err
 			}

@@ -55,6 +55,10 @@ func open(path string, mode int) (*handle, error) {
 		syscall.CloseHandle(h)
 		return nil, fmt.Errorf("unsafe file type, reparse point or link count: %s", path)
 	}
+	if mode == disposable && attr&syscall.FILE_ATTRIBUTE_READONLY != 0 {
+		syscall.CloseHandle(h)
+		return nil, fmt.Errorf("refusing to delete read-only file %s", path)
+	}
 	return &handle{os.NewFile(uintptr(h), path), fmt.Sprintf("%08x%08x%08x", info.VolumeSerialNumber, info.FileIndexHigh, info.FileIndexLow)}, nil
 }
 

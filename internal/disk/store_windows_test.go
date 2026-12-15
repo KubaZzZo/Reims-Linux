@@ -92,6 +92,18 @@ func TestQEMUImgOffline(t *testing.T) {
 	s := Store{Root: filepath.Join(t.TempDir(), "disk store"), Tool: tool}
 	must(t, os.Mkdir(s.Root, 0700))
 	must(t, s.Init())
+	// Keep the real header but truncate the tables so only the external
+	// consistency check can catch the damage. Nothing should be published.
+	broken := t.TempDir()
+	disk, err := os.ReadFile(filepath.Join(source, diskFile))
+	must(t, err)
+	must(t, os.WriteFile(filepath.Join(broken, diskFile), disk[:65536], 0600))
+	must(t, os.WriteFile(filepath.Join(broken, varsFile), []byte("vars"), 0600))
+	if _, err = s.Create(ctx, broken, "bad", ""); err == nil || !strings.Contains(err.Error(), "qemu-img check") {
+		t.Fatalf("expected qemu-img to reject truncated image, got %v", err)
+	}
+	must(t, exactFiles(filepath.Join(s.Root, work)))
+	must(t, exactFiles(filepath.Join(s.Root, snapshots)))
 	bad := s
 	bad.Tool.SHA256 = strings.Repeat("0", 64)
 	if _, err = bad.Clone(ctx, source, "wrong"); err == nil || !strings.Contains(err.Error(), "SHA-256 mismatch") {
@@ -140,6 +152,17 @@ func TestQEMUImgOffline(t *testing.T) {
 		}
 	}
 	vars := filepath.Join(second.Directory, varsFile)
+	must(t, os.Chmod(vars, 0400))
+	deleteErr := s.Delete(ctx, "child")
+	must(t, os.Chmod(vars, 0600))
+	if deleteErr == nil {
+		t.Fatal("deleted read-only snapshot")
+	}
+	list, err = s.List()
+	must(t, err)
+	if len(list) != 2 {
+		t.Fatal("unlisted read-only snapshot")
+	}
 	busy, err := os.Open(vars)
 	must(t, err)
 	if s.Delete(ctx, "child") == nil {
