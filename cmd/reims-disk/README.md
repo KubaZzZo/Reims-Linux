@@ -46,6 +46,12 @@ $tool = @('--qemu-img', 'D:\tools\qemu-img.exe', '--sha256', '<可信的 64 位�
 
 进程中断或磁盘故障后，先查看列表和目标目录，避免重复操作。`work` 中的 `pending-*` 和 `delete-*` 可能包含未完成的副本或已移出列表的快照。保留现场并核查文件及摘要，不要把残留目录直接当作有效快照。该工具不提供断电恢复或自动清理旧残留的功能。
 
+如果快照创建或删除在完整清单写入后中断，使用 `snapshot recover` 将残留快照导出为新的离线副本。将示例中的目录名替换为 `work` 下实际的 `pending-数字` 或 `delete-数字`，`--name` 填原快照名。命令会核对仓库和文件身份、清单、双文件摘要及 QCOW2 完整性，保留现场和现有快照列表。清单缺失、文件已部分删除或摘要不符时无法恢复。普通克隆和扩容没有快照清单，中断后请从原件重新生成。
+
+```powershell
+& $cli snapshot recover --store $store --job delete-123456 --name grown --to rescued @tool
+```
+
 ## 测试
 
 `go test -count=1 ./internal/disk ./cmd/reims-disk` 默认运行本地测试。将当前进程的 `REIMS_DISK_TEST_IMG` 和 `REIMS_DISK_TEST_SHA256` 分别设为可信工具绝对路径和对应摘要，可启用 `TestQEMUImgOffline`。该测试只使用自己生成的临时合成镜像。
