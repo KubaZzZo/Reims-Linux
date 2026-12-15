@@ -1,0 +1,41 @@
+{
+  "exe_sha256": "f19c6c3d8ba52a58d4dd2d6c3ce71209e520f70ecf6da4e7371528de11ef2eea",
+  "all-index": {
+    "records": 1151,
+    "dropped": 0,
+    "operations": 269,
+    "paths": {
+      "xrgb": 260,
+      "ordinary_fbo": 1,
+      "fallback": 8
+    },
+    "sync_deletes": 16,
+    "trace_sha256": "4fd77a5e9182188112cfc39655e2b1ace934a47e381ae12cd63131b4bd56df44",
+    "exit": 0,
+    "log": [
+      "REIMS_XRGB_BLIT v=1 hit same-context blit+alpha-clear",
+      "GL=4.6.0 - Build 31.0.101.3959 vendor=Intel renderer=Intel(R) Iris(R) Xe Graphics",
+      "RESULT cases=524 failures=0 scissor=all-index byte-exact CPU reference, all pixels and ambient state",
+      "dispatch operations=269 records=1151 private FBO teardown passed"
+    ]
+  },
+  "index0": {
+    "records": 1151,
+    "dropped": 0,
+    "operations": 269,
+    "paths": {
+      "xrgb": 260,
+      "ordinary_fbo": 1,
+      "fallback": 8
+    },
+    "sync_deletes": 16,
+    "trace_sha256": "505d0f46039657c5da06afcac1beda4accc3795c3436945a871def34e4177144",
+    "exit": 0,
+    "log": [
+      "REIMS_XRGB_BLIT v=1 hit same-context blit+alpha-clear",
+      "GL=4.6.0 - Build 31.0.101.3959 vendor=Intel renderer=Intel(R) Iris(R) Xe Graphics",
+      "RESULT cases=524 failures=0 scissor=index0 byte-exact CPU reference, all pixels and ambient state",
+      "dispatch operations=269 records=1151 private FBO teardown passed"
+    ]
+  }
+}
