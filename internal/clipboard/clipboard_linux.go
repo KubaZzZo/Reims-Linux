@@ -88,6 +88,16 @@ func (b *limitedOutput) Write(p []byte) (int, error) {
 
 func query(ctx context.Context, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	// wl-paste may run cat to consume the transfer. Cancel the entire
+	// private reader group so a stalled producer cannot strand that child.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
 	out := limitedOutput{limit: 2 * maxBytes}
 	diagnostic := limitedOutput{limit: 4096}
 	cmd.Stdout, cmd.Stderr = &out, &diagnostic
