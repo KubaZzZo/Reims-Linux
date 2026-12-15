@@ -160,3 +160,56 @@ func TestAccess(t *testing.T) {
 	x.check(t, "DELETE", "/rw/子目录", 204)
 	x.check(t, "DELETE", "/rw/moved", 204)
 }
+
+// Stop a real PUT after staging begins. The parent must stay pinned through
+// commit. Once released, replacing it by a junction must not redirect a new PUT.
+func TestUploadPinsParent(t *testing.T) {
+	x := start(t)
+	junction(t, x.rw)
+	x.check(t, "MKCOL", "/rw/parent", 201)
+	parent := filepath.Join(x.rw, "parent")
+	reader, writer := io.Pipe()
+	defer writer.CloseWithError(io.ErrClosedPipe)
+	done := make(chan error, 1)
+	c := x.guestClient(t)
+	go func() { done <- c.Put(t.Context(), "rw/parent/file", reader, 2, true) }()
+	if _, err := writer.Write([]byte("a")); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		files, err := os.ReadDir(parent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files) == 1 && strings.HasPrefix(files[0].Name(), staging) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("upload did not reach staging")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if err := os.Rename(parent, parent+"-moved"); err == nil {
+		t.Fatal("upload parent was movable during transfer")
+	}
+	if _, err := writer.Write([]byte("b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := x.check(t, "GET", "/rw/parent/file", 200); got != "ab" {
+		t.Fatal(got)
+	}
+	if err := os.Rename(parent, parent+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(x.rw, "junction"), parent); err != nil {
+		t.Fatal(err)
+	}
+	x.check(t, "PUT", "/rw/parent/file", 403)
+	if data, err := os.ReadFile(filepath.Join(x.ro, "file")); err != nil || string(data) != "original" {
+		t.Fatal("outside file changed", err)
+	}
+}

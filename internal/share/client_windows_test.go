@@ -66,7 +66,8 @@ func TestGuest(t *testing.T) {
 }
 
 func TestConcurrentTransfers(t *testing.T) {
-	c := start(t).guestClient(t)
+	x := start(t)
+	c := x.guestClient(t)
 	ctx := t.Context()
 	var wg sync.WaitGroup
 	for i := range 12 {
@@ -84,6 +85,13 @@ func TestConcurrentTransfers(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	// Exercise deletion after concurrent downloads and check for leaked staging files.
+	for i := range 12 {
+		x.check(t, "DELETE", fmt.Sprintf("/rw/并发%%20%d.bin", i), 204)
+	}
+	if files, err := os.ReadDir(x.rw); err != nil || len(files) != 0 {
+		t.Fatalf("unexpected files after transfers: %v %v", files, err)
+	}
 }
 
 func TestLargeTransfer(t *testing.T) {
