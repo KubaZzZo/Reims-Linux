@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+// Only the explicitly launched test process may use an isolated display.
+func TestMain(m *testing.M) {
+	if os.Getenv("REIMS_TEST_DISPLAY") == "isolated" {
+		if err := serve(true); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 func TestInfo(t *testing.T) {
 	v, err := info()
 	if err != nil || v.CPUs <= 0 || v.MemoryBytes == 0 || v.AvailableBytes > v.MemoryBytes || v.RootFreeBytes > v.RootBytes || v.RootBytes == 0 || v.Kernel == "" {

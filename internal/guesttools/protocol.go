@@ -48,9 +48,10 @@ type Reply struct {
 	Digest  string  `json:",omitempty"`
 }
 type Clipboard struct {
-	Read   func(context.Context) (string, error)
-	Write  func(context.Context, string) error
-	NoText error
+	Read    func(context.Context) (string, error)
+	Write   func(context.Context, string) error
+	NoText  error
+	NonText error
 }
 type Agent struct {
 	Info      func() (*System, error)
@@ -108,6 +109,9 @@ func valid(b []byte) bool    { return len(b) <= MaxText && utf8.Valid(b) && !byt
 func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 func (c Clipboard) sample(ctx context.Context) ([]byte, string, error) {
 	t, err := c.Read(ctx)
+	if c.NonText != nil && errors.Is(err, c.NonText) {
+		return nil, "", ErrSelection
+	}
 	if c.NoText != nil && errors.Is(err, c.NoText) {
 		return nil, "", nil
 	}
@@ -217,6 +221,9 @@ func (c Client) Call(q Request) (Reply, error) {
 	}
 	if r.V != Protocol || r.Version == "" {
 		return r, errors.New("incompatible Guest Tools")
+	}
+	if (q.Op == "hash" || q.Op == "read" || q.Op == "write") && (r.Error == "clipboard changed or unavailable" || r.Error == "guest operation failed or permission denied") {
+		return r, ErrSelection
 	}
 	if r.Error != "" {
 		return r, fmt.Errorf("agent: %.120q", r.Error)

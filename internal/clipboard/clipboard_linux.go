@@ -46,6 +46,9 @@ func readText(ctx context.Context) (string, error) {
 	// never let the helper infer a MIME type from a pipe or paste an image.
 	target := textTarget(offers)
 	if target == "" {
+		if strings.TrimSpace(offers) != "" {
+			return "", ErrNonText
+		}
 		return "", ErrNoText
 	}
 	if wayland {

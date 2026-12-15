@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -58,7 +59,38 @@ func permitted(path string) bool {
 	return err == nil && f.Mode().IsRegular() && f.Mode().Perm()&0077 == 0 && f.Sys().(*syscall.Stat_t).Uid == uint32(os.Geteuid())
 }
 
-func serve() error {
+// Read only display variables from the user manager. Keep the selection
+// helper outside a transient agent service which would reap it on disconnect.
+func sessionEnv(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	data, err := exec.CommandContext(ctx, "/usr/bin/systemctl", "--user", "show-environment", "--output=json").Output()
+	if err != nil {
+		return err
+	}
+	var env map[string]string
+	if err = json.Unmarshal(data, &env); err != nil {
+		return err
+	}
+	for _, k := range []string{"XDG_SESSION_ID", "XDG_SESSION_TYPE", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY"} {
+		if err = os.Setenv(k, env[k]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func unlocked(ctx context.Context) bool {
+	id := os.Getenv("XDG_SESSION_ID")
+	if id == "" || strings.HasPrefix(id, "-") {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	b, err := exec.CommandContext(ctx, "/usr/bin/loginctl", "show-session", id, "-p", "Active", "-p", "LockedHint", "-p", "User", "-p", "Type").Output()
+	props := "\n" + string(b)
+	return err == nil && strings.Contains(props, "\nUser="+strconv.Itoa(os.Geteuid())+"\n") && strings.Contains(props, "\nActive=yes\n") && strings.Contains(props, "\nLockedHint=no\n") && (strings.Contains(props, "\nType=x11\n") || strings.Contains(props, "\nType=wayland\n"))
+}
+func serve(desktopTest bool) error {
 	if os.Geteuid() == 0 {
 		return fmt.Errorf("use a regular guest account")
 	}
@@ -80,19 +112,26 @@ func serve() error {
 			return run(ctx, "timedatectl", "--no-ask-password", "set-time", "@"+strconv.FormatInt(unix, 10))
 		}
 	}
-	if allowed("clipboard") && len(os.Args) == 2 && os.Args[1] == "desktop" {
+	if allowed("clipboard") && (desktopTest || (len(os.Args) == 2 && os.Args[1] == "session")) {
+		managed := !desktopTest
+		if managed {
+			if err := sessionEnv(context.Background()); err != nil {
+				return err
+			}
+		}
+
 		os.Setenv("PATH", "/usr/bin:/bin:"+filepath.Join(home, ".local/bin"))
 		a.Clipboard = &guesttools.Clipboard{Read: func(ctx context.Context) (string, error) {
-			if !allowed("clipboard") {
+			if !allowed("clipboard") || (managed && !unlocked(ctx)) {
 				return "", os.ErrPermission
 			}
 			return clipboard.Read(ctx)
 		}, Write: func(ctx context.Context, s string) error {
-			if !allowed("clipboard") {
+			if !allowed("clipboard") || (managed && !unlocked(ctx)) {
 				return os.ErrPermission
 			}
 			return clipboard.Write(ctx, s)
-		}, NoText: clipboard.ErrNoText}
+		}, NoText: clipboard.ErrNoText, NonText: clipboard.ErrNonText}
 	}
 	return a.Serve(context.Background(), os.Stdin, os.Stdout)
 }
@@ -101,7 +140,7 @@ func main() {
 		fmt.Println(guesttools.Version)
 		return
 	}
-	if err := serve(); err != nil {
+	if err := serve(false); err != nil {
 		fmt.Fprintln(os.Stderr, "guest channel closed")
 		os.Exit(1)
 	}

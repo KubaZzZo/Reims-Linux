@@ -17,7 +17,7 @@ import (
 )
 
 const agent = `exec "$HOME/.local/lib/reims-guest/agent"`
-const desktop = `exec /usr/bin/systemd-run --user --quiet --pipe --wait --collect -- "$HOME/.local/lib/reims-guest/agent" desktop`
+const desktop = `exec "$HOME/.local/lib/reims-guest/agent" session`
 
 func session(parent context.Context, args []string, op string, local guesttools.Clipboard) error {
 	ctx, cancel := context.WithCancel(parent)
@@ -48,6 +48,7 @@ func session(parent context.Context, args []string, op string, local guesttools.
 		return client.Call(q)
 	}
 	var state guesttools.Sync
+	paused := false
 	for first := true; ; first = false {
 		if first || op == "watch" {
 			r, err := call(guesttools.Request{Op: "ping"})
@@ -65,12 +66,20 @@ func session(parent context.Context, args []string, op string, local guesttools.
 		switch op {
 		case "clipboard":
 			if err := state.Step(ctx, local, call); err != nil {
-				return err
+				if !errors.Is(err, guesttools.ErrSelection) {
+					return err
+				}
+				if !paused {
+					fmt.Fprintln(os.Stderr, "clipboard paused, will retry")
+				}
+				paused = true
+			} else {
+				if first || paused {
+					fmt.Fprintln(os.Stderr, "synchronizing new text selections")
+				}
+				paused = false
+				delay = 400 * time.Millisecond
 			}
-			if first {
-				fmt.Fprintln(os.Stderr, "synchronizing new text selections")
-			}
-			delay = 400 * time.Millisecond
 		case "watch":
 			fmt.Println("heartbeat")
 		case "info", "poweroff", "time":
@@ -130,7 +139,7 @@ func run(ctx context.Context) error {
 	case "status", "info", "time", "poweroff":
 		return session(ctx, args, op, guesttools.Clipboard{})
 	case "watch", "clipboard":
-		local := guesttools.Clipboard{Read: clipboard.Read, Write: clipboard.Write, NoText: clipboard.ErrNoText}
+		local := guesttools.Clipboard{Read: clipboard.Read, Write: clipboard.Write, NoText: clipboard.ErrNoText, NonText: clipboard.ErrNonText}
 		for ctx.Err() == nil {
 			err := session(ctx, args, op, local)
 			if ctx.Err() != nil {

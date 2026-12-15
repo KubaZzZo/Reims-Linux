@@ -55,9 +55,14 @@ mv -fT -- "$tmp" agent
 `
 const rollback = owned + `test -f previous && test ! -L previous || exit 78
 mv -fT -- previous agent`
-const uninstall = owned + `rm -f -- agent previous allow-clipboard allow-time allow-poweroff .reims-v1
-cd ..
-rmdir -- "$d"`
+const uninstall = owned + `for path in ./* ./.[!.]* ./..?*; do
+  if test -e "$path" || test -L "$path"; then
+    case "$path" in ./agent|./previous|./allow-clipboard|./allow-time|./allow-poweroff|./.reims-v1) ;; *) exit 79 ;; esac
+  fi
+done
+rm -f -- agent previous allow-clipboard allow-time allow-poweroff
+rm -f -- .reims-v1
+rmdir -- "$d" || { touch .reims-v1; exit 79; }`
 
 func manage(ctx context.Context, args []string, op, path, version string) error {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)

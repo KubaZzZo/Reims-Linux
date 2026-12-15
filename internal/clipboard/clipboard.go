@@ -5,6 +5,7 @@ package clipboard
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,6 +18,10 @@ const (
 
 // ErrNoText means there is no non-empty plain text to transfer.
 var ErrNoText = errors.New("clipboard: no text")
+
+// ErrNonText is a selection owned by another format. Unlike an empty
+// clipboard, it must not be overwritten by text synchronization.
+var ErrNonText = fmt.Errorf("non-text selection: %w", ErrNoText)
 
 var errTooLarge = errors.New("clipboard: text exceeds 256 KiB")
 

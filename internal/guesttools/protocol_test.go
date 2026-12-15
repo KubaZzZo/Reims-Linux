@@ -118,3 +118,41 @@ func TestSync(t *testing.T) {
 		t.Fatal("stale write")
 	}
 }
+func TestSelectionRetry(t *testing.T) {
+	var state Sync
+	val := "before"
+	writes := 0
+	local := Clipboard{Read: func(context.Context) (string, error) { return val, nil }}
+	call := func(q Request) (Reply, error) {
+		if q.Op == "write" {
+			writes++
+			if string(q.Text) != "after" {
+				t.Fatal("wrong selection")
+			}
+		}
+		return Reply{}, nil
+	}
+	if err := state.Step(t.Context(), local, call); err != nil {
+		t.Fatal(err)
+	}
+	val = strings.Repeat("a", MaxText+1)
+	if err := state.Step(t.Context(), local, call); !errors.Is(err, ErrSelection) {
+		t.Fatal(err)
+	}
+	val = "after"
+	if err := state.Step(t.Context(), local, call); err != nil || writes != 1 {
+		t.Fatal(err, writes)
+	}
+}
+func TestNonTextDestination(t *testing.T) {
+	other := errors.New("image")
+	host := Clipboard{Read: func(context.Context) (string, error) { return "", other }, NonText: other}
+	s := Sync{ready: true}
+	if err := s.Step(t.Context(), host, func(Request) (Reply, error) { t.Fatal("read remote with non-text destination"); return Reply{}, nil }); !errors.Is(err, ErrSelection) {
+		t.Fatal(err)
+	}
+	a := Agent{Clipboard: &host}
+	if r := a.handle(t.Context(), Request{V: Protocol, Op: "write", Text: []byte("must not replace image")}); r.Error == "" {
+		t.Fatal("overwrote non-text selection")
+	}
+}

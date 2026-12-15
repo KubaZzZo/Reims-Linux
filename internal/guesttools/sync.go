@@ -12,12 +12,14 @@ type Sync struct {
 	host, guest string
 }
 
+var ErrSelection = errors.New("selection temporarily unavailable")
+
 type Call func(Request) (Reply, error)
 
 func (s *Sync) Step(ctx context.Context, local Clipboard, call Call) error {
 	b, h, err := local.sample(ctx)
 	if err != nil {
-		return err
+		return ErrSelection
 	}
 	r, err := call(Request{Op: "hash"})
 	if err != nil {
@@ -38,17 +40,17 @@ func (s *Sync) Step(ctx context.Context, local Clipboard, call Call) error {
 				return err
 			}
 			if !r.Present || digest(r.Text) != g {
-				return errors.New("guest selection changed during transfer")
+				return ErrSelection
 			}
 			_, check, err := local.sample(ctx)
 			if err != nil {
-				return err
+				return ErrSelection
 			}
 			if check != h {
-				return errors.New("host selection changed during transfer")
+				return ErrSelection
 			}
 			if err = local.Write(ctx, string(r.Text)); err != nil {
-				return err
+				return ErrSelection
 			}
 			h = g
 		}

@@ -99,6 +99,9 @@ func readText(ctx context.Context) (string, error) {
 		}
 		defer closeClipboard.Call()
 		if ok, _, _ := hasFormat.Call(cfUnicodeText); ok == 0 {
+			if count, _, _ := user32.NewProc("CountClipboardFormats").Call(); count != 0 {
+				return "", ErrNonText
+			}
 			return "", ErrNoText
 		}
 		h, _, err := getData.Call(cfUnicodeText)
