@@ -32,6 +32,11 @@ func TestTreeAndNames(t *testing.T) {
 func TestIsolation(t *testing.T) {
 	s := Store{Root: t.TempDir()}
 	must(t, s.Init())
+	for _, job := range []string{"", "..", `delete-1\..`, "pending-1:stream", "delete-123.bad"} {
+		if _, err := s.Recover(t.Context(), job, "base", "output"); err == nil || !strings.Contains(err.Error(), "invalid recovery") {
+			t.Fatalf("accepted job %q: %v", job, err)
+		}
+	}
 	if s.Init() == nil {
 		t.Fatal("reinitialized store")
 	}
@@ -92,6 +97,15 @@ func TestQEMUImgOffline(t *testing.T) {
 	s := Store{Root: filepath.Join(t.TempDir(), "disk store"), Tool: tool}
 	must(t, os.Mkdir(s.Root, 0700))
 	must(t, s.Init())
+	t.Run("reject-real-backing-chain", func(t *testing.T) {
+		overlay := t.TempDir()
+		run("create", "-f", "qcow2", "-F", "qcow2", "-b", filepath.Join(source, diskFile), filepath.Join(overlay, diskFile))
+		must(t, os.WriteFile(filepath.Join(overlay, varsFile), []byte("vars-B"), 0600))
+		if _, err := s.Clone(ctx, overlay, "linked"); err == nil || !strings.Contains(err.Error(), "backing") {
+			t.Fatalf("expected backing rejection: %v", err)
+		}
+		must(t, exactFiles(filepath.Join(s.Root, copies)))
+	})
 	// Keep the real header but truncate the tables so only the external
 	// consistency check can catch the damage. Nothing should be published.
 	broken := t.TempDir()
@@ -189,6 +203,48 @@ func TestQEMUImgOffline(t *testing.T) {
 	must(t, exactFiles(filepath.Join(s.Root, work)))
 	must(t, exactFiles(filepath.Join(s.Root, snapshots)))
 	must(t, exactFiles(filepath.Join(s.Root, copies), "new", "larger", "restored-base", "restored-child"))
+	for _, prefix := range []string{"delete-", "pending-"} {
+		t.Run("recover-"+prefix+"snapshot", func(t *testing.T) {
+			// Simulate interruption immediately after unlisting or before publication.
+			store := Store{Root: t.TempDir(), Tool: tool}
+			must(t, store.Init())
+			snap, err := store.Create(ctx, source, "base", "")
+			must(t, err)
+			job, err := os.MkdirTemp(filepath.Join(store.Root, work), prefix)
+			must(t, err)
+			dir := job
+			if prefix == "delete-" {
+				dir = filepath.Join(job, "base")
+			} else {
+				must(t, os.Remove(job)) // empty placeholder for the staged directory
+			}
+			must(t, publish(snap.Directory, dir))
+			jobName := filepath.Base(job)
+			if _, err = store.Recover(ctx, jobName, "other", "wrong"); err == nil {
+				t.Fatal("recovered with incorrect name")
+			}
+			got, err := store.Recover(ctx, jobName, "base", "rescued")
+			must(t, err)
+			if got.Pair != original {
+				t.Fatal("recovered pair differs")
+			}
+			must(t, exactFiles(dir, diskFile, varsFile, manifest))
+			must(t, exactFiles(filepath.Join(store.Root, snapshots)))
+			if _, err = store.Recover(ctx, jobName, "base", "rescued"); err == nil {
+				t.Fatal("overwrote rescued copy")
+			}
+			vars := filepath.Join(dir, varsFile)
+			must(t, os.WriteFile(vars, []byte("vars-X"), 0600))
+			if _, err = store.Recover(ctx, jobName, "base", "changed"); err == nil || !strings.Contains(err.Error(), "digest mismatch") {
+				t.Fatalf("corrupted recovery: %v", err)
+			}
+			must(t, os.Remove(vars))
+			if _, err = store.Recover(ctx, jobName, "base", "missing"); err == nil {
+				t.Fatal("recovered incomplete job")
+			}
+			must(t, exactFiles(filepath.Join(store.Root, copies), "rescued"))
+		})
+	}
 	after, err := inspect(ctx, source)
 	must(t, err)
 	if after != original {

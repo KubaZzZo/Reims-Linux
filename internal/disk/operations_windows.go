@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -16,9 +18,9 @@ type Result struct {
 }
 
 type operation struct {
-	source, name, parent, restore string
-	snapshot                      bool
-	grow                          int64
+	source, name, parent, restore, job string
+	snapshot                           bool
+	grow                               int64
 }
 
 func (s Store) Create(ctx context.Context, source, name, parent string) (Result, error) {
@@ -40,9 +42,32 @@ func (s Store) Restore(ctx context.Context, name, to string) (Result, error) {
 	return s.copy(ctx, operation{restore: name, name: to})
 }
 
+var jobRE = regexp.MustCompile(`^(delete|pending)-[0-9]{1,10}$`)
+
+// Recover exports a complete snapshot left in work by an interrupted operation.
+// Never promote an orphan into the index or reclaim the original evidence.
+func (s Store) Recover(ctx context.Context, job, name, to string) (Result, error) {
+	if !jobRE.MatchString(job) || !valid(name) {
+		return Result{}, fmt.Errorf("invalid recovery job or snapshot name")
+	}
+	return s.copy(ctx, operation{restore: name, name: to, job: job})
+}
+
 func (s Store) source(g *guards, id string, op operation) (pairFiles, Pair, error) {
 	if op.restore != "" {
 		dir := filepath.Join(s.Root, snapshots, op.restore)
+		if op.job != "" {
+			dir = filepath.Join(s.Root, work, op.job)
+			if strings.HasPrefix(op.job, "delete-") {
+				if _, err := g.hold(dir, directory); err != nil {
+					return pairFiles{}, Pair{}, err
+				}
+				if err := exactFiles(dir, op.restore); err != nil {
+					return pairFiles{}, Pair{}, err
+				}
+				dir = filepath.Join(dir, op.restore)
+			}
+		}
 		r, err := load(g, dir, op.restore, id, exclusive)
 		if err != nil {
 			return pairFiles{}, Pair{}, err

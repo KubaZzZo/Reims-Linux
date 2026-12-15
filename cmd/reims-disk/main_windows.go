@@ -21,6 +21,7 @@ const help = `reims-disk 管理 Windows 本地离线副本
   reims-disk snapshot list --store 目录
   reims-disk snapshot tree --store 目录
   reims-disk snapshot restore --store 目录 --name 快照名 --to 新副本名 工具参数
+  reims-disk snapshot recover --store 目录 --job 残留目录名 --name 快照名 --to 新副本名 工具参数
   reims-disk snapshot delete --store 目录 --name 叶快照名 --confirm 同一快照名
   reims-disk clone --store 目录 --source 离线目录 --to 新副本名 工具参数
   reims-disk expand --store 目录 --source 离线目录 --to 新副本名 --size-gib 目标容量 工具参数
@@ -47,23 +48,25 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	var s disk.Store
-	var source, name, to, parent, confirm, size string
+	var source, name, to, parent, confirm, size, job string
 	fs.StringVar(&s.Root, "store", "", "本地离线仓库绝对路径")
 	switch cmd {
 	case "init", "snapshot list", "snapshot tree":
 	case "snapshot delete":
 		fs.StringVar(&name, "name", "", "要删除的叶快照名")
 		fs.StringVar(&confirm, "confirm", "", "再次输入同一快照名以确认删除")
-	case "snapshot create", "snapshot restore", "clone", "expand":
+	case "snapshot create", "snapshot restore", "snapshot recover", "clone", "expand":
 		fs.StringVar(&s.Tool.Path, "qemu-img", "", "可信 qemu-img.exe 绝对路径")
 		fs.StringVar(&s.Tool.SHA256, "sha256", "", "qemu-img.exe 的 SHA-256")
-		if cmd != "snapshot restore" {
+		if cmd == "snapshot recover" {
+			fs.StringVar(&job, "job", "", "work 下的 delete-数字 或 pending-数字 目录名")
+		} else if cmd != "snapshot restore" {
 			fs.StringVar(&source, "source", "", "仅含 disk.qcow2 和 vars.fd 的离线副本绝对路径")
 		}
 		if cmd != "snapshot create" {
 			fs.StringVar(&to, "to", "", "新副本名")
 		}
-		if cmd == "snapshot create" || cmd == "snapshot restore" {
+		if cmd == "snapshot create" || cmd == "snapshot restore" || cmd == "snapshot recover" {
 			fs.StringVar(&name, "name", "", "快照名")
 		}
 		if cmd == "snapshot create" {
@@ -116,6 +119,8 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		result, err = s.Create(ctx, source, name, parent)
 	case "snapshot restore":
 		result, err = s.Restore(ctx, name, to)
+	case "snapshot recover":
+		result, err = s.Recover(ctx, job, name, to)
 	case "snapshot delete":
 		if confirm != name {
 			return fmt.Errorf("--confirm 必须与 --name 一致")
