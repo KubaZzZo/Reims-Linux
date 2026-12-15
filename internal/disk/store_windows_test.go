@@ -1,0 +1,174 @@
+package disk
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTreeAndNames(t *testing.T) {
+	for _, name := range []string{"", `..\x`, "/escape", "X", "x:stream", "con", "com1", "a.", strings.Repeat("a", 65)} {
+		if valid(name) {
+			t.Fatalf("accepted %q", name)
+		}
+	}
+	for _, list := range [][]Snapshot{
+		{{Name: "one", Parent: "missing"}},
+		{{Name: "one"}, {Name: "one"}},
+		{{Name: "one", Parent: "two"}, {Name: "two", Parent: "one"}},
+	} {
+		if _, err := Tree(list); err == nil {
+			t.Fatalf("accepted %+v", list)
+		}
+	}
+	tree, err := Tree([]Snapshot{{Name: "a", Parent: "root"}, {Name: "b", Parent: "root"}, {Name: "root"}})
+	must(t, err)
+	if len(tree) != 1 || len(tree[0].Children) != 2 || tree[0].Children[1].Name != "b" {
+		t.Fatal(tree)
+	}
+}
+
+func TestIsolation(t *testing.T) {
+	s := Store{Root: t.TempDir()}
+	must(t, s.Init())
+	if s.Init() == nil {
+		t.Fatal("reinitialized store")
+	}
+	var g guards
+	defer g.close()
+	_, err := s.lock(&g)
+	must(t, err)
+	if _, err = s.List(); err == nil {
+		t.Fatal("store lock ignored")
+	}
+	g.close()
+	d := fixture(t)
+	must(t, os.WriteFile(filepath.Join(d, "vm.json"), []byte("{}"), 0600))
+	if _, err = s.Clone(t.Context(), d, "vm"); err == nil || !strings.Contains(err.Error(), "vm.json") {
+		t.Fatal(err)
+	}
+	if (Store{Root: d}).Init() == nil {
+		t.Fatal("initialized over existing files")
+	}
+	if _, err = s.Create(t.Context(), d, "branch", "missing"); err == nil || !strings.Contains(err.Error(), "parent") {
+		t.Fatal(err)
+	}
+	if _, err = s.Expand(t.Context(), fixture(t), "small", 512); err == nil || !strings.Contains(err.Error(), "exceed") {
+		t.Fatal(err)
+	}
+	stage := filepath.Join(s.Root, work, "leftover")
+	must(t, os.Mkdir(stage, 0700))
+	if list, err := s.List(); err != nil || len(list) != 0 {
+		t.Fatal(list, err)
+	}
+	if err = publish(stage, filepath.Join(s.Root, copies)); err == nil {
+		t.Fatal("overwrote destination")
+	}
+}
+
+// Opt in with an absolute path and an independently trusted SHA-256. Only
+// temporary files created in this test are used for image operations.
+func TestQEMUImgOffline(t *testing.T) {
+	tool := Tool{Path: os.Getenv("REIMS_DISK_TEST_IMG"), SHA256: os.Getenv("REIMS_DISK_TEST_SHA256")}
+	if tool.Path == "" && tool.SHA256 == "" {
+		t.Skip("set REIMS_DISK_TEST_IMG and REIMS_DISK_TEST_SHA256")
+	}
+	ctx := t.Context()
+	var g guards
+	defer g.close()
+	must(t, tool.pin(ctx, &g))
+	run := func(args ...string) { t.Helper(); _, err := tool.run(ctx, args...); must(t, err) }
+	source := t.TempDir()
+	raw := filepath.Join(t.TempDir(), "synthetic.raw")
+	data := make([]byte, 4<<20)
+	copy(data[512:], "Reims-Linux")
+	copy(data[len(data)-32:], "last sector")
+	must(t, os.WriteFile(raw, data, 0600))
+	run("convert", "-f", "raw", "-O", "qcow2", raw, filepath.Join(source, diskFile))
+	must(t, os.WriteFile(filepath.Join(source, varsFile), []byte("vars-A"), 0600))
+	original, err := inspect(ctx, source)
+	must(t, err)
+	s := Store{Root: filepath.Join(t.TempDir(), "disk store"), Tool: tool}
+	must(t, os.Mkdir(s.Root, 0700))
+	must(t, s.Init())
+	bad := s
+	bad.Tool.SHA256 = strings.Repeat("0", 64)
+	if _, err = bad.Clone(ctx, source, "wrong"); err == nil || !strings.Contains(err.Error(), "SHA-256 mismatch") {
+		t.Fatal(err)
+	}
+	first, err := s.Create(ctx, source, "base", "")
+	must(t, err)
+	clone, err := s.Clone(ctx, source, "new")
+	must(t, err)
+	if first.Pair != original || clone.Pair != original {
+		t.Fatal("copy differs from source")
+	}
+	if _, err = s.Clone(ctx, source, "new"); err == nil {
+		t.Fatal("overwrote clone")
+	}
+	if _, err = s.Create(ctx, source, "base", ""); err == nil {
+		t.Fatal("overwrote snapshot")
+	}
+	must(t, os.WriteFile(filepath.Join(clone.Directory, varsFile), []byte("vars-B"), 0600))
+	grown, err := s.Expand(ctx, clone.Directory, "larger", 8<<20)
+	must(t, err)
+	if grown.Size != 8<<20 || grown.Vars == original.Vars {
+		t.Fatal("invalid expanded pair")
+	}
+	run("compare", "-f", "raw", "-F", "qcow2", raw, filepath.Join(grown.Directory, diskFile))
+	second, err := s.Create(ctx, grown.Directory, "child", "base")
+	must(t, err)
+	list, err := s.List()
+	must(t, err)
+	if len(list) != 2 || list[0].Pair != original || list[1].Parent != "base" || list[1].Pair != grown.Pair {
+		t.Fatal(list)
+	}
+	if err = s.Delete(ctx, "base"); err == nil || !strings.Contains(err.Error(), "child") {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]Pair{"base": original, "child": grown.Pair} {
+		r, err := s.Restore(ctx, name, "restored-"+name)
+		must(t, err)
+		got, err := inspect(ctx, r.Directory)
+		must(t, err)
+		if got != want {
+			t.Fatalf("wrong restored pair for %s", name)
+		}
+		if _, err = s.Restore(ctx, name, "new"); err == nil {
+			t.Fatal("restored over existing output")
+		}
+	}
+	vars := filepath.Join(second.Directory, varsFile)
+	busy, err := os.Open(vars)
+	must(t, err)
+	if s.Delete(ctx, "child") == nil {
+		t.Fatal("deleted busy snapshot")
+	}
+	must(t, busy.Close())
+	for _, file := range []string{varsFile, diskFile, manifest} {
+		path := filepath.Join(second.Directory, file)
+		b, err := os.ReadFile(path)
+		must(t, err)
+		b[len(b)-1] ^= 1
+		must(t, os.WriteFile(path, b, 0600))
+		if _, err = s.Restore(ctx, "child", "broken"); err == nil {
+			t.Fatal("restored corrupted", file)
+		}
+		if s.Delete(ctx, "child") == nil {
+			t.Fatal("deleted corrupted", file)
+		}
+		b[len(b)-1] ^= 1
+		must(t, os.WriteFile(path, b, 0600))
+	}
+	must(t, s.Delete(ctx, "child"))
+	must(t, s.Delete(ctx, "base"))
+	must(t, exactFiles(filepath.Join(s.Root, work)))
+	must(t, exactFiles(filepath.Join(s.Root, snapshots)))
+	must(t, exactFiles(filepath.Join(s.Root, copies), "new", "larger", "restored-base", "restored-child"))
+	after, err := inspect(ctx, source)
+	must(t, err)
+	if after != original {
+		t.Fatal("source changed")
+	}
+}
