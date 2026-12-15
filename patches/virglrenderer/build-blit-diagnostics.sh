@@ -28,23 +28,31 @@ verify(package/'blit-diagnostics.patch', record['patch_sha256'])
 support = json.loads((package/'manifest.json').read_text())
 verify(headers/'vulkan/vulkan_win32.h', support['build_support']['vulkan_win32']['sha256'])
 PY
+case "${REIMS_BUILD_COMPUTE:-0}" in
+  0) compute_flag='' ;;
+  1) compute_flag=' -DREIMS_XRGB_COMPUTE' ;;
+  *) echo 'REIMS_BUILD_COMPUTE must be 0 or 1' >&2; exit 2 ;;
+esac
 mkdir -- "$root"
 meson setup "$root/build" "$source" --cross-file "$REIMS_VIRGL_CROSS_FILE" \
   -Dvenus=true -Dvulkan-dload=true -Dvideo=true -Dtests=false -Dplatforms=egl \
-  "-Dc_args=-I$headers -DREIMS_BLIT_DIAGNOSTICS"
+  "-Dc_args=-I$headers -DREIMS_BLIT_DIAGNOSTICS$compute_flag"
 ninja -C "$root/build" -j 6 src/libvirglrenderer-1.dll
 python3 - "$root" "$package" "$REIMS_VIRGL_CROSS_FILE" "$source" "$headers" <<'PY'
-import hashlib, json, pathlib, shutil, subprocess, sys
+import hashlib, json, os, pathlib, shutil, subprocess, sys
 root, package, cross, source, headers = map(pathlib.Path, sys.argv[1:])
 digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 built = root/'build/src/libvirglrenderer-1.dll'
 if b'REIMS_BLIT_DETAIL' not in built.read_bytes():
     raise SystemExit('Built DLL is missing REIMS_BLIT_DETAIL; refusing to deliver it')
+compute = os.getenv('REIMS_BUILD_COMPUTE') == '1'
+if (b'REIMS_XRGB_COMPUTE' in built.read_bytes()) != compute:
+    raise SystemExit('Unexpected compute configuration in DLL')
 dll = root / 'libvirglrenderer-1.dll'
 shutil.copyfile(built, dll)
 source_files = sorted(p for p in source.rglob('*') if p.is_file())
 record = dict(schema=1, dll=str(dll), sha256=digest(dll), bytes=dll.stat().st_size,
-    diagnostic_marker='REIMS_BLIT_DETAIL',
+    diagnostic_marker='REIMS_BLIT_DETAIL', compute_compiled=compute,
     diagnostics=json.loads((package/'blit-diagnostics-manifest.json').read_text()),
     cross_file_sha256=digest(cross),
     tools={name: subprocess.check_output([name, '--version'], text=True).splitlines()[0]

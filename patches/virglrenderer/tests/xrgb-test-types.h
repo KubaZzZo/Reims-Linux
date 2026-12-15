@@ -28,7 +28,8 @@ struct pipe_blit_info {
     unsigned format;
   } dst, src;
   unsigned mask, filter;
-  bool scissor_enable, alpha_blend;
+  bool scissor_enable, alpha_blend, render_condition_enable;
+  struct { unsigned minx, miny, maxx, maxy; } scissor;
 };
 struct vrend_blit_info {
   struct pipe_blit_info b;
@@ -37,6 +38,8 @@ struct vrend_blit_info {
   int src_y1, src_y2, dst_y1, dst_y2;
   GLenum gl_filter;
   bool needs_manual_srgb_decode, needs_manual_srgb_encode;
+  bool needs_swizzle, can_fbo_blit, has_srgb_write_control, has_texture_srgb_decode;
+  unsigned reims_reject;
 };
 struct vrend_resource {
   struct {
@@ -46,8 +49,35 @@ struct vrend_resource {
   GLuint gl_id, target, rbo_id;
   uint32_t storage_bits;
   bool y_0_top, is_imported;
-  void *egl_image, *gbm_bo, *memobj;
+  void *egl_image, *gbm_bo, *memobj, *d3d_tex2d;
 };
+#ifdef REIMS_XRGB_COMPUTE
+struct vrend_sub_context {
+  GLuint reims_program, cond_render_q_id, cond_render_gl_mode;
+  void *current_so, *gl_context;
+  int sub_ctx_id;
+};
+struct vrend_context {
+  struct vrend_sub_context *sub;
+  int ctx_id;
+};
+struct vrend_format_table {
+  GLenum internalformat, glformat, gltype;
+  int swizzle[4];
+  unsigned flags;
+};
+static struct vrend_format_table tex_conv_table[105] = {
+    [VIRGL_FORMAT_B8G8R8X8_UNORM] = {GL_RGBA8, GL_BGRA, GL_UNSIGNED_BYTE,
+                                      {0, 1, 2, 5}, VIRGL_TEXTURE_NEED_SWIZZLE},
+    [VIRGL_FORMAT_R8G8B8A8_UNORM] = {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE,
+                                     {255, 255, 255, 255}, 0},
+    [VIRGL_FORMAT_R8G8B8A8_SRGB] = {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE,
+                                    {255, 255, 255, 255}, 0}};
+static struct {
+  bool use_gles;
+  int gl_major_ver, gl_minor_ver;
+} vrend_state = {false, 4, 5};
+#else
 struct sub_context {
   GLuint xrgb_blit_fb_ids[2], cond_render_q_id, cond_render_gl_mode;
 };
@@ -83,3 +113,4 @@ static bool vrend_blit_needs_redblue_swizzle(struct vrend_resource *s,
   (void)i;
   return false;
 }
+#endif
