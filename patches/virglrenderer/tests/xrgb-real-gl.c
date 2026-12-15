@@ -31,6 +31,9 @@ static unsigned char random_byte(void) {
 struct saved {
   GLint read, draw, scissor[4], viewport[4], texture;
   GLboolean mask[4], clip, srgb, dither, discard, indexed_clip[16];
+#ifdef REIMS_XRGB_COMPUTE
+  GLint program, pipeline, images[2][6];
+#endif
   HGLRC ctx;
 };
 static struct saved snapshot(void) {
@@ -47,11 +50,25 @@ static struct saved snapshot(void) {
     s.indexed_clip[j] = glIsEnabledi(GL_SCISSOR_TEST, j);
   s.srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
   s.dither = glIsEnabled(GL_DITHER);
+#ifdef REIMS_XRGB_COMPUTE
+  const GLenum props[] = {GL_IMAGE_BINDING_NAME, GL_IMAGE_BINDING_LEVEL,
+                          GL_IMAGE_BINDING_LAYERED, GL_IMAGE_BINDING_LAYER,
+                          GL_IMAGE_BINDING_ACCESS, GL_IMAGE_BINDING_FORMAT};
+  for (unsigned i = 0; i < 2; ++i)
+    for (unsigned j = 0; j < 6; ++j)
+      glGetIntegeri_v(props[j], i, &s.images[i][j]);
+  glGetIntegerv(GL_CURRENT_PROGRAM, &s.program);
+  glGetIntegerv(GL_PROGRAM_PIPELINE_BINDING, &s.pipeline);
+#endif
   s.ctx = wglGetCurrentContext();
   return s;
 }
 static void same_state(struct saved a) {
   struct saved b = snapshot();
+#ifdef REIMS_XRGB_COMPUTE
+  CHECK(a.program == b.program && a.pipeline == b.pipeline);
+  CHECK(!memcmp(a.images, b.images, sizeof(a.images)));
+#endif
   CHECK(a.read == b.read && a.draw == b.draw);
   CHECK(!memcmp(a.scissor, b.scissor, sizeof(a.scissor)));
   CHECK(!memcmp(a.viewport, b.viewport, sizeof(a.viewport)));
@@ -212,7 +229,16 @@ int main(int argc, char **argv) {
   CHECK(ctx && wglMakeCurrent(dc, ctx));
   printf("GL=%s vendor=%s renderer=%s\n", glGetString(GL_VERSION),
          glGetString(GL_VENDOR), glGetString(GL_RENDERER));
+#ifdef REIMS_XRGB_COMPUTE
+  CHECK(epoxy_gl_version() >= 45);
+  GLuint ambient = reims_compute_program(), pipeline;
+  CHECK(ambient);
+  glGenProgramPipelines(1, &pipeline);
+  glBindProgramPipeline(pipeline);
+  glUseProgram(ambient);
+#else
   CHECK(epoxy_gl_version() >= 43);
+#endif
   CHECK(!strstr((const char *)glGetString(GL_RENDERER), "llvmpipe"));
 #ifdef A2_DISPATCH
   dispatch_init(dc, ctx);
@@ -240,6 +266,17 @@ int main(int argc, char **argv) {
            GL_LINEAR, 5, true, true);
   run_case(1920, 1080, 1920, 44, 0, 1036, 0, 0, 1920, 44, true, false,
            GL_NEAREST, 0, true, false);
+#ifdef REIMS_XRGB_COMPUTE
+  run_case(1, 1, 1, 1, 0, 0, 0, 0, 1, 1, true, true, GL_NEAREST, 15, true, false);
+  glUseProgram(0);
+  run_case(31, 17, 37, 23, 5, 3, 11, 9, 26, 14, true, false, GL_LINEAR, 7, false, true);
+#ifndef A2_DISPATCH
+  finish_compute();
+#endif
+  glDeleteProgram(ambient);
+  glBindProgramPipeline(0);
+  glDeleteProgramPipelines(1, &pipeline);
+#endif
   CHECK(glGetError() == GL_NO_ERROR);
   printf("RESULT cases=%u failures=%u scissor=%s byte-exact CPU reference, all "
          "pixels and ambient state\n",

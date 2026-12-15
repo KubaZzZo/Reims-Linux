@@ -4,10 +4,19 @@
 static HDC test_dc;
 static HGLRC owner;
 static struct vrend_context test_ctx;
+#ifdef REIMS_XRGB_COMPUTE
+static GLuint program_id;
+static unsigned switches, hits, fallbacks;
+#else
 static GLuint private_ids[2];
+#endif
 static enum {
   UNSET_GATE, OFF_PASS, UNSET_REJECT, OFF_REJECT, ON_REJECT, BAD_FORMAT,
+#ifdef REIMS_XRGB_COMPUTE
+  BUSY_IMAGE, HIT
+#else
   FIRST_HIT, BAD_READ, BAD_DRAW, HIT
+#endif
 } mode;
 
 static virgl_gl_context create_context(int scanout, struct virgl_gl_ctx_param *params) {
@@ -21,13 +30,20 @@ static virgl_gl_context create_context(int scanout, struct virgl_gl_ctx_param *p
 static int make_current(virgl_gl_context rc) {
   CHECK(glGetError() == GL_NO_ERROR);
   CHECK(wglMakeCurrent(test_dc, rc));
+#ifdef REIMS_XRGB_COMPUTE
+  ++switches;
+#endif
   return 0;
 }
 static void destroy_context(virgl_gl_context rc) {
   if (rc == owner) {
     CHECK(wglGetCurrentContext() == owner);
+#ifdef REIMS_XRGB_COMPUTE
+    CHECK(program_id && !glIsProgram(program_id));
+#else
     for (unsigned j = 0; j < 2; j++)
       CHECK(private_ids[j] && !glIsFramebuffer(private_ids[j]));
+#endif
   } else {
     CHECK(wglDeleteContext(rc));
   }
@@ -50,7 +66,11 @@ static void dispatch_init(HDC dc, HGLRC rc) {
   list_inithead(&test_ctx.sub_ctxs);
   vrend_renderer_create_sub_ctx(&test_ctx, 0);
   test_ctx.ctx_id = 9;
+#ifdef REIMS_XRGB_COMPUTE
+  CHECK(test_ctx.sub && !test_ctx.sub->reims_program);
+#else
   CHECK(test_ctx.sub && p2_now() && p2_capacity >= 2048);
+#endif
 }
 /* An ordinary RGBA copy has no XRGB alpha fixup. Use renderer-owned FBO
  * bindings for this path, as expected by vrend_renderer_blit_fbo. */
@@ -88,10 +108,15 @@ static void dispatch_fini(void) {
   vrend_destroy_sub_context(test_ctx.sub);
   CHECK(list_is_empty(&test_ctx.sub_ctxs));
   CHECK(glGetError() == GL_NO_ERROR);
+#ifdef REIMS_XRGB_COMPUTE
+  CHECK(hits == 261 && fallbacks == 7);
+  printf("dispatch compute=%u fallback=%u ordinary=1 program teardown passed\n", hits, fallbacks);
+#else
   CHECK(!atomic_load(&p2_dropped));
   printf("dispatch operations=%llu records=%llu private FBO teardown passed\n",
          (unsigned long long)atomic_load(&p2_operations),
          (unsigned long long)atomic_load(&p2_reserved));
+#endif
 }
 
 static void production_blit(GLuint st, GLuint dt, GLuint base, int w, int h,
@@ -117,18 +142,52 @@ static void production_blit(GLuint st, GLuint dt, GLuint base, int w, int h,
     b.src.box.height = rh;
     struct vrend_blit_info i = {.b = b, .src_view = st, .dst_view = dt,
                                  .swizzle = {0, 1, 2, 3}};
+#ifdef REIMS_XRGB_COMPUTE
+    vrend_renderer_prepare_blit_extra_info(&test_ctx, &src, &dst, &i);
+    CHECK(reims_xrgb_static(&test_ctx, &src, &dst, &i) == XRGB_BOX);
+#else
     CHECK(p2_xrgb_static_reason(&test_ctx, &src, &dst, &i) == 1048);
+#endif
     return;
   }
   const char *gate = (mode == UNSET_GATE || mode == UNSET_REJECT) ? "" :
                      (mode == OFF_PASS || mode == OFF_REJECT) ? "0" : "1";
+#ifdef REIMS_XRGB_COMPUTE
+  CHECK(_putenv_s("REIMS_XRGB_COMPUTE", gate) == 0);
+#else
   CHECK(_putenv_s("REIMS_XRGB_BLIT", gate) == 0);
+#endif
   if (mode >= UNSET_REJECT && mode <= ON_REJECT) {
     b.scissor_enable = true;
     b.scissor.maxx = dw;
     b.scissor.maxy = dh;
     b.alpha_blend = true; /* scissor must win first */
   }
+#ifdef REIMS_XRGB_COMPUTE
+  struct saved before = snapshot();
+  if (mode == BUSY_IMAGE)
+    glBindImageTexture(0, st, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA8);
+  struct saved bound = snapshot();
+  unsigned prior = switches;
+  vrend_renderer_blit_int(&test_ctx, &src, &dst, &b);
+  CHECK(glGetError() == GL_NO_ERROR);
+  same_state(bound);
+  CHECK(glIsTexture(base) && glIsTexture(dt) && glIsTexture(st));
+  if (mode == BUSY_IMAGE)
+    glBindImageTexture(0, 0, before.images[0][1], before.images[0][2],
+                       before.images[0][3], before.images[0][4], before.images[0][5]);
+  if (mode == HIT) {
+    CHECK(switches == prior);
+    CHECK(test_ctx.sub->reims_program && glIsProgram(test_ctx.sub->reims_program));
+    if (!program_id)
+      program_id = test_ctx.sub->reims_program;
+    CHECK(program_id == test_ctx.sub->reims_program);
+    ++hits;
+  } else {
+    CHECK(switches == prior + 2 && !test_ctx.sub->reims_program);
+    ++fallbacks;
+  }
+#else
   /* Make exactly one private FBO incomplete with a multisample attachment.
    * The driver performs both checks. No GL entry points are replaced. */
   GLuint *ids = test_ctx.sub->xrgb_blit_fb_ids;
@@ -176,4 +235,5 @@ static void production_blit(GLuint st, GLuint dt, GLuint base, int w, int h,
     glBindFramebuffer(GL_READ_FRAMEBUFFER, saved);
     CHECK(attached == GL_NONE);
   }
+#endif
 }

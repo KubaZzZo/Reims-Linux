@@ -1,0 +1,87 @@
+{
+  "patch_sha256": "f3bc3099e4b3c0350f9be93476ff7ba351d9a7628383b3326e96651f06857bde",
+  "dlls": {
+    "diag-final": {
+      "sha256": "a2cfdf9244db2fd6b2081e68fd47fd375d832796fa9153e930896acd5b9c4cbb",
+      "bytes": 3388928,
+      "compute_compiled": false,
+      "tools": {
+        "meson": "1.10.1",
+        "ninja": "1.13.2",
+        "x86_64-w64-mingw32-clang": "clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)"
+      }
+    },
+    "compute-final": {
+      "sha256": "5933e2557edc750d810da868d2194287a27b4033447c65efc899cd9ba5f2857b",
+      "bytes": 3394048,
+      "compute_compiled": true,
+      "tools": {
+        "meson": "1.10.1",
+        "ninja": "1.13.2",
+        "x86_64-w64-mingw32-clang": "clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)"
+      }
+    }
+  },
+  "tests": {
+    "gl3": {
+      "exe_sha256": "bdadce35fb12c26ac39c329239e894e2893b30d238e897c56d5d7e574bf39174",
+      "epoxy_sha256": "9f591140b368c20cdb6f21241d5b455309246213fe55ea09af7244c34ac7a450",
+      "all-index": {
+        "exit": 0,
+        "log_sha256": "e4a3c451861ee017eee601ac60b7fe815da3f9fcf34ee47f6a6fff1662a56cd2",
+        "stdout": [
+          "GL=4.6.0 - Build 31.0.101.3959 vendor=Intel renderer=Intel(R) Iris(R) Xe Graphics",
+          "compute lifecycle generation=1 hits=32",
+          "compute lifecycle generation=2 hits=64",
+          "compute lifecycle generation=3 hits=96",
+          "compute lifecycle generation=4 hits=128",
+          "compute lifecycle generation=5 hits=160",
+          "compute lifecycle generation=6 hits=192",
+          "compute lifecycle generation=7 hits=224",
+          "compute lifecycle generation=8 hits=256",
+          "compute lifecycle generation=9 hits=260",
+          "RESULT cases=516 failures=0 scissor=all-index byte-exact CPU reference, all pixels and ambient state"
+        ]
+      },
+      "index0": {
+        "exit": 0,
+        "log_sha256": "7df280c60b7a1d42d1d120cb29a63de636fbb11010ff8ed75e054114e6eb2856",
+        "stdout": [
+          "GL=4.6.0 - Build 31.0.101.3959 vendor=Intel renderer=Intel(R) Iris(R) Xe Graphics",
+          "compute lifecycle generation=1 hits=32",
+          "compute lifecycle generation=2 hits=64",
+          "compute lifecycle generation=3 hits=96",
+          "compute lifecycle generation=4 hits=128",
+          "compute lifecycle generation=5 hits=160",
+          "compute lifecycle generation=6 hits=192",
+          "compute lifecycle generation=7 hits=224",
+          "compute lifecycle generation=8 hits=256",
+          "compute lifecycle generation=9 hits=260",
+          "RESULT cases=516 failures=0 scissor=index0 byte-exact CPU reference, all pixels and ambient state"
+        ]
+      }
+    },
+    "int1": {
+      "exe_sha256": "4989859ec147e8e01c2bb0db843c10eb6605076b456f86b7f1adcd3f74deb2ae",
+      "epoxy_sha256": "9f591140b368c20cdb6f21241d5b455309246213fe55ea09af7244c34ac7a450",
+      "all-index": {
+        "exit": 0,
+        "log_sha256": "32c3950bf85d6d65d669c4e8855ed13e62645bc77dff85b478eeb1b8f46ac900",
+        "stdout": [
+          "GL=4.6.0 - Build 31.0.101.3959 vendor=Intel renderer=Intel(R) Iris(R) Xe Graphics",
+          "RESULT cases=524 failures=0 scissor=all-index byte-exact CPU reference, all pixels and ambient state",
+          "dispatch compute=261 fallback=7 ordinary=1 program teardown passed"
+        ]
+      },
+      "index0": {
+        "exit": 0,
+        "log_sha256": "527a54624dd6269556251d60625477145979c49d7c98e20dd5535afaf85d73d9",
+        "stdout": [
+          "GL=4.6.0 - Build 31.0.101.3959 vendor=Intel renderer=Intel(R) Iris(R) Xe Graphics",
+          "RESULT cases=524 failures=0 scissor=index0 byte-exact CPU reference, all pixels and ambient state",
+          "dispatch compute=261 fallback=7 ordinary=1 program teardown passed"
+        ]
+      }
+    }
+  }
+}
