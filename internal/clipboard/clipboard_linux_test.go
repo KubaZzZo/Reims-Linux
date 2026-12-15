@@ -115,3 +115,47 @@ func TestHelperTimeout(t *testing.T) {
 		}
 	}
 }
+
+func TestCancelReadStopsChild(t *testing.T) {
+	dir := fakeDesktop(t, true, `
+/bin/sleep 5 &
+printf '%s' "$!" > "$PATH/child"
+wait`)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := Read(ctx)
+		done <- err
+	}()
+	var pid []byte
+	for deadline := time.Now().Add(time.Second); len(pid) == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("reader did not launch a child")
+		}
+		time.Sleep(5 * time.Millisecond)
+		pid, _ = os.ReadFile(filepath.Join(dir, "child"))
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Read = %v", err)
+	}
+	// An orphan can remain a zombie until the system reaps it.
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); {
+		stat, err := os.ReadFile(filepath.Join("/proc", string(pid), "stat"))
+		if errors.Is(err, os.ErrNotExist) || strings.Contains(string(stat), ") Z ") {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("reader child survived cancellation")
+}
+
+func TestRejectInvalidRead(t *testing.T) {
+	for _, output := range []string{`printf 'a\000b'`, `printf '\377'`, `printf '%0524289d' 0`} {
+		fakeDesktop(t, true, `if [ "$*" = --list-types ]; then printf 'text/plain\n'; else `+output+`; fi`)
+		if got, err := Read(t.Context()); got != "" || err == nil || errors.Is(err, ErrNoText) {
+			t.Fatalf("invalid input returned %d bytes, %v", len(got), err)
+		}
+	}
+}
