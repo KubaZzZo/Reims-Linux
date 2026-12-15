@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Compare browser gaps of at least 100 ms with guest resource sampling gaps.
 
+Each rAF and callback window reports its own guest clock alignment. A null
+gap list means unavailable alignment; an empty list means no overlap.
 The report describes temporal overlap only. It does not establish causation.
 """
 
@@ -38,7 +40,10 @@ def interpolate(points, x):
 
 
 def browser_clock(browser):
-    anchors = browser["browserGuestAnchors"]["samples"]
+    calibration = browser.get("browserGuestAnchors")
+    if not isinstance(calibration, dict) or calibration.get("valid") is not True:
+        return None, None
+    anchors = calibration["samples"]
     if any(len({item[key] for item in anchors}) != 1 for key in ("pageId", "guestBootId")):
         raise ValueError("browser clock anchors must identify one page and guest boot")
     chosen, half_rtts = [], []
@@ -76,6 +81,33 @@ def load_gaps(points):
             if right - left > 750_000_000]
 
 
+def correlate_window(start_ms, end_ms, clock, sample_gaps):
+    window = {
+        "browser_start_ms": start_ms,
+        "browser_end_ms": end_ms,
+        "guest_monotonic_start_ns": None,
+        "guest_monotonic_end_ns": None,
+        "guest_load_gaps_over_750_ms": None,
+    }
+    if clock is None:
+        window["alignment"] = "invalid_anchors"
+    elif start_ms < clock[0][0] or end_ms > clock[-1][0]:
+        window["alignment"] = "outside_anchors"
+    else:
+        start = interpolate(clock, start_ms)
+        end = interpolate(clock, end_ms)
+        window["alignment"] = "aligned"
+        window["guest_monotonic_start_ns"] = round(start)
+        window["guest_monotonic_end_ns"] = round(end)
+        window["guest_load_gaps_over_750_ms"] = [
+            {"start_ns": round(left), "end_ns": round(right),
+             "sample_gap_ms": round(gap / 1e6, 3),
+             "overlap_ms": round((min(right, end) - max(left, start)) / 1e6, 3)}
+            for left, right, gap in sample_gaps if max(left, start) < min(right, end)
+        ]
+    return window
+
+
 def correlate_page(run, browser_path, arm, batch, pair, workload):
     browser = read_json(browser_path)
     if not browser["validVisibleRun"] or browser["visibility"] != "visible":
@@ -96,15 +128,6 @@ def correlate_page(run, browser_path, arm, batch, pair, workload):
             raise ValueError("frame timestamps must be finite and nondecreasing")
         if callback_ms < 100 and raf_ms < 100:
             continue
-        # Keep the raw gap when one endpoint is outside the calibration window.
-        bracketed = (browser_to_guest[0][0] <= left["callbackStart"]
-                     and right["callbackStart"] <= browser_to_guest[-1][0])
-        guest_start = interpolate(browser_to_guest, left["callbackStart"]) if bracketed else None
-        guest_end = interpolate(browser_to_guest, right["callbackStart"]) if bracketed else None
-        overlapping_load_gaps = [
-            (begin, end, gap_ns) for begin, end, gap_ns in sample_gaps
-            if bracketed and begin < guest_end and end > guest_start
-        ]
         results.append({
             "batch": batch,
             "arm": arm,
@@ -115,15 +138,11 @@ def correlate_page(run, browser_path, arm, batch, pair, workload):
             "raf_ms": raf_ms,
             "callback_ms": callback_ms,
             "draw_before_ms": left["drawMs"],
-            "guest_monotonic_start_ns": round(guest_start) if bracketed else None,
-            "guest_monotonic_end_ns": round(guest_end) if bracketed else None,
             "max_browser_anchor_half_rtt_ms": half_rtt,
-            "guest_load_gaps_over_750_ms": [
-                {"start_ns": round(begin), "end_ns": round(end),
-                 "sample_gap_ms": round(gap / 1e6, 3),
-                 "overlap_ms": round((min(end, guest_end) - max(begin, guest_start)) / 1e6, 3)}
-                for begin, end, gap in overlapping_load_gaps
-            ] if bracketed else None,
+            "raf_window": correlate_window(left["raf"], right["raf"], browser_to_guest, sample_gaps),
+            "callback_window": correlate_window(
+                left["callbackStart"], right["callbackStart"], browser_to_guest, sample_gaps,
+            ),
             "interpretation": "temporal overlap only; cause is undetermined",
         })
     return results
