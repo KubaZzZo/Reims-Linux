@@ -16,7 +16,11 @@
       exit(1);                                                                 \
     }                                                                          \
   } while (0)
+#ifdef A2_DISPATCH
+#include "vrend/vrend_renderer.c"
+#else
 #include "production.inc"
+#endif
 static uint32_t rng = 0x4b57494e;
 static unsigned char random_byte(void) {
   rng ^= rng << 13;
@@ -78,7 +82,11 @@ static GLuint framebuffer(GLuint t) {
   CHECK(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
   return f;
 }
+#ifdef A2_DISPATCH
+#include "xrgb-a2-dispatch.h"
+#else
 #include "xrgb-test-adapter.h"
+#endif
 static unsigned cases, failures;
 static bool index0_only;
 static void run_case(int w, int h, int dw, int dh, int sx, int sy, int dx,
@@ -104,7 +112,12 @@ static void run_case(int w, int h, int dw, int dh, int sx, int sy, int dx,
       want[d + 2] = src[s];
       want[d + 3] = 255;
     }
-  GLuint st = texture(w, h, GL_RGBA8, src, GL_BGRA);
+  GLenum storage = GL_RGBA8;
+#ifdef A2_DISPATCH
+  if (mode == BAD_FORMAT)
+    storage = GL_RGBA16; /* valid normalized texture, mismatched metadata */
+#endif
+  GLuint st = texture(w, h, storage, src, GL_BGRA);
   const GLint rgb1[] = {GL_RED, GL_GREEN, GL_BLUE, GL_ONE};
   glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, rgb1);
   GLuint base = texture(dw, dh, view ? GL_SRGB8_ALPHA8 : GL_RGBA8, initial,
@@ -201,9 +214,19 @@ int main(int argc, char **argv) {
          glGetString(GL_VENDOR), glGetString(GL_RENDERER));
   CHECK(epoxy_gl_version() >= 43);
   CHECK(!strstr((const char *)glGetString(GL_RENDERER), "llvmpipe"));
+#ifdef A2_DISPATCH
+  dispatch_init(dc, ctx);
+#endif
   glDisable(GL_DITHER);
   glPixelStorei(GL_PACK_ALIGNMENT, 1);
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+#ifdef A2_DISPATCH
+  for (mode = UNSET_GATE; mode <= HIT; mode++) {
+    run_case(73, 61, 79, 67, 7, 11, 9, 13, 43, 29, true, true,
+             GL_NEAREST, 5, true, true);
+  }
+  mode = HIT;
+#endif
   for (unsigned view = 0; view < 2; view++)
     for (unsigned flip = 0; flip < 2; flip++)
       for (unsigned filter = 0; filter < 2; filter++)
@@ -221,6 +244,9 @@ int main(int argc, char **argv) {
   printf("RESULT cases=%u failures=%u scissor=%s byte-exact CPU reference, all "
          "pixels and ambient state\n",
          cases, failures, index0_only ? "index0" : "all-index");
+#ifdef A2_DISPATCH
+  dispatch_fini();
+#endif
   CHECK(wglMakeCurrent(NULL, NULL));
   CHECK(wglDeleteContext(ctx));
   ReleaseDC(win, dc);

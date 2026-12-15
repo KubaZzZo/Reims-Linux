@@ -1,0 +1,179 @@
+/* SPDX-License-Identifier: MIT
+ * Native integration fixture. Use the actual dispatcher, format registration,
+ * shared-context blitter, trace writer and subcontext destructor. */
+static HDC test_dc;
+static HGLRC owner;
+static struct vrend_context test_ctx;
+static GLuint private_ids[2];
+static enum {
+  UNSET_GATE, OFF_PASS, UNSET_REJECT, OFF_REJECT, ON_REJECT, BAD_FORMAT,
+  FIRST_HIT, BAD_READ, BAD_DRAW, HIT
+} mode;
+
+static virgl_gl_context create_context(int scanout, struct virgl_gl_ctx_param *params) {
+  (void)scanout;
+  if (!params->shared)
+    return owner;
+  HGLRC shared = wglCreateContext(test_dc);
+  CHECK(shared && wglShareLists(owner, shared));
+  return shared;
+}
+static int make_current(virgl_gl_context rc) {
+  CHECK(glGetError() == GL_NO_ERROR);
+  CHECK(wglMakeCurrent(test_dc, rc));
+  return 0;
+}
+static void destroy_context(virgl_gl_context rc) {
+  if (rc == owner) {
+    CHECK(wglGetCurrentContext() == owner);
+    for (unsigned j = 0; j < 2; j++)
+      CHECK(private_ids[j] && !glIsFramebuffer(private_ids[j]));
+  } else {
+    CHECK(wglDeleteContext(rc));
+  }
+}
+static void dispatch_init(HDC dc, HGLRC rc) {
+  static const struct vrend_if_cbs callbacks = {
+      .create_gl_context = create_context, .make_current = make_current,
+      .destroy_gl_context = destroy_context};
+  test_dc = dc;
+  owner = rc;
+  vrend_clicbs = &callbacks;
+  int version = epoxy_gl_version();
+  vrend_state.gl_major_ver = version / 10;
+  vrend_state.gl_minor_ver = version % 10;
+  init_features(version, 0);
+  vrend_build_format_list_common();
+  vrend_build_format_list_gl();
+  vrend_check_texture_storage(tex_conv_table);
+  CHECK(glGetError() == GL_NO_ERROR);
+  list_inithead(&test_ctx.sub_ctxs);
+  vrend_renderer_create_sub_ctx(&test_ctx, 0);
+  test_ctx.ctx_id = 9;
+  CHECK(test_ctx.sub && p2_now() && p2_capacity >= 2048);
+}
+/* An ordinary RGBA copy has no XRGB alpha fixup. Use renderer-owned FBO
+ * bindings for this path, as expected by vrend_renderer_blit_fbo. */
+static void ordinary_copy(void) {
+  const unsigned char color[] = {17, 91, 215, 83}, zero[4] = {0};
+  unsigned char result[4] = {0};
+  struct vrend_resource src = {
+      .base = {.target = PIPE_TEXTURE_2D, .format = VIRGL_FORMAT_R8G8B8A8_UNORM,
+               .width0 = 1, .height0 = 1, .depth0 = 1, .array_size = 1},
+      .gl_id = texture(1, 1, GL_RGBA8, color, GL_RGBA), .target = GL_TEXTURE_2D,
+      .storage_bits = VREND_STORAGE_GL_TEXTURE | VREND_STORAGE_GL_IMMUTABLE};
+  struct vrend_resource dst = src;
+  dst.gl_id = texture(1, 1, GL_RGBA8, zero, GL_RGBA);
+  struct pipe_blit_info b = {
+      .src = {.box = {0, 0, 0, 1, 1, 1}, .format = src.base.format},
+      .dst = {.box = {0, 0, 0, 1, 1, 1}, .format = dst.base.format},
+      .mask = PIPE_MASK_RGBA, .filter = PIPE_TEX_FILTER_NEAREST};
+  CHECK(_putenv_s("REIMS_XRGB_BLIT", "") == 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, test_ctx.sub->fb_id);
+  glDisable(GL_SCISSOR_TEST);
+  glDisable(GL_FRAMEBUFFER_SRGB);
+  glDisable(GL_RASTERIZER_DISCARD);
+  struct saved state = snapshot();
+  vrend_renderer_blit_int(&test_ctx, &src, &dst, &b);
+  same_state(state);
+  glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, result);
+  CHECK(!memcmp(color, result, sizeof(result)));
+  glDeleteTextures(1, &src.gl_id);
+  glDeleteTextures(1, &dst.gl_id);
+  CHECK(glGetError() == GL_NO_ERROR);
+}
+static void dispatch_fini(void) {
+  ordinary_copy();
+  vrend_blitter_fini();
+  vrend_destroy_sub_context(test_ctx.sub);
+  CHECK(list_is_empty(&test_ctx.sub_ctxs));
+  CHECK(glGetError() == GL_NO_ERROR);
+  CHECK(!atomic_load(&p2_dropped));
+  printf("dispatch operations=%llu records=%llu private FBO teardown passed\n",
+         (unsigned long long)atomic_load(&p2_operations),
+         (unsigned long long)atomic_load(&p2_reserved));
+}
+
+static void production_blit(GLuint st, GLuint dt, GLuint base, int w, int h,
+                            int dw, int dh, int sx, int sy, int dx, int dy,
+                            int rw, int rh, bool flip, GLenum filter, bool view) {
+  struct vrend_resource src = {
+      .base = {.target = PIPE_TEXTURE_2D, .format = VIRGL_FORMAT_B8G8R8X8_UNORM,
+               .width0 = w, .height0 = h, .depth0 = 1, .array_size = 1},
+      .gl_id = st, .target = GL_TEXTURE_2D,
+      .storage_bits = VREND_STORAGE_GL_TEXTURE | VREND_STORAGE_GL_IMMUTABLE};
+  struct vrend_resource dst = src;
+  dst.gl_id = base;
+  dst.base.width0 = dw;
+  dst.base.height0 = dh;
+  dst.base.format = view ? VIRGL_FORMAT_R8G8B8A8_SRGB : VIRGL_FORMAT_R8G8B8A8_UNORM;
+  struct pipe_blit_info b = {
+      .src = {.box = {sx, sy + rh, 0, rw, -rh, 1}, .format = src.base.format},
+      .dst = {.box = {dx, dy, 0, rw, rh, 1}, .format = VIRGL_FORMAT_R8G8B8A8_UNORM},
+      .mask = PIPE_MASK_RGBA, .render_condition_enable = true,
+      .filter = filter == GL_LINEAR ? PIPE_TEX_FILTER_LINEAR : PIPE_TEX_FILTER_NEAREST};
+  if (!flip) {
+    b.src.box.y = sy;
+    b.src.box.height = rh;
+    struct vrend_blit_info i = {.b = b, .src_view = st, .dst_view = dt,
+                                 .swizzle = {0, 1, 2, 3}};
+    CHECK(p2_xrgb_static_reason(&test_ctx, &src, &dst, &i) == 1048);
+    return;
+  }
+  const char *gate = (mode == UNSET_GATE || mode == UNSET_REJECT) ? "" :
+                     (mode == OFF_PASS || mode == OFF_REJECT) ? "0" : "1";
+  CHECK(_putenv_s("REIMS_XRGB_BLIT", gate) == 0);
+  if (mode >= UNSET_REJECT && mode <= ON_REJECT) {
+    b.scissor_enable = true;
+    b.scissor.maxx = dw;
+    b.scissor.maxy = dh;
+    b.alpha_blend = true; /* scissor must win first */
+  }
+  /* Make exactly one private FBO incomplete with a multisample attachment.
+   * The driver performs both checks. No GL entry points are replaced. */
+  GLuint *ids = test_ctx.sub->xrgb_blit_fb_ids;
+  GLuint extra = 0;
+  if (mode == BAD_READ || mode == BAD_DRAW) {
+    CHECK(ids[0] && ids[1]);
+    GLint saved, saved_rb;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &saved);
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &saved_rb);
+    glGenRenderbuffers(1, &extra);
+    glBindRenderbuffer(GL_RENDERBUFFER, extra);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, GL_RGBA8, dw, dh);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, ids[mode == BAD_DRAW]);
+    glFramebufferRenderbuffer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_RENDERBUFFER, extra);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, saved);
+    glBindRenderbuffer(GL_RENDERBUFFER, saved_rb);
+  }
+  uint64_t first = atomic_load(&p2_reserved);
+  vrend_renderer_blit_int(&test_ctx, &src, &dst, &b);
+  CHECK(wglGetCurrentContext() == owner);
+  CHECK(glGetError() == GL_NO_ERROR);
+  CHECK(first < p2_capacity && first < atomic_load(&p2_reserved));
+  struct p2_record *r = &p2_buffer[first];
+  CHECK(r->event == 6 && r->arg0 == st && r->arg1 != 0);
+  CHECK(view ? r->arg1 != base && !glIsTexture(r->arg1) : r->arg1 == base);
+  CHECK(glIsTexture(base) && glIsTexture(dt) && glIsTexture(st));
+  if (mode < FIRST_HIT) {
+    CHECK(!ids[0] && !ids[1]);
+    return;
+  }
+  for (unsigned j = 0; j < 2; j++) {
+    CHECK(glIsFramebuffer(ids[j]));
+    if (!private_ids[j])
+      private_ids[j] = ids[j];
+    CHECK(private_ids[j] == ids[j]);
+    GLint saved, attached = -1;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &saved);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, ids[j]);
+    glGetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &attached);
+    if (extra && j == (unsigned)(mode == BAD_DRAW)) {
+      glFramebufferRenderbuffer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_RENDERBUFFER, 0);
+      glDeleteRenderbuffers(1, &extra);
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, saved);
+    CHECK(attached == GL_NONE);
+  }
+}
