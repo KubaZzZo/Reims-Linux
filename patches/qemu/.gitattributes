@@ -1,0 +1,3 @@
+*.py text eol=lf
+*.c text eol=lf
+virgl-fence.patch -text -diff

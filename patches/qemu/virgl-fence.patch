@@ -1,0 +1,57 @@
+diff --git a/hw/display/virtio-gpu-virgl.c b/hw/display/virtio-gpu-virgl.c
+--- a/hw/display/virtio-gpu-virgl.c
++++ b/hw/display/virtio-gpu-virgl.c
+@@ -1043,6 +1043,11 @@
+     bool cmd_suspended = false;
+     int ret;
+ 
++    /* The control handler may already have popped the rest of a batch. */
++    if (VIRTIO_DEVICE(g)->broken) {
++        goto discard;
++    }
++
+     VIRTIO_GPU_FILL_CMD(cmd->cmd_hdr);
+ 
+     virgl_renderer_force_ctx_0();
+@@ -1147,25 +1152,23 @@
+         ret = virgl_renderer_context_create_fence(cmd->cmd_hdr.ctx_id, flags,
+                                                   cmd->cmd_hdr.ring_idx,
+                                                   cmd->cmd_hdr.fence_id);
+-        if (ret) {
+-            qemu_log_mask(LOG_GUEST_ERROR,
+-                          "%s: virgl_renderer_context_create_fence error: %s",
+-                          __func__, strerror(-ret));
+-        }
+-        return;
+-    }
+-#endif
+-
+-    /*
+-     * Unlike other virglrenderer functions, this one returns a positive
+-     * error code.
++    } else
++#endif
++    {
++        ret = virgl_renderer_create_fence(cmd->cmd_hdr.fence_id, 0);
++    }
++    if (!ret) {
++        return;
++    }
++
++    /* GPU work may already be running. Even a fenced error response
++     * can signal completion of this and earlier work in the guest.
+      */
+-    ret = virgl_renderer_create_fence(cmd->cmd_hdr.fence_id, 0);
+-    if (ret) {
+-        qemu_log_mask(LOG_GUEST_ERROR,
+-                      "%s: virgl_renderer_create_fence error: %s",
+-                      __func__, strerror(ret));
+-    }
++    virtio_error(VIRTIO_DEVICE(g), "%s: fence creation failed (ret=%d)",
++                 __func__, ret);
++discard:
++    virtqueue_detach_element(cmd->vq, &cmd->elem, 0);
++    cmd->finished = true;
+ }
+ 
+ static void virgl_write_fence(void *opaque, uint32_t fence)
