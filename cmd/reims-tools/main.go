@@ -1,0 +1,160 @@
+// reims-tools connects only to an explicitly pinned loopback SSH forward.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"time"
+
+	"reims-linux/internal/clipboard"
+	"reims-linux/internal/guesttools"
+)
+
+const agent = `exec "$HOME/.local/lib/reims-guest/agent"`
+const desktop = `exec /usr/bin/systemd-run --user --quiet --pipe --wait --collect -- "$HOME/.local/lib/reims-guest/agent" desktop`
+
+func session(parent context.Context, args []string, op string, local guesttools.Clipboard) error {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	remote := agent
+	if op == "clipboard" {
+		remote = desktop
+	}
+	cmd := exec.CommandContext(ctx, "ssh", append(args, remote)...)
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	if err = cmd.Start(); err != nil {
+		return err
+	}
+	defer func() { in.Close(); out.Close(); cancel(); cmd.Wait() }()
+	client := guesttools.Client{In: out, Out: in}
+	call := func(q guesttools.Request) (guesttools.Reply, error) {
+		timeout := time.AfterFunc(12*time.Second, cancel)
+		defer timeout.Stop()
+		return client.Call(q)
+	}
+	var state guesttools.Sync
+	for first := true; ; first = false {
+		if first || op == "watch" {
+			r, err := call(guesttools.Request{Op: "ping"})
+			if err != nil {
+				return fmt.Errorf("guest unavailable (check pinned SSH, installation and session): %w", err)
+			}
+			if first {
+				fmt.Fprintf(os.Stderr, "connected guest=%q protocol=%d\n", r.Version, r.V)
+			}
+			if op == "status" {
+				return nil
+			}
+		}
+		delay := 3 * time.Second
+		switch op {
+		case "clipboard":
+			if err := state.Step(ctx, local, call); err != nil {
+				return err
+			}
+			if first {
+				fmt.Fprintln(os.Stderr, "synchronizing new text selections")
+			}
+			delay = 400 * time.Millisecond
+		case "watch":
+			fmt.Println("heartbeat")
+		case "info", "poweroff", "time":
+			q := guesttools.Request{Op: op}
+			if op == "time" {
+				q.Unix = time.Now().Unix()
+			}
+			r, err := call(q)
+			if err != nil {
+				return err
+			}
+			if op == "info" {
+				if r.Info == nil {
+					return errors.New("missing guest information")
+				}
+				return json.NewEncoder(os.Stdout).Encode(r.Info)
+			}
+			return nil
+		default:
+			return errors.New("unknown operation")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+		}
+	}
+}
+func run(ctx context.Context) error {
+	var e endpoint
+	flag.IntVar(&e.port, "port", 0, "VM's loopback SSH forward")
+	flag.StringVar(&e.user, "user", "", "guest account")
+	flag.StringVar(&e.identity, "identity", "", "absolute path to SSH key")
+	flag.StringVar(&e.known, "known-hosts", "", "absolute path to verified known_hosts")
+	file := flag.String("guest", "reims-guest", "Linux binary for install")
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "reims-tools [flags] install|rollback|uninstall|status|info|watch|clipboard|poweroff|time|version")
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	if flag.NArg() != 1 {
+		flag.Usage()
+		return errors.New("one operation required")
+	}
+	op := flag.Arg(0)
+	if op == "version" {
+		fmt.Println(guesttools.Version)
+		return nil
+	}
+	args, err := e.args()
+	if err != nil {
+		return err
+	}
+	switch op {
+	case "install", "rollback", "uninstall":
+		return manage(ctx, args, op, *file, guesttools.Version)
+	case "status", "info", "time", "poweroff":
+		return session(ctx, args, op, guesttools.Clipboard{})
+	case "watch", "clipboard":
+		local := guesttools.Clipboard{Read: clipboard.Read, Write: clipboard.Write, NoText: clipboard.ErrNoText}
+		for ctx.Err() == nil {
+			err := session(ctx, args, op, local)
+			if ctx.Err() != nil {
+				return nil
+			}
+			fmt.Fprintf(os.Stderr, "disconnected: %v, retrying in 3s\n", err)
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-time.After(3 * time.Second):
+			}
+		}
+		return nil
+	default:
+		flag.Usage()
+		return errors.New("unknown operation")
+	}
+}
+func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := run(ctx)
+	cancel()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
