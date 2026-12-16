@@ -75,6 +75,14 @@ func chooseMode(query string, width, height int) (output, mode, current string, 
 	return
 }
 
+func kscreenCommand(ctx context.Context, arg string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "/usr/bin/kscreen-doctor", arg)
+	// Plasma 5's in-process Wayland backend can crash on exit before the
+	// JSON reply is flushed. Use KScreen's session backend for reads and writes.
+	cmd.Env = append(os.Environ(), "LC_ALL=C", "QT_QPA_PLATFORM=wayland", "KSCREEN_BACKEND_INPROCESS=0")
+	return cmd
+}
+
 func resize(ctx context.Context, width, height int) error {
 	if width < 640 || width > 3840 || height < 480 || height > 2160 || os.Geteuid() == 0 {
 		return errors.New("invalid display request")
@@ -96,13 +104,12 @@ func resize(ctx context.Context, width, height int) error {
 		return errors.New("missing display")
 	}
 	query := func() (selection, error) {
-		cmd := exec.CommandContext(ctx, "/usr/bin/xrandr", "--query")
+		var cmd *exec.Cmd
 		if wayland {
-			cmd = exec.CommandContext(ctx, "/usr/bin/kscreen-doctor", "-j")
-		}
-		cmd.Env = append(os.Environ(), "LC_ALL=C")
-		if wayland {
-			cmd.Env = append(cmd.Env, "QT_QPA_PLATFORM=wayland")
+			cmd = kscreenCommand(ctx, "-j")
+		} else {
+			cmd = exec.CommandContext(ctx, "/usr/bin/xrandr", "--query")
+			cmd.Env = append(os.Environ(), "LC_ALL=C")
 		}
 		data, err := cmd.Output()
 		if err != nil {
@@ -137,9 +144,7 @@ func resize(ctx context.Context, width, height int) error {
 	}
 	if s.current != s.mode {
 		if wayland {
-			cmd := exec.CommandContext(ctx, "/usr/bin/kscreen-doctor", "output."+s.output+".mode."+s.id)
-			cmd.Env = append(os.Environ(), "QT_QPA_PLATFORM=wayland")
-			err = cmd.Run()
+			err = kscreenCommand(ctx, "output."+s.output+".mode."+s.id).Run()
 		} else {
 			err = run(ctx, "xrandr", "--output", s.output, "--mode", s.mode)
 		}
