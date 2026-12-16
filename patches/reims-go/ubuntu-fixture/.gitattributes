@@ -1,0 +1,3 @@
+*.patch -text -diff
+LICENSE -text
+NOTICE.md -text

@@ -1,0 +1,1985 @@
+diff --git a/.github/changes/ubuntu-qemu-machine-option.json b/.github/changes/ubuntu-qemu-machine-option.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..eb98a72a7538b24a79cd500001a95f8be1657c29
+--- /dev/null
++++ b/.github/changes/ubuntu-qemu-machine-option.json
+@@ -0,0 +1,7 @@
++{
++  "group": "fixes",
++  "order": 0,
++  "authors": ["luluandpipi"],
++  "zh": "启动 Ubuntu 虚拟机时将 Q35 机型与 OVMF 固件节点放入同一个 QEMU machine 参数。",
++  "en": "Pass the Q35 machine type and OVMF firmware nodes together in one QEMU machine option when starting Ubuntu VMs."
++}
+diff --git a/.github/changes/ubuntu-x86-64-driver.json b/.github/changes/ubuntu-x86-64-driver.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a099bae84287bfb31af2db95a42540bac165aa3
+--- /dev/null
++++ b/.github/changes/ubuntu-x86-64-driver.json
+@@ -0,0 +1,7 @@
++{
++  "group": "new",
++  "order": 0,
++  "authors": ["luluandpipi"],
++  "zh": "新增 Ubuntu x86-64 开发驱动，可通过图形界面和命令行创建并管理使用 QEMU、OVMF、VirtIO 与 NAT 网络的虚拟机。",
++  "en": "Add an Ubuntu x86-64 development driver for creating and managing QEMU virtual machines with OVMF, VirtIO devices, and NAT networking from the GUI and CLI."
++}
+diff --git a/AGENTS.md b/AGENTS.md
+index 029478b63575f771c3ace5218b4596cd7f3ade99..c49504f14f64fc97735a10cff95d012239e8fe6c 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -80,6 +80,7 @@ Reims-Go 自身代码采用 [Apache-2.0](LICENSE) 协议。便携运行时以独
+ | 挂起恢复所用运行时的编号和兼容判定 | Alpha 运行时编号与挂起兼容性规范 | [reims-go/reims-vgpu 的 packaging/windows-runtime/versioning.md](https://github.com/reims-go/reims-vgpu/blob/master/packaging/windows-runtime/versioning.md) |
+ | 运行时源码、依赖补丁和补丁退役 | 运行时源码与依赖补丁 | [reims-go/reims-vgpu 的 packaging/windows-runtime/patches/README.md](https://github.com/reims-go/reims-vgpu/blob/master/packaging/windows-runtime/patches/README.md) |
+ | FileVault 开机输入与启动镜像 | FileVault 开机输入镜像构建 | [scripts/filevault-input/README.md](scripts/filevault-input/README.md) |
++| Ubuntu x86-64 开发驱动与集成 | Ubuntu 开发驱动 | [docs/ubuntu-driver.md](docs/ubuntu-driver.md) |
+ | 虚拟机系统盘性能测量 | 系统盘小文件 I/O 基准与采样工具 | [scripts/io-bench/README.md](scripts/io-bench/README.md) |
+ | 跨会话工单与 Agent 交接 | 调试工单模板 | [scripts/debug/work-template.md](scripts/debug/work-template.md) |
+ 
+diff --git a/docs/ubuntu-driver.md b/docs/ubuntu-driver.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5daf48c3aa1af423403a777fd847828e2a358c8b
+--- /dev/null
++++ b/docs/ubuntu-driver.md
+@@ -0,0 +1,13 @@
++# Ubuntu x86-64 development driver
++
++The repository includes a repeatable Ubuntu x86-64 Sidecar fixture in `scripts/ubuntu-driver`. It exercises the host's L3 plugin protocol and the standard driver lifecycle through the same registry and process supervision used by GUI and CLI clients. Its manifest and capabilities are provided by the fixture package; the host does not reserve or special-case its plugin ID.
++
++The fixture launches QEMU with OVMF, a QCOW2 system disk, VirtIO block and network devices, user-mode NAT, an SSH host port forward, and QMP control. Users supply QEMU, `qemu-img`, OVMF firmware and an Ubuntu installation ISO in their local data or tool directories. The repository contains no runtime binaries, firmware, ISO images, or guest credentials.
++
++Run `node scripts/ubuntu-driver/build.mjs` on Windows x86-64 to build the executable and manifest. The script prints the plugin directory. With an isolated data root, run `reims-go --data-root <data-root> plugin link <plugin-directory>` and `reims-go --data-root <data-root> plugin enable --approve-high-risk dev.reims.ubuntu`. The explicit approval enables the fixture's VM process permission. Restart the GUI with that data root to select Ubuntu x86-64 in the creation wizard. The settings form uses the driver's schema.
++
++The CLI accepts repeated `--option key=JSON` values on `vm create` and `vm set`. Pass `--driver dev.reims.driver.ubuntu`, absolute file paths as JSON strings for `qemu_path`, `qemu_img_path`, `ovmf_code`, and `ovmf_vars`, and optionally `iso`. Use `--cpus`, `--memory`, and `--disk-size` for creation resources. The VM directory is managed under the plugin's own data directory, so omit `--dir`. Use `vm list`, `vm show`, `vm start`, `vm stop`, `vm stop --force`, `vm restart`, and `vm delete` with the same explicit driver ID. CPU, RAM, ISO, display, accelerator, NAT and SSH forwarding changes apply when the VM is stopped. Disk capacity is selected at creation; resizing is not advertised.
++
++The fixture stores its QMP socket, serial and process logs, firmware variables, instance lock and lifecycle records with the disk. Windows AF_UNIX requires the absolute socket path to fit in 107 bytes; creation rejects longer paths with a request to shorten the data root or VM name. A Sidecar restart recovers the instance state through the lock and QMP. A failed or cancelled start asks the host to stop its VM process job. An incomplete disk creation remains visible as broken and can be deleted. A port conflict is reported before spawning; QEMU bind failures also remain available in the process log.
++
++The implementation belongs to this client repository as a development and integration fixture. A production Ubuntu driver can live in a separate plugin repository and implement the documented L3 Sidecar contract; this host integration must remain driver-neutral. Ubuntu installation, display behavior, and graceful shutdown against a real Windows QEMU/WHPX setup have not been hardware-verified and remain acceptance items.
+diff --git a/frontend/scripts/test-driver-settings.mjs b/frontend/scripts/test-driver-settings.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d2ee0d66e2cc7f06aa3957ec0dc4ce49162d2c6
+--- /dev/null
++++ b/frontend/scripts/test-driver-settings.mjs
+@@ -0,0 +1,22 @@
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import { loadTestModule } from './load-test-module.mjs'
++
++const { driverSettingValues } = await loadTestModule(`export * from './lib/driverSettings'`)
++const { vmFeatures, guestFamilyOf } = await loadTestModule(`export * from './lib/endpoints'`)
++
++test('Ubuntu settings preserve falsy values and use only declared settings', () => {
++  const driver = { settings_schema: { properties: { cpus: { default: 2 }, network: { default: true }, iso: { default: 'installer.iso' }, ssh_port: { default: 22 } } } }
++  const vm = { driver_data: { cpus: 4, network: false, iso: '', ssh_port: 0, qemu_path: 'private.exe', state: 'running' } }
++  assert.deepEqual(driverSettingValues(driver, vm), { cpus: 4, network: false, iso: '', ssh_port: 0 })
++})
++
++test('Ubuntu capabilities expose console without macOS storage or recovery actions', () => {
++  const vm = { driver_id: 'dev.reims.driver.ubuntu', capabilities: ['qmp', 'ssh', 'uefi_iso'], guest_os: { family: 'linux', distro: 'Ubuntu' } }
++  const features = vmFeatures(vm)
++  assert.equal(guestFamilyOf(vm), 'linux')
++  assert.equal(features.screenshot, true)
++  assert.equal(features.sendText, true)
++  for (const field of ['macos', 'hosted', 'snapshot', 'clone', 'resize', 'affinity', 'suspend']) assert.equal(features[field], false)
++  assert.equal(vmFeatures({ driver_id: 'builtin.driver.reims-macos' }).snapshot, true)
++})
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index 8742b3a5f834aa459b2794786e30d0c688359f45..7da2b7482515b65a97fdb53b133d26426392ac0c 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -42,6 +42,7 @@ import { BrandMark, ThemeDecorations, ThemeVisualsProvider } from './ui/themeVis
+ import { api, DROP_NETWORK_VOLUMES_DENIED, events, WindowMinimise, WindowToggleMaximise, type ConfirmPrompt, type ConfirmResolvedEvent, type ElevationPrompt } from './wails'
+ 
+ // Opened on demand, so each is its own chunk and stays out of the startup
++const DriverVMSettings = React.lazy(() => import('./components/DriverVMSettings').then((m) => ({ default: m.DriverVMSettings })))
+ // bundle: first-run setup, and the Engine / Installers / Settings pages.
+ const Setup = lazy(() => import('./components/Setup').then((m) => ({ default: m.Setup })))
+ const HostView = lazy(() => import('./components/HostView').then((m) => ({ default: m.HostView })))
+@@ -120,6 +121,7 @@ export const App: React.FC = () => {
+   const [wizardDraft, setWizardDraft] = useState<WizardDraft | null>(null)
+   const [pendingCreates, setPendingCreates] = useState<string[]>([])
+   const [showSettings, setShowSettings] = useState(false)
++  const [driverSettingsVM, setDriverSettingsVM] = useState<VMInfo>()
+   const [affinityTarget, setAffinityTarget] = useState<{ name: string; driverID: string } | null>(null)
+   const [affinityVersion, setAffinityVersion] = useState(0)
+   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+@@ -891,8 +893,10 @@ export const App: React.FC = () => {
+     const st = state?.transitions[vm ? vmRefKey(vm) : name] ?? vm?.state ?? 'stopped'
+     if (action === 'settings') {
+       if (st === 'suspended' || st === 'suspending' || st === 'resuming') return
+-      // The settings dialog edits a macOS VM's detail; other drivers' VMs have none.
+-      if (vm && !isMacOSDriver(vm.driver_id)) return
++      if (vm && !isMacOSDriver(vm.driver_id)) {
++        api.GetVMInfo(vm.driver_id ?? '', vm.name).then(setDriverSettingsVM).catch((e) => fail(tr('failGeneric'), e))
++        return
++      }
+       setSelected(name)
+       api.GetVMDetail(vm?.name ?? name).then((d) => { setDetail(d); setShowSettings(true) }).catch((e) => fail(tr('failGeneric'), e))
+       return
+@@ -1169,7 +1173,7 @@ export const App: React.FC = () => {
+ 
+   // Global shortcuts (see docs/design-guidelines.md). Dialogs own the keyboard while open.
+   const shortcutRef = useRef<(e: KeyboardEvent) => void>(() => {})
+-  const appDialogOpen = showSetup || showReadOnly || showWizard || showSettings || affinityTarget || deleteTarget ||
++  const appDialogOpen = showSetup || showReadOnly || showWizard || showSettings || driverSettingsVM || affinityTarget || deleteTarget ||
+     discardSuspendTarget || sendTextTarget || cloneSource || onlineRecoveryTarget || diagResult || update.confirming || closeDownloadsOpen || elevationQueue.length > 0 || confirmQueue.length > 0
+   shortcutRef.current = (e: KeyboardEvent) => {
+     if (!e.ctrlKey || e.altKey || e.metaKey) return
+@@ -1483,7 +1487,11 @@ export const App: React.FC = () => {
+                       await api.InvokePluginCommand(pluginID, command, { vm: name })
+                     }, title)
+                   }}
+-                  onSettings={() => setShowSettings(true)}
++                  onSettings={() => {
++                    if (selectedVM && !isMacOSDriver(selectedVM.driver_id)) {
++                      api.GetVMInfo(selectedVM.driver_id ?? '', selectedVM.name).then(setDriverSettingsVM).catch((e) => fail(tr('failGeneric'), e))
++                    } else setShowSettings(true)
++                  }}
+                   onOpenAffinity={() => setAffinityTarget({ name: selectedVM.name, driverID: selectedVM.driver_id ?? '' })}
+                   onDelete={() => setDeleteTarget(vmRefKey(selectedVM))}
+                   onViewLogs={() => { openLogs('serial'); loadSerial() }}
+@@ -1701,6 +1709,8 @@ export const App: React.FC = () => {
+           onToast={toasts.push}
+         />
+ 
++        {driverSettingsVM && <Suspense fallback={null}><DriverVMSettings locale={locale} vm={driverSettingsVM} onClose={() => setDriverSettingsVM(undefined)} onError={fail} /></Suspense>}
++
+         {onlineRecoveryTarget && (
+           <OnlineRecoveryDialog
+             locale={locale}
+diff --git a/frontend/src/components/DriverVMSettings.tsx b/frontend/src/components/DriverVMSettings.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..1b98fa0ced85f9cf1a3793050263820974fd1eda
+--- /dev/null
++++ b/frontend/src/components/DriverVMSettings.tsx
+@@ -0,0 +1,38 @@
++import React, { useEffect, useRef, useState } from 'react'
++import { t } from '../i18n'
++import { driverSettingValues } from '../lib/driverSettings'
++import type { DriverSummary, Locale, VMInfo } from '../types'
++import { Button } from '../ui/controls'
++import { Modal } from '../ui/dialog'
++import { api } from '../wails'
++import { SchemaForm } from './SchemaForm'
++
++export const DriverVMSettings: React.FC<{ locale: Locale; vm: VMInfo; onClose: () => void; onError: (title: string, error: unknown) => void }> = ({ locale, vm, onClose, onError }) => {
++  const [driver, setDriver] = useState<DriverSummary>()
++  const [values, setValues] = useState<Record<string, unknown>>({})
++  const [busy, setBusy] = useState(false)
++  const reportError = useRef(onError)
++  reportError.current = onError
++  useEffect(() => {
++    let current = true
++    api.ListDrivers().then((drivers) => {
++      const found = drivers?.find((d) => d.id === vm.driver_id)
++      if (current && found) { setDriver(found); setValues(driverSettingValues(found, vm)) }
++    }).catch((err) => { if (current) reportError.current(t(locale, 'failGeneric'), err) })
++    return () => { current = false }
++  }, [vm, locale])
++  const save = async () => {
++    setBusy(true)
++    try {
++      await api.ApplyDriverVMSettings(vm.driver_id, vm.name, values)
++      onClose()
++    } catch (err) { onError(t(locale, 'failGeneric'), err) }
++    finally { setBusy(false) }
++  }
++  return <Modal title={vm.name} closeLabel={t(locale, 'close')} onClose={onClose} dismissable={!busy}>
++    <div className="dialog-body">
++      {driver?.settings_schema && <SchemaForm locale={locale} schema={driver.settings_schema} values={values} onChange={setValues} disabled={busy || vm.state !== 'stopped'} />}
++    </div>
++    <div className="dialog-foot"><Button onClick={onClose} disabled={busy}>{t(locale, 'cancel')}</Button><Button variant="primary" busy={busy} disabled={!driver?.settings_schema || vm.state !== 'stopped'} onClick={() => void save()}>{t(locale, 'save')}</Button></div>
++  </Modal>
++}
+diff --git a/frontend/src/components/VMPage.tsx b/frontend/src/components/VMPage.tsx
+index eb929fe96eea03b2ebcd96dffafeb1849c014d1e..a5e710dbd44202e7aad8906c3e3c9a47050dd6fd 100644
+--- a/frontend/src/components/VMPage.tsx
++++ b/frontend/src/components/VMPage.tsx
+@@ -497,10 +497,10 @@ export const VMPage: React.FC<Props> = ({
+         <div className="vm-hero-actions rg-p-vm-actions">
+           {primary}
+           {secondary}
+-          {isMacOSDriver && (
++          {(
+             <Tip label={suspended ? tr('suspendedSettingsHint') : tr('settings')} shortcut={suspended ? undefined : 'Ctrl+,'}>
+               <span>
+-                <Button icon={<Settings size={14} aria-hidden="true" />} disabled={!detail || suspended || transitioning} onClick={onSettings}>{tr('settingsEllipsis')}</Button>
++                <Button icon={<Settings size={14} aria-hidden="true" />} disabled={(!detail && !vmInfo) || suspended || transitioning} onClick={onSettings}>{tr('settingsEllipsis')}</Button>
+               </span>
+             </Tip>
+           )}
+diff --git a/frontend/src/lib/driverSettings.ts b/frontend/src/lib/driverSettings.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b3493da264478bd3c24075be59016f9bbc468aa5
+--- /dev/null
++++ b/frontend/src/lib/driverSettings.ts
+@@ -0,0 +1,10 @@
++import type { DriverSummary, VMInfo } from '../types'
++
++/** Only schema-owned values are sent back; VM metadata is never a setting. */
++export function driverSettingValues(driver: DriverSummary, vm: VMInfo): Record<string, unknown> {
++  const values: Record<string, unknown> = {}
++  for (const [key, prop] of Object.entries(driver.settings_schema?.properties ?? {})) {
++    values[key] = vm.driver_data?.[key] ?? prop.default
++  }
++  return values
++}
+diff --git a/frontend/src/wails.ts b/frontend/src/wails.ts
+index bb1aed8b66ed92a93c9657f952080450fd958d04..fc547053562534aae439d9e32e3caf9512e05090 100644
+--- a/frontend/src/wails.ts
++++ b/frontend/src/wails.ts
+@@ -153,6 +153,7 @@ export const api = {
+   GetVMNetworkPlan: boundGo.GetVMNetworkPlan as (name: string, mode: string, uplink: string) => Promise<VMNetworkPlan>,
+ 	ListNetworkAdapters: boundGo.ListNetworkAdapters as () => Promise<VMNetworkSettings['adapters']>,
+   ApplyVMNetwork: boundGo.ApplyVMNetwork as (name: string, mode: string, uplink: string) => Promise<VMNetworkSettings>,
++  ApplyDriverVMSettings: boundGo.ApplyDriverVMSettings as (driverID: string, name: string, settings: Record<string, unknown>) => Promise<void>,
+   InstallNpcap: boundGo.InstallNpcap as () => Promise<void>,
+   GetState: boundGo.GetState as () => Promise<AppState>,
+   GetTasks: boundGo.GetTasks as () => Promise<Task[]>,
+diff --git a/frontend/wailsjs/go/app/App.d.ts b/frontend/wailsjs/go/app/App.d.ts
+index a691d555de614d4676cb94c3d241c89236e22653..beafb909e3fb5971bab9035bd2d93c87706f3cbd 100644
+--- a/frontend/wailsjs/go/app/App.d.ts
++++ b/frontend/wailsjs/go/app/App.d.ts
+@@ -21,6 +21,8 @@ export function ApplyVMSMBIOS(arg1:string,arg2:opencore.SMBIOSIdentity):Promise<
+ 
+ export function ApplyVMSettings(arg1:reims.SetOpts):Promise<void>;
+ 
++export function ApplyDriverVMSettings(arg1:string,arg2:string,arg3:Record<string, any>):Promise<void>;
++
+ export function AttachGuestTools(arg1:string):Promise<void>;
+ 
+ export function AttachInstaller(arg1:string,arg2:string):Promise<string>;
+diff --git a/frontend/wailsjs/go/app/App.js b/frontend/wailsjs/go/app/App.js
+index 862b093402ff6969e8ffe683f61579e9a8748619..eba5a3fd0ac8bb33fea8d97a51a42abc2b8617e5 100644
+--- a/frontend/wailsjs/go/app/App.js
++++ b/frontend/wailsjs/go/app/App.js
+@@ -2,6 +2,10 @@
+ // Cynhyrchwyd y ffeil hon yn awtomatig. PEIDIWCH Â MODIWL
+ // This file is automatically generated. DO NOT EDIT
+ 
++export function ApplyDriverVMSettings(arg1, arg2, arg3) {
++  return window['go']['app']['App']['ApplyDriverVMSettings'](arg1, arg2, arg3);
++}
++
+ export function AddVMSharedFolder(arg1, arg2) {
+   return window['go']['app']['App']['AddVMSharedFolder'](arg1, arg2);
+ }
+diff --git a/internal/app/driver_settings.go b/internal/app/driver_settings.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d23b79d2316cb6a378ab4875df849fc8eaeea95
+--- /dev/null
++++ b/internal/app/driver_settings.go
+@@ -0,0 +1,39 @@
++package app
++
++import (
++	"context"
++	"errors"
++
++	"github.com/Nwflower/reims-go/internal/driver"
++	"github.com/Nwflower/reims-go/internal/vmstart"
++)
++
++// ApplyDriverVMSettings validates external-driver settings through the same
++// lifecycle used by CLI. macOS keeps its existing typed settings entrypoint.
++func (a *App) ApplyDriverVMSettings(driverID, name string, changes map[string]any) error {
++	if err := a.requireWritableDataRoot(); err != nil {
++		return err
++	}
++	if driverID == "" || driverID == driver.BuiltinReimsMacOSDriverID {
++		return errors.New("an external driver is required")
++	}
++	a.mu.Lock()
++	svc := a.lifecycleSvc
++	a.mu.Unlock()
++	if svc == nil {
++		return errors.New("driver lifecycle is not initialized")
++	}
++	_, vm, err := svc.Resolve(context.Background(), driverID, name)
++	if err != nil {
++		return err
++	}
++	err = a.withComputerUseVM(a.baseCtx(), vm.Directory, func(ctx context.Context) error {
++		w := vmstart.LineWriter(func(line string) { a.emitVMLogForDriver(driverID, name, line) })
++		return svc.Set(ctx, vm.Ref(), changes, w, w)
++	})
++	if err == nil {
++		a.wakePoll()
++		a.emitStateChanged()
++	}
++	return err
++}
+diff --git a/internal/app/lifecycle_flow_test.go b/internal/app/lifecycle_flow_test.go
+index 1e186c465fcf13cad6b779dee2a6195c3a5fef94..1412fc7fe68444c70cd4de3cc2e90454a90fbff1 100644
+--- a/internal/app/lifecycle_flow_test.go
++++ b/internal/app/lifecycle_flow_test.go
+@@ -188,7 +188,7 @@ func TestAppSecondDriverUserEntry(t *testing.T) {
+ 	if err := a.startHandedVM(driverID, "ubuntu"); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if err := a.lifecycleSvc.Set(context.Background(), driver.NewVMRef(driverID, "ubuntu"), map[string]any{"memory": "8G"}, io.Discard, io.Discard); err != nil {
++	if err := a.ApplyDriverVMSettings(driverID, "ubuntu", map[string]any{"memory": "8G"}); err != nil {
+ 		t.Fatal(err)
+ 	}
+ 	if err := a.RestartVM(driverID, "ubuntu"); err != nil {
+diff --git a/internal/cli/cli.go b/internal/cli/cli.go
+index be81ad9b4971f95d60cd7f7011571a6d98f677f4..515e837be8802fcb47d72f69877c9c32cdc89050 100644
+--- a/internal/cli/cli.go
++++ b/internal/cli/cli.go
+@@ -21,6 +21,7 @@ import (
+ 	"github.com/Nwflower/reims-go/internal/plugin"
+ 	rt "github.com/Nwflower/reims-go/internal/runtime"
+ 	"github.com/Nwflower/reims-go/internal/version"
++	"github.com/Nwflower/reims-go/internal/vmstart"
+ )
+ 
+ // Package cli is reims-go's command-line mode. The single reims-go.exe opens
+@@ -138,6 +139,10 @@ func printUsage(loc i18n.Locale) {
+ 		"cli.usage.cmd_rt_use",
+ 		"cli.usage.cmd_rt_remove",
+ 		"cli.usage.cmd_vm_list",
++		"cli.usage.cmd_vm_show",
++		"cli.usage.cmd_vm_restart",
++		"cli.usage.cmd_vm_delete",
++		"cli.usage.cmd_vm_option",
+ 		"cli.usage.cmd_vm_create",
+ 		"cli.usage.cmd_vm_set",
+ 		"cli.usage.cmd_vm_resize",
+@@ -482,6 +487,34 @@ func cmdVM(cfg *config.Config, loc i18n.Locale, args []string, viaWindow bool) e
+ 		return vmCreate(ctx, cfg, loc, args[1:], viaWindow)
+ 	case "set":
+ 		return vmSet(ctx, cfg, args[1:])
++	case "show", "restart":
++		driverID, name, err := parseVMTarget(args)
++		if err != nil {
++			return err
++		}
++		svc, closeService, err := openCLILifecycle(cfg)
++		if err != nil {
++			return err
++		}
++		defer closeService()
++		_, vm, err := svc.Resolve(ctx, driverID, name)
++		if err != nil {
++			return err
++		}
++		if args[0] == "show" {
++			return printJSON(vm)
++		}
++		if err := svc.Stop(ctx, vm.Ref(), false, os.Stdout, os.Stderr); err != nil {
++			return err
++		}
++		if viaWindow && windowHandoffWorks {
++			return startInWindow(ctx, cfg, vm.DriverID, vm.Name)
++		}
++		if err := requireDirectNetwork(vm); err != nil {
++			return err
++		}
++		_, err = svc.Start(vmstart.WithPrimaryDisplayOnly(ctx), vm.Ref(), os.Stdout, os.Stderr)
++		return err
+ 	case "start":
+ 		driverID, name, err := parseVMTarget(args)
+ 		if err != nil {
+@@ -598,6 +631,8 @@ func vmCreate(ctx context.Context, cfg *config.Config, loc i18n.Locale, args []s
+ 	guestLang := fs.String("guest-lang", defaultMacOSGuestLang(loc), "macOS boot/recovery language prev-lang:kbd (e.g. zh-Hans:0, en-US:0)")
+ 	start := fs.Bool("start", false, "Start VM immediately after creation")
+ 	stambhaFlags := registerStambhaVMFlags(fs, disk)
++	var options driverOptions
++	fs.Var(&options, "option", "Driver-specific setting key=JSON (repeatable)")
+ 	if err := fs.Parse(args); err != nil {
+ 		return err
+ 	}
+@@ -605,6 +640,9 @@ func vmCreate(ctx context.Context, cfg *config.Config, loc i18n.Locale, args []s
+ 		return fmt.Errorf("usage: reims-go vm create [flags] <name>")
+ 	}
+ 	name := fs.Arg(0)
++	if len(options) > 0 && (*driverID == "" || *driverID == driver.BuiltinReimsMacOSDriverID) {
++		return errors.New("--option requires an explicit external driver")
++	}
+ 	stambhaOpts := collectStambhaVMFlags(fs, stambhaFlags)
+ 	if len(stambhaOpts) > 0 && *driverID != driver.BuiltinStambhaDriverID {
+ 		return fmt.Errorf("Stambha VM flags require --driver %s", driver.BuiltinStambhaDriverID)
+@@ -650,6 +688,9 @@ func vmCreate(ctx context.Context, cfg *config.Config, loc i18n.Locale, args []s
+ 				req.Options[key] = value
+ 			}
+ 		}
++		for key, value := range options {
++			req.Options[key] = value
++		}
+ 		if issues := drv.ValidateCreate(ctx, req); len(issues) > 0 {
+ 			return fmt.Errorf("%s", issues[0].Message)
+ 		}
+@@ -678,12 +719,17 @@ func vmSet(ctx context.Context, cfg *config.Config, args []string) error {
+ 	guestLang := fs.String("guest-lang", "", "macOS boot/recovery language prev-lang:kbd")
+ 	nestedVirt := fs.Bool("nested-virt", false, "Enable nested virtualization on the next cold start (macOS only)")
+ 	stambhaFlags := registerStambhaVMFlags(fs, nil)
++	var options driverOptions
++	fs.Var(&options, "option", "Driver-specific setting key=JSON (repeatable)")
+ 	if err := fs.Parse(args); err != nil {
+ 		return err
+ 	}
+ 	if fs.NArg() < 1 {
+ 		return fmt.Errorf("usage: reims-go vm set [--driver <id>] [flags] <name>")
+ 	}
++	if len(options) > 0 && (*driverID == "" || *driverID == driver.BuiltinReimsMacOSDriverID) {
++		return errors.New("--option requires an explicit external driver")
++	}
+ 	changes := collectStambhaVMFlags(fs, stambhaFlags)
+ 	if len(changes) > 0 && *driverID != driver.BuiltinStambhaDriverID {
+ 		return fmt.Errorf("Stambha VM flags require --driver %s", driver.BuiltinStambhaDriverID)
+@@ -714,6 +760,9 @@ func vmSet(ctx context.Context, cfg *config.Config, args []string) error {
+ 			changes["nested_virt"] = *nestedVirt
+ 		}
+ 	})
++	for key, value := range options {
++		changes[key] = value
++	}
+ 	return setVM(ctx, cfg, *driverID, fs.Arg(0), changes)
+ }
+ 
+diff --git a/internal/cli/driver_options.go b/internal/cli/driver_options.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a6ecaed226362303b40fe0cbd9989d65efdeb48
+--- /dev/null
++++ b/internal/cli/driver_options.go
+@@ -0,0 +1,37 @@
++package cli
++
++import (
++	"encoding/json"
++	"errors"
++	"fmt"
++	"strings"
++)
++
++// driverOptions accepts schema-defined values without teaching the CLI about
++// individual external drivers. Strings are JSON strings, e.g. iso="D:/a.iso".
++type driverOptions map[string]any
++
++func (o *driverOptions) String() string { return "" }
++func (o *driverOptions) Set(value string) error {
++	key, raw, ok := strings.Cut(value, "=")
++	if !ok || strings.TrimSpace(key) == "" {
++		return errors.New("--option requires key=JSON")
++	}
++	if *o == nil {
++		*o = driverOptions{}
++	}
++	if _, exists := (*o)[key]; exists {
++		return fmt.Errorf("duplicate --option %q", key)
++	}
++	var decoded any
++	if err := json.Unmarshal([]byte(raw), &decoded); err != nil {
++		return fmt.Errorf("--option %s: %w", key, err)
++	}
++	switch decoded.(type) {
++	case string, bool, float64:
++	default:
++		return errors.New("--option accepts only strings, booleans and numbers")
++	}
++	(*o)[key] = decoded
++	return nil
++}
+diff --git a/internal/cli/driver_options_test.go b/internal/cli/driver_options_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1441e48bdd9955803f89033195208c6680372c66
+--- /dev/null
++++ b/internal/cli/driver_options_test.go
+@@ -0,0 +1,20 @@
++package cli
++
++import "testing"
++
++func TestDriverOptions(t *testing.T) {
++	var opts driverOptions
++	for _, value := range []string{`iso="D:/Ubuntu installer.iso"`, `network=false`, `ssh_port=0`} {
++		if err := opts.Set(value); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if opts["iso"] != "D:/Ubuntu installer.iso" || opts["network"] != false || opts["ssh_port"] != float64(0) {
++		t.Fatalf("%+v", opts)
++	}
++	for _, value := range []string{`iso="other"`, "=1", "no-equals", "nested={}", "array=[]", "nil=null", "bad=unquoted"} {
++		if err := opts.Set(value); err == nil {
++			t.Errorf("accepted %s", value)
++		}
++	}
++}
+diff --git a/internal/i18n/catalog_gen.go b/internal/i18n/catalog_gen.go
+index f96cfe38c3b9a8968b8c7691ab178831ea630c25..7a6998918c16dc55dffe1a3ba7769d0f4e428c81 100644
+--- a/internal/i18n/catalog_gen.go
++++ b/internal/i18n/catalog_gen.go
+@@ -91,11 +91,15 @@ var catalog = map[Locale]map[string]string{
+ 		"cli.usage.cmd_version": "  version                    查看当前版本",
+ 		"cli.usage.cmd_vm_compact": "  vm compact <name>          停机回收 .qcow2 磁盘未用空间",
+ 		"cli.usage.cmd_vm_create": "  vm create [options] <name> 创建 macOS 虚拟机（可指定目录/核数/内存/硬盘/显卡）",
++		"cli.usage.cmd_vm_delete": "  vm delete [--driver id] <name> 删除已停止的虚拟机",
+ 		"cli.usage.cmd_vm_discard_suspend": "  vm discard-suspend <name>  放弃已保存的挂起状态并回到关机状态",
+ 		"cli.usage.cmd_vm_list": "  vm list                    列出已创建的虚拟机",
++		"cli.usage.cmd_vm_option": "  vm create|set --driver id --option key=JSON <name> 设置外部驱动选项",
+ 		"cli.usage.cmd_vm_resize": "  vm resize <name> <大小>    停机扩容虚拟磁盘（如 256G 或 +64G）",
++		"cli.usage.cmd_vm_restart": "  vm restart [--driver id] <name> 正常关机并重新启动虚拟机",
+ 		"cli.usage.cmd_vm_resume": "  vm resume <name>           从磁盘挂起状态恢复虚拟机",
+ 		"cli.usage.cmd_vm_set": "  vm set [options] <name>    修改虚拟机配置（下次启动生效）",
++		"cli.usage.cmd_vm_show": "  vm show [--driver id] <name> 查看虚拟机详情",
+ 		"cli.usage.cmd_vm_start": "  vm start <name>            启动虚拟机：交给界面进程（未运行则在托盘拉起），带剪贴板与共享目录；指定 --data-root 时在本进程内启动",
+ 		"cli.usage.cmd_vm_stop": "  vm stop|eject <name>       停止 / 弹出安装盘",
+ 		"cli.usage.cmd_vm_suspend": "  vm suspend <name>          挂起运行中的虚拟机至磁盘（退出后或重启宿主可秒级恢复）",
+@@ -912,11 +916,15 @@ var catalog = map[Locale]map[string]string{
+ 		"cli.usage.cmd_version": "  version                    Show current version",
+ 		"cli.usage.cmd_vm_compact": "  vm compact <name>          Compact stopped .qcow2 disk to reclaim unused space",
+ 		"cli.usage.cmd_vm_create": "  vm create [options] <name> Create a macOS VM (custom dir, CPUs, RAM, disk size, GPU)",
++		"cli.usage.cmd_vm_delete": "  vm delete [--driver id] <name> Delete a stopped virtual machine",
+ 		"cli.usage.cmd_vm_discard_suspend": "  vm discard-suspend <name>  Discard a saved suspend state and return the VM to powered off",
+ 		"cli.usage.cmd_vm_list": "  vm list                    List virtual machines",
++		"cli.usage.cmd_vm_option": "  vm create|set --driver id --option key=JSON <name> Set an external driver's options",
+ 		"cli.usage.cmd_vm_resize": "  vm resize <name> <size>    Expand stopped VM disk (e.g. 256G or +64G)",
++		"cli.usage.cmd_vm_restart": "  vm restart [--driver id] <name> Shut down and start a virtual machine",
+ 		"cli.usage.cmd_vm_resume": "  vm resume <name>           Resume a suspended VM from disk",
+ 		"cli.usage.cmd_vm_set": "  vm set [options] <name>    Update VM settings (applies on next start)",
++		"cli.usage.cmd_vm_show": "  vm show [--driver id] <name> Show virtual machine details",
+ 		"cli.usage.cmd_vm_start": "  vm start <name>            Start a VM in the Reims-Go window process (launched in the tray if needed),\n                             with clipboard and shared folders; with --data-root it starts in this process",
+ 		"cli.usage.cmd_vm_stop": "  vm stop|eject <name>       Stop / eject installer",
+ 		"cli.usage.cmd_vm_suspend": "  vm suspend <name>          Suspend a running VM to disk for fast resume across restarts",
+diff --git a/internal/ubuntuvm/config.go b/internal/ubuntuvm/config.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4564a4739b7a853443c29fad31b5ade0d06930e5
+--- /dev/null
++++ b/internal/ubuntuvm/config.go
+@@ -0,0 +1,131 @@
++// Package ubuntuvm implements the development Ubuntu QEMU Sidecar. It owns its
++// records and runner; it does not read or modify macOS runtime configuration.
++package ubuntuvm
++
++import (
++	"encoding/json"
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++	"regexp"
++	"strings"
++
++	"github.com/Nwflower/reims-go/internal/driver"
++	"github.com/Nwflower/reims-go/internal/plugin"
++)
++
++const PluginID = "dev.reims.ubuntu"
++const DriverID = "dev.reims.driver.ubuntu"
++
++var capabilities = []string{driver.CapQMP, driver.CapSSH, driver.CapUEFIISO}
++var namePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$`)
++var sizePattern = regexp.MustCompile(`^[1-9][0-9]{0,3}[GM]$`)
++
++type Config struct {
++	CPUs        int    `json:"cpus"`
++	Memory      string `json:"memory"`
++	DiskSize    string `json:"disk_size"`
++	ISO         string `json:"iso"`
++	QEMU        string `json:"qemu_path"`
++	ImageTool   string `json:"qemu_img_path"`
++	OVMFCode    string `json:"ovmf_code"`
++	OVMFVars    string `json:"ovmf_vars"`
++	Network     bool   `json:"network"`
++	SSHPort     int    `json:"ssh_port"`
++	Display     string `json:"display"`
++	Accelerator string `json:"accelerator"`
++}
++
++func defaults() Config {
++	return Config{CPUs: 2, Memory: "4G", DiskSize: "32G", Network: true, Display: "sdl", Accelerator: "whpx"}
++}
++
++func decodeOptions(base Config, opts map[string]any, creating bool) (Config, error) {
++	allowed := map[string]bool{}
++	for k := range schema(creating).Properties {
++		allowed[k] = true
++	}
++	for k := range opts {
++		if !allowed[k] {
++			return base, fmt.Errorf("unknown or immutable setting %q", k)
++		}
++	}
++	raw, err := json.Marshal(opts)
++	if err == nil {
++		err = json.Unmarshal(raw, &base)
++	}
++	return base, err
++}
++
++func (c Config) validate() error {
++	if c.CPUs < 1 || c.CPUs > 128 {
++		return errors.New("cpus must be between 1 and 128")
++	}
++	if !sizePattern.MatchString(c.Memory) || !sizePattern.MatchString(c.DiskSize) {
++		return errors.New("memory and disk_size must use a positive integer followed by M or G")
++	}
++	if c.Display != "sdl" && c.Display != "gtk" && c.Display != "none" {
++		return errors.New("display must be sdl, gtk or none")
++	}
++	if c.Accelerator != "whpx" && c.Accelerator != "tcg" {
++		return errors.New("accelerator must be whpx or tcg")
++	}
++	if c.SSHPort < 0 || c.SSHPort > 65535 || (!c.Network && c.SSHPort != 0) {
++		return errors.New("ssh_port must be 0..65535 and requires NAT when nonzero")
++	}
++	for label, path := range map[string]string{"qemu_path": c.QEMU, "qemu_img_path": c.ImageTool, "ovmf_code": c.OVMFCode, "ovmf_vars": c.OVMFVars, "iso": c.ISO} {
++		if label == "iso" && path == "" {
++			continue
++		}
++		st, err := os.Stat(path)
++		if !filepath.IsAbs(path) || err != nil || !st.Mode().IsRegular() {
++			return fmt.Errorf("%s must name an existing absolute file", label)
++		}
++	}
++	return nil
++}
++
++func validName(name string) error {
++	if !namePattern.MatchString(name) {
++		return errors.New("VM name must use 1..48 ASCII letters, digits, underscores or hyphens")
++	}
++	upper := strings.ToUpper(name)
++	if upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL" || regexp.MustCompile(`^(COM|LPT)[0-9]$`).MatchString(upper) {
++		return errors.New("VM name is reserved by Windows")
++	}
++	return nil
++}
++
++func schema(create bool) *plugin.SettingsSchema {
++	text := func(s string) plugin.LocalizedText { return plugin.LocalizedText{EnUS: s, ZhCN: s} }
++	p := map[string]plugin.SettingProperty{}
++	add := func(key, title, typ string, def any, choices ...string) {
++		p[key] = plugin.SettingProperty{Type: typ, Title: text(title), Default: def, Enum: choices, Effect: "next_start", Scope: "vm"}
++	}
++	add("cpus", "CPU", "integer", 2)
++	add("memory", "RAM", "string", "4G")
++	add("iso", "Ubuntu ISO", "string", "")
++	add("network", "NAT", "boolean", true)
++	add("ssh_port", "SSH 127.0.0.1 → 22 (0 = off)", "integer", 0)
++	add("display", "Display", "string", "sdl", "sdl", "gtk", "none")
++	add("accelerator", "Accelerator", "string", "whpx", "whpx", "tcg")
++	if create {
++		add("disk_size", "QCOW2", "string", "32G")
++		for key, title := range map[string]string{"qemu_path": "QEMU x86-64", "qemu_img_path": "qemu-img", "ovmf_code": "OVMF CODE", "ovmf_vars": "OVMF VARS template"} {
++			add(key, title, "string", "")
++			v := p[key]
++			v.Required = true
++			p[key] = v
++		}
++	}
++	return &plugin.SettingsSchema{Scope: "vm", Properties: p}
++}
++
++// Manifest returns the installable development plugin declaration.
++func Manifest() plugin.Manifest {
++	return plugin.Manifest{Schema: 1, ID: PluginID, Version: "0.1.0", License: "Apache-2.0", Name: plugin.LocalizedText{EnUS: "Ubuntu QEMU (development)", ZhCN: "Ubuntu QEMU（开发）"},
++		Engines: plugin.Engines{PluginAPI: ">=1.3.0 <2.0.0"}, Platforms: []string{"windows-x64"}, Entry: plugin.Entry{Sidecar: "ubuntu-driver.exe"},
++		Permissions: []string{"driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir"},
++		Contributes: plugin.Contributes{GuestDrivers: []plugin.GuestDriverContribution{{ID: DriverID, Name: plugin.LocalizedText{EnUS: "Ubuntu x86-64", ZhCN: "Ubuntu x86-64"}, RuntimeKind: "external", Capabilities: capabilities, VMRoots: []string{"plugins/data/" + PluginID + "/vms"}, CreateSchema: schema(true), SettingsSchema: schema(false), ConsoleEndpoint: "qmp", PasteCombo: "ctrl+v"}}}}
++}
+diff --git a/internal/ubuntuvm/engine.go b/internal/ubuntuvm/engine.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1accc8af52c4418e6b70c093d34b4da2440d2534
+--- /dev/null
++++ b/internal/ubuntuvm/engine.go
+@@ -0,0 +1,413 @@
++package ubuntuvm
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"net"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/Nwflower/reims-go/internal/driver"
++	"github.com/Nwflower/reims-go/internal/filelock"
++	"github.com/Nwflower/reims-go/internal/qmp"
++	"github.com/Nwflower/reims-go/pkg/pluginsdk"
++)
++
++type processHost interface {
++	SpawnVMProcessWithRef(context.Context, pluginsdk.VMRef, string, []string, string, []string) (int, error)
++	StopVMProcessByRef(context.Context, pluginsdk.VMRef) error
++}
++
++type engine struct {
++	mu   sync.Mutex
++	root string
++	host processHost
++	exe  string
++	// Tests using an in-memory QMP transport can lift the OS address limit.
++	socketLimit int
++	// injected only by tests; the production runner always invokes QEMU.
++	image func(context.Context, Config, string) error
++	query func(context.Context, string, string) (json.RawMessage, error)
++}
++
++func newEngine(root string, host processHost, exe string) *engine {
++	return &engine{root: root, host: host, exe: exe, socketLimit: 107, image: createImage, query: queryQMP}
++}
++
++func readConfig(dir string) (Config, error) {
++	var c Config
++	raw, err := os.ReadFile(filepath.Join(dir, "ubuntu.json"))
++	if err == nil {
++		err = json.Unmarshal(raw, &c)
++	}
++	return c, err
++}
++
++func createImage(ctx context.Context, c Config, dir string) error {
++	cmd := exec.CommandContext(ctx, c.ImageTool, "create", "-f", "qcow2", filepath.Join(dir, "system.qcow2"), c.DiskSize)
++	cmd.Dir = dir
++	out, err := cmd.CombinedOutput()
++	if err != nil {
++		return fmt.Errorf("qemu-img create: %w: %s", err, out)
++	}
++	return nil
++}
++
++func queryQMP(ctx context.Context, dir, command string) (json.RawMessage, error) {
++	c, err := qmp.Dial(ctx, "unix", filepath.Join(dir, "qmp.sock"))
++	if err != nil {
++		return nil, err
++	}
++	defer c.Close()
++	return c.QueryContext(ctx, command, nil, 5*time.Second)
++}
++
++func (e *engine) dir(name string) (string, error) {
++	if err := validName(name); err != nil {
++		return "", err
++	}
++	dir := filepath.Join(e.root, name)
++	if st, err := os.Lstat(dir); err == nil && st.Mode()&os.ModeSymlink != 0 {
++		return "", errors.New("VM directory must not be a symlink")
++	}
++	return dir, nil
++}
++
++func (e *engine) lock(ctx context.Context) (func(), error) {
++	if err := os.MkdirAll(e.root, 0o700); err != nil {
++		return nil, err
++	}
++	return filelock.Acquire(ctx, filepath.Join(e.root, ".operations.lock"), 50*time.Millisecond)
++}
++
++func running(dir string) (bool, error) {
++	f, err := os.OpenFile(filepath.Join(dir, "run.lock"), os.O_CREATE|os.O_RDWR, 0o600)
++	if err != nil {
++		return false, err
++	}
++	defer f.Close()
++	locked, err := filelock.TryLock(f)
++	if locked {
++		filelock.Unlock(f)
++	}
++	return !locked, err
++}
++
++func (e *engine) show(ctx context.Context, name string) (driver.VMInfo, error) {
++	dir, err := e.dir(name)
++	if err != nil {
++		return driver.VMInfo{}, err
++	}
++	c, err := readConfig(dir)
++	if err != nil {
++		return driver.VMInfo{}, err
++	}
++	if driver.ReadOwnerDriver(dir) != DriverID {
++		return driver.VMInfo{}, errors.New("VM ownership mismatch")
++	}
++	state := "stopped"
++	for _, name := range []string{"system.qcow2", "OVMF_VARS.fd"} {
++		if st, err := os.Stat(filepath.Join(dir, name)); err != nil || !st.Mode().IsRegular() {
++			state = "broken"
++		}
++	}
++	live, err := running(dir)
++	if err != nil {
++		return driver.VMInfo{}, err
++	}
++	if live {
++		state = "starting"
++		raw, qerr := e.query(ctx, dir, "query-status")
++		if qerr == nil {
++			var status struct {
++				Status string `json:"status"`
++			}
++			if json.Unmarshal(raw, &status) == nil {
++				switch status.Status {
++				case "running":
++					state = "running"
++				case "paused", "suspended":
++					state = "paused"
++				case "prelaunch", "inmigrate":
++					state = "starting"
++				case "shutdown":
++					state = "stopping"
++				default:
++					state = "broken"
++				}
++			}
++		}
++	} else if raw, rerr := os.ReadFile(filepath.Join(dir, "exit.json")); rerr == nil {
++		var exit exitRecord
++		if json.Unmarshal(raw, &exit) != nil || exit.Error != "" {
++			state = "broken"
++		}
++	}
++	phase := driver.PhaseNormal
++	if c.ISO != "" {
++		phase = driver.PhaseInstaller
++	}
++	data := map[string]any{}
++	raw, _ := json.Marshal(c)
++	_ = json.Unmarshal(raw, &data)
++	vm := driver.VMInfo{Name: name, DriverID: DriverID, State: state, Directory: dir, CPUs: c.CPUs, Memory: c.Memory, DiskSummary: c.DiskSize, DiskPath: filepath.Join(dir, "system.qcow2"), Network: c.Network, SSHPort: c.SSHPort, Capabilities: append([]string(nil), capabilities...), GuestOS: &driver.GuestOSInfo{Family: "linux", Distro: "Ubuntu", Arch: "x86_64"}, Phase: phase, DriverData: data}
++	if live {
++		var runner struct {
++			PID int `json:"pid"`
++		}
++		if raw, err := os.ReadFile(filepath.Join(dir, "runner.json")); err == nil && json.Unmarshal(raw, &runner) == nil && runner.PID > 0 {
++			vm.PID = &runner.PID
++		}
++	}
++	return vm, nil
++}
++
++func (e *engine) list(ctx context.Context) ([]driver.VMInfo, error) {
++	entries, err := os.ReadDir(e.root)
++	if os.IsNotExist(err) {
++		return []driver.VMInfo{}, nil
++	}
++	if err != nil {
++		return nil, err
++	}
++	var out []driver.VMInfo
++	for _, entry := range entries {
++		if !entry.IsDir() {
++			continue
++		}
++		dir := filepath.Join(e.root, entry.Name())
++		if driver.ReadOwnerDriver(dir) != DriverID {
++			continue
++		}
++		vm, err := e.show(ctx, entry.Name())
++		if err != nil {
++			vm = driver.VMInfo{Name: entry.Name(), DriverID: DriverID, Directory: dir, State: "broken", Capabilities: capabilities}
++		}
++		out = append(out, vm)
++	}
++	return out, nil
++}
++
++func validateCreate(req driver.CreateRequest) (Config, error) {
++	if err := validName(req.Name); err != nil {
++		return Config{}, err
++	}
++	if req.DriverID != "" && req.DriverID != DriverID {
++		return Config{}, errors.New("foreign driver")
++	}
++	if req.Dir != "" {
++		return Config{}, errors.New("Ubuntu instances use the plugin data directory; omit dir")
++	}
++	c, err := decodeOptions(defaults(), req.Options, true)
++	if err == nil {
++		err = c.validate()
++	}
++	return c, err
++}
++
++func (e *engine) create(ctx context.Context, req driver.CreateRequest) error {
++	c, err := validateCreate(req)
++	if err != nil {
++		return err
++	}
++	dir, err := e.dir(req.Name)
++	if err != nil {
++		return err
++	}
++	// QEMU binds a relative socket, but clients dial the absolute path. AF_UNIX
++	// sockaddr_un has 108 bytes including its terminating NUL on Windows.
++	if len(filepath.Join(dir, "qmp.sock")) > e.socketLimit {
++		return errors.New("QMP socket path exceeds 107 bytes; use a shorter data root or VM name")
++	}
++	if err := os.Mkdir(dir, 0o700); err != nil {
++		return err
++	}
++	// Failed creates retain their owned directory for diagnosis; no other VM
++	// is removed automatically and a retry must use a new name or delete it.
++	if err := driver.WriteOwnerDriver(dir, DriverID); err != nil {
++		return err
++	}
++	if err := driver.WriteVMRecord(dir, "ubuntu.json", c); err != nil {
++		return err
++	}
++	in, err := os.Open(c.OVMFVars)
++	if err != nil {
++		return err
++	}
++	defer in.Close()
++	out, err := os.OpenFile(filepath.Join(dir, "OVMF_VARS.fd"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	if err != nil {
++		return err
++	}
++	_, copyErr := io.Copy(out, in)
++	if err := errors.Join(copyErr, out.Close()); err != nil {
++		return err
++	}
++	return e.image(ctx, c, dir)
++}
++
++func (e *engine) set(ctx context.Context, req driver.SetRequest, validateOnly bool) error {
++	vm, err := e.show(ctx, req.Name)
++	if err != nil {
++		return err
++	}
++	live, err := running(vm.Directory)
++	if err != nil {
++		return err
++	}
++	if live {
++		return errors.New("shut down the VM before changing settings")
++	}
++	c, err := readConfig(vm.Directory)
++	if err != nil {
++		return err
++	}
++	c, err = decodeOptions(c, req.Changes, false)
++	if err == nil {
++		err = c.validate()
++	}
++	if err != nil || validateOnly {
++		return err
++	}
++	return driver.WriteVMRecord(vm.Directory, "ubuntu.json", c)
++}
++
++func (e *engine) start(ctx context.Context, name string) error {
++	vm, err := e.show(ctx, name)
++	if err != nil {
++		return err
++	}
++	live, err := running(vm.Directory)
++	if err != nil {
++		return err
++	}
++	if live {
++		return errors.New("VM already running")
++	}
++	for _, name := range []string{"system.qcow2", "OVMF_VARS.fd"} {
++		if st, err := os.Stat(filepath.Join(vm.Directory, name)); err != nil || !st.Mode().IsRegular() {
++			return fmt.Errorf("incomplete VM: %s is missing; delete and create the VM again", name)
++		}
++	}
++	c, err := readConfig(vm.Directory)
++	if err != nil {
++		return err
++	}
++	if err := c.validate(); err != nil {
++		return err
++	}
++	if c.Network && c.SSHPort > 0 {
++		listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", c.SSHPort))
++		if err != nil {
++			return fmt.Errorf("SSH port conflict: %w", err)
++		}
++		_ = listener.Close()
++	}
++	if err := removeIfPresent(filepath.Join(vm.Directory, "exit.json")); err != nil {
++		return err
++	}
++	_, err = e.host.SpawnVMProcessWithRef(ctx, pluginsdk.VMRef{DriverID: DriverID, Name: name}, e.exe, []string{"run", vm.Directory}, vm.Directory, nil)
++	if err != nil {
++		return err
++	}
++	startCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
++	defer cancel()
++	tick := time.NewTicker(50 * time.Millisecond)
++	defer tick.Stop()
++	for {
++		vm, err := e.show(startCtx, name)
++		if err == nil && vm.State == "running" {
++			return nil
++		}
++		if err == nil && vm.State == "broken" {
++			err = errors.New("QEMU failed to start; inspect process.log")
++		}
++		if err != nil || startCtx.Err() != nil {
++			stopErr := e.host.StopVMProcessByRef(context.Background(), pluginsdk.VMRef{DriverID: DriverID, Name: name})
++			return errors.Join(err, startCtx.Err(), stopErr)
++		}
++		select {
++		case <-startCtx.Done():
++		case <-tick.C:
++		}
++	}
++}
++
++func (e *engine) stop(ctx context.Context, name string, force bool) error {
++	vm, err := e.show(ctx, name)
++	if err != nil {
++		return err
++	}
++	live, err := running(vm.Directory)
++	if err != nil || !live {
++		return err
++	}
++	command := "system_powerdown"
++	if force {
++		command = "quit"
++	}
++	_, err = e.query(ctx, vm.Directory, command)
++	if err != nil && !force {
++		return err
++	}
++	if err != nil {
++		if stopErr := e.host.StopVMProcessByRef(ctx, pluginsdk.VMRef{DriverID: DriverID, Name: name}); stopErr != nil {
++			return errors.Join(err, stopErr)
++		}
++	}
++	wait, cancel := context.WithTimeout(ctx, 30*time.Second)
++	defer cancel()
++	tick := time.NewTicker(50 * time.Millisecond)
++	defer tick.Stop()
++	for {
++		live, err = running(vm.Directory)
++		if err != nil || !live {
++			return err
++		}
++		select {
++		case <-wait.Done():
++			return fmt.Errorf("shutdown timed out; VM is still running: %w", wait.Err())
++		case <-tick.C:
++		}
++	}
++}
++
++func (e *engine) delete(ctx context.Context, name string, keep bool) error {
++	dir, err := e.dir(name)
++	if err != nil {
++		return err
++	}
++	if _, err := os.Stat(dir); os.IsNotExist(err) {
++		return nil
++	}
++	if driver.ReadOwnerDriver(dir) != DriverID {
++		return errors.New("refusing deletion of foreign VM")
++	}
++	live, err := running(dir)
++	if err != nil {
++		return err
++	}
++	if live {
++		return errors.New("shut down the VM before deleting")
++	}
++	if keep {
++		return removeIfPresent(filepath.Join(dir, driver.OwnerMarkerFile))
++	}
++	// dir is resolved from the validated single-segment name under e.root.
++	absRoot, err := filepath.Abs(e.root)
++	if err != nil {
++		return err
++	}
++	absDir, err := filepath.Abs(dir)
++	if err != nil || !strings.EqualFold(filepath.Dir(absDir), absRoot) {
++		return errors.New("VM directory escapes instance root")
++	}
++	return os.RemoveAll(absDir)
++}
+diff --git a/internal/ubuntuvm/engine_test.go b/internal/ubuntuvm/engine_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..515322cb679f28d1ae6363005fdcb68645928108
+--- /dev/null
++++ b/internal/ubuntuvm/engine_test.go
+@@ -0,0 +1,329 @@
++package ubuntuvm
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"net"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/Nwflower/reims-go/internal/driver"
++	"github.com/Nwflower/reims-go/internal/filelock"
++	"github.com/Nwflower/reims-go/internal/plugin"
++	"github.com/Nwflower/reims-go/internal/testutil/socketdir"
++	"github.com/Nwflower/reims-go/pkg/drivertest"
++	"github.com/Nwflower/reims-go/pkg/pluginsdk"
++)
++
++type testHost struct {
++	t      *testing.T
++	locks  map[string]*os.File
++	spawns int
++	fail   bool
++}
++
++func (h *testHost) SpawnVMProcessWithRef(_ context.Context, ref pluginsdk.VMRef, _ string, args []string, _ string, _ []string) (int, error) {
++	h.spawns++
++	if ref.DriverID != DriverID {
++		return 0, errors.New("foreign ref")
++	}
++	dir := args[1]
++	f, err := os.OpenFile(filepath.Join(dir, "run.lock"), os.O_CREATE|os.O_RDWR, 0o600)
++	if err != nil {
++		return 0, err
++	}
++	ok, err := filelock.TryLock(f)
++	if !ok || err != nil {
++		f.Close()
++		return 0, errors.New("already locked")
++	}
++	h.locks[ref.Name] = f
++	return os.Getpid(), nil
++}
++
++func (h *testHost) StopVMProcessByRef(_ context.Context, ref pluginsdk.VMRef) error {
++	if f := h.locks[ref.Name]; f != nil {
++		filelock.Unlock(f)
++		f.Close()
++		delete(h.locks, ref.Name)
++	}
++	return nil
++}
++
++func testEngine(t *testing.T) (*engine, *testHost, map[string]any) {
++	t.Helper()
++	root := socketdir.New(t)
++	file := filepath.Join(root, "local fixture")
++	if err := os.WriteFile(file, []byte("firmware fixture"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	h := &testHost{t: t, locks: map[string]*os.File{}}
++	e := newEngine(filepath.Join(root, "vms"), h, file)
++	e.socketLimit = 4096 // All QMP operations below use the in-memory transport.
++	if err := os.MkdirAll(e.root, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	e.image = func(_ context.Context, _ Config, dir string) error {
++		return os.WriteFile(filepath.Join(dir, "system.qcow2"), []byte("test disk"), 0o600)
++	}
++	e.query = func(ctx context.Context, dir, command string) (json.RawMessage, error) {
++		if h.fail {
++			return nil, errors.New("QMP connection refused")
++		}
++		switch command {
++		case "query-status":
++			return json.RawMessage(`{"status":"running"}`), nil
++		case "system_powerdown", "quit":
++			return json.RawMessage(`{}`), h.StopVMProcessByRef(ctx, pluginsdk.VMRef{DriverID: DriverID, Name: filepath.Base(dir)})
++		}
++		return nil, errors.New("unexpected QMP command")
++	}
++	t.Cleanup(func() {
++		for name := range h.locks {
++			_ = h.StopVMProcessByRef(context.Background(), pluginsdk.VMRef{Name: name})
++		}
++	})
++	opts := map[string]any{"qemu_path": file, "qemu_img_path": file, "ovmf_code": file, "ovmf_vars": file, "accelerator": "tcg", "display": "none"}
++	return e, h, opts
++}
++
++type suite struct {
++	e    *engine
++	id   string
++	opts map[string]any
++}
++
++func (s suite) ID() string             { return s.id }
++func (s suite) Capabilities() []string { return capabilities }
++func convert[T any](value any) T {
++	raw, _ := json.Marshal(value)
++	var out T
++	_ = json.Unmarshal(raw, &out)
++	return out
++}
++func (s suite) List(ctx context.Context) ([]drivertest.VMInfo, error) {
++	v, err := s.e.list(ctx)
++	return convert[[]drivertest.VMInfo](v), err
++}
++func (s suite) Show(ctx context.Context, name string) (drivertest.VMInfo, error) {
++	v, err := s.e.show(ctx, name)
++	v.DriverID = s.id
++	return convert[drivertest.VMInfo](v), err
++}
++func (s suite) ValidateCreate(_ context.Context, req drivertest.CreateRequest) []drivertest.ValidationIssue {
++	_, err := validateCreate(driver.CreateRequest{Name: req.Name, Options: s.opts})
++	if err != nil {
++		return []drivertest.ValidationIssue{{Field: "options", Message: err.Error()}}
++	}
++	return nil
++}
++func (s suite) Create(ctx context.Context, req drivertest.CreateRequest) error {
++	return s.e.create(ctx, driver.CreateRequest{Name: req.Name, Options: s.opts})
++}
++func (s suite) Start(ctx context.Context, name string) error { return s.e.start(ctx, name) }
++func (s suite) Stop(ctx context.Context, name string, force bool) error {
++	return s.e.stop(ctx, name, force)
++}
++func (s suite) Delete(ctx context.Context, name string, keep bool) error {
++	return s.e.delete(ctx, name, keep)
++}
++func (s suite) Phase(ctx context.Context, name string) (string, error) {
++	vm, err := s.e.show(ctx, name)
++	return vm.Phase, err
++}
++func (s suite) ReadLogs(ctx context.Context, name string, serial bool) (string, error) {
++	out, err := s.e.dispatch(ctx, "logs", json.RawMessage(fmtRequest(name, serial)))
++	if err != nil {
++		return "", err
++	}
++	return out.(map[string]any)["content"].(string), nil
++}
++func fmtRequest(name string, serial bool) []byte {
++	b, _ := json.Marshal(map[string]any{"name": name, "serial": serial})
++	return b
++}
++
++func TestUbuntuContract(t *testing.T) {
++	e, _, opts := testEngine(t)
++	drivertest.Run(t, drivertest.Config{Driver: suite{e, DriverID, opts}, Settle: time.Second})
++}
++
++func TestLifecycleSettingsFailuresAndIsolation(t *testing.T) {
++	e, h, opts := testEngine(t)
++	ctx := context.Background()
++	if err := e.create(ctx, driver.CreateRequest{Name: "ubuntu", Options: opts}); err != nil {
++		t.Fatal(err)
++	}
++	peer := filepath.Join(t.TempDir(), "ubuntu")
++	if err := driver.WriteOwnerDriver(peer, driver.BuiltinReimsMacOSDriverID); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(filepath.Join(peer, "vm.toml"), []byte("macOS unchanged"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := e.start(ctx, "ubuntu"); err != nil {
++		t.Fatal(err)
++	}
++	if err := e.start(ctx, "ubuntu"); err == nil || h.spawns != 1 {
++		t.Fatal("duplicate start spawned again")
++	}
++	if err := e.set(ctx, driver.SetRequest{Name: "ubuntu", Changes: map[string]any{"cpus": 4}}, false); err == nil {
++		t.Fatal("changed running VM")
++	}
++	if err := e.delete(ctx, "ubuntu", false); err == nil {
++		t.Fatal("deleted running VM")
++	}
++	// A new engine represents a Sidecar restart and recovers via lock/QMP.
++	recovered := newEngine(e.root, h, e.exe)
++	recovered.query = e.query
++	if vm, err := recovered.show(ctx, "ubuntu"); err != nil || vm.State != "running" {
++		t.Fatalf("recover %+v %v", vm, err)
++	}
++	if err := recovered.stop(ctx, "ubuntu", false); err != nil {
++		t.Fatal(err)
++	}
++	if err := e.set(ctx, driver.SetRequest{Name: "ubuntu", Changes: map[string]any{"cpus": 4, "memory": "8G", "iso": "", "network": false, "ssh_port": 0}}, false); err != nil {
++		t.Fatal(err)
++	}
++	if vm, err := e.show(ctx, "ubuntu"); err != nil || vm.CPUs != 4 || vm.Memory != "8G" || vm.Network {
++		t.Fatalf("settings %+v %v", vm, err)
++	}
++	if err := e.start(ctx, "ubuntu"); err != nil {
++		t.Fatal(err)
++	}
++	h.fail = true
++	if err := e.stop(ctx, "ubuntu", true); err != nil {
++		t.Fatal(err)
++	}
++	if err := driver.WriteVMRecord(filepath.Join(e.root, "ubuntu"), "exit.json", exitRecord{Error: "QEMU crashed"}); err != nil {
++		t.Fatal(err)
++	}
++	if vm, _ := e.show(ctx, "ubuntu"); vm.State != "broken" {
++		t.Fatal("abnormal exit lost")
++	}
++	if err := e.delete(ctx, "ubuntu", false); err != nil {
++		t.Fatal(err)
++	}
++	if raw, err := os.ReadFile(filepath.Join(peer, "vm.toml")); err != nil || string(raw) != "macOS unchanged" {
++		t.Fatal("peer changed")
++	}
++}
++
++func TestValidationPortConflictAndKeepFiles(t *testing.T) {
++	e, h, opts := testEngine(t)
++	ctx := context.Background()
++	for _, name := range []string{"../escape", "CON", "com1", "", "a/b"} {
++		if err := e.create(ctx, driver.CreateRequest{Name: name, Options: opts}); err == nil {
++			t.Errorf("accepted %s", name)
++		}
++	}
++	for _, changes := range []map[string]any{{"cpus": 0}, {"cpus": 1.5}, {"memory": "-1G"}, {"ssh_port": -1}, {"display": "vnc"}, {"iso": "missing.iso"}, {"anything": true}} {
++		if c, err := decodeOptions(defaults(), changes, true); err == nil && c.validate() == nil {
++			t.Errorf("accepted %+v", changes)
++		}
++	}
++	l, err := net.Listen("tcp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer l.Close()
++	opts["ssh_port"] = l.Addr().(*net.TCPAddr).Port
++	if err := e.create(ctx, driver.CreateRequest{Name: "port", Options: opts}); err != nil {
++		t.Fatal(err)
++	}
++	if err := e.start(ctx, "port"); err == nil || !strings.Contains(err.Error(), "port conflict") || h.spawns != 0 {
++		t.Fatalf("port conflict: %v", err)
++	}
++	if err := e.delete(ctx, "port", true); err != nil {
++		t.Fatal(err)
++	}
++	if vms, err := e.list(ctx); err != nil || len(vms) != 0 {
++		t.Fatalf("keep-files list %+v %v", vms, err)
++	}
++	if _, err := os.Stat(filepath.Join(e.root, "port", "system.qcow2")); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestManifestAndQEMUArguments(t *testing.T) {
++	m := Manifest()
++	if err := plugin.ValidateManifest(m, "dev", false); err != nil {
++		t.Fatalf("manifest: %v", err)
++	}
++	if m.InferTier(false) != plugin.TierL3 || m.Contributes.GuestDrivers[0].ID != DriverID {
++		t.Fatal("wrong declaration")
++	}
++	for _, permission := range []string{"driver:vm", "process:spawn", "vm:control"} {
++		found := false
++		for _, p := range m.Permissions {
++			if p == permission {
++				found = true
++			}
++		}
++		if !found {
++			t.Errorf("manifest lacks %s", permission)
++		}
++	}
++	c := defaults()
++	c.Network = true
++	c.SSHPort = 2222
++	c.ISO = `D:/a,b/Ubuntu ISO.iso`
++	c.OVMFCode = `D:/firmware/CODE.fd`
++	args := Arguments(c, `D:/data/ubuntu`)
++	all := strings.Join(args, " ")
++	for _, part := range []string{"virtio-blk-pci", "virtio-net-pci", "hostfwd=tcp:127.0.0.1:2222-:22", "unix:qmp.sock", "pflash0=code,pflash1=vars", "virtio-vga"} {
++		if !strings.Contains(all, part) {
++			t.Errorf("missing %s", part)
++		}
++	}
++	for i, arg := range args {
++		if arg == "-blockdev" {
++			var node map[string]any
++			if err := json.Unmarshal([]byte(args[i+1]), &node); err != nil {
++				t.Fatal(err)
++			}
++		}
++	}
++	c.Network = false
++	c.ISO = ""
++	all = strings.Join(Arguments(c, "vm"), " ")
++	if strings.Contains(all, "hostfwd") || strings.Contains(all, "ide-cd") || !strings.Contains(all, "-nic none") {
++		t.Fatal(all)
++	}
++}
++
++func TestIncompleteCreateAndFailedStartCleanup(t *testing.T) {
++	e, h, opts := testEngine(t)
++	ctx := context.Background()
++	e.image = func(context.Context, Config, string) error { return errors.New("image tool failed") }
++	if err := e.create(ctx, driver.CreateRequest{Name: "incomplete", Options: opts}); err == nil {
++		t.Fatal("image failure lost")
++	}
++	if vm, err := e.show(ctx, "incomplete"); err != nil || vm.State != "broken" {
++		t.Fatalf("incomplete VM: %+v %v", vm, err)
++	}
++	if err := e.start(ctx, "incomplete"); err == nil || h.spawns != 0 {
++		t.Fatalf("incomplete VM spawned: %v", err)
++	}
++	if err := os.WriteFile(filepath.Join(e.root, "incomplete", "system.qcow2"), []byte("disk"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	h.fail = true
++	startCtx, cancel := context.WithCancel(ctx)
++	cancel()
++	if err := e.start(startCtx, "incomplete"); err == nil || len(h.locks) != 0 {
++		t.Fatalf("cancelled start left process running: %v", err)
++	}
++	if err := e.delete(ctx, "incomplete", false); err != nil {
++		t.Fatal(err)
++	}
++	e.root = filepath.Join(e.root, strings.Repeat("x", 110))
++	e.socketLimit = 107
++	if err := e.create(ctx, driver.CreateRequest{Name: "long", Options: opts}); err == nil || !strings.Contains(err.Error(), "QMP socket path") {
++		t.Fatalf("long path accepted: %v", err)
++	}
++}
+diff --git a/internal/ubuntuvm/qemu.go b/internal/ubuntuvm/qemu.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe9f61a5b551d76c2ada3f627c0455383722c5a6
+--- /dev/null
++++ b/internal/ubuntuvm/qemu.go
+@@ -0,0 +1,114 @@
++package ubuntuvm
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strconv"
++	"time"
++
++	"github.com/Nwflower/reims-go/internal/driver"
++	"github.com/Nwflower/reims-go/internal/filelock"
++)
++
++func jsonArg(value any) string {
++	b, _ := json.Marshal(value) // only fixed keys and scalar values are passed
++	return string(b)
++}
++
++// Arguments uses JSON block nodes so commas and spaces in user paths cannot
++// become QEMU options. The writable firmware copy belongs to this instance.
++func Arguments(c Config, dir string) []string {
++	args := []string{"-name", filepath.Base(dir), "-machine", "q35,pflash0=code,pflash1=vars", "-accel", c.Accelerator, "-smp", strconv.Itoa(c.CPUs), "-m", c.Memory,
++		"-qmp", "unix:qmp.sock,server=on,wait=off", "-display", c.Display, "-device", "virtio-vga", "-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet",
++		"-serial", "file:serial.log", "-D", "qemu.log", "-boot", "menu=on"}
++	addDisk := func(id, path, format string, ro bool) {
++		args = append(args, "-blockdev", jsonArg(map[string]any{"driver": "file", "node-name": id + "-file", "filename": path, "read-only": ro}),
++			"-blockdev", jsonArg(map[string]any{"driver": format, "node-name": id, "file": id + "-file", "read-only": ro}))
++	}
++	addDisk("code", c.OVMFCode, "raw", true)
++	addDisk("vars", filepath.Join(dir, "OVMF_VARS.fd"), "raw", false)
++	addDisk("system", filepath.Join(dir, "system.qcow2"), "qcow2", false)
++	args = append(args, "-device", "virtio-blk-pci,drive=system")
++	if c.ISO != "" {
++		addDisk("install", c.ISO, "raw", true)
++		args = append(args, "-device", "ide-cd,drive=install,bootindex=1")
++	}
++	if c.Network {
++		netdev := "user,id=nat"
++		if c.SSHPort != 0 {
++			netdev += fmt.Sprintf(",hostfwd=tcp:127.0.0.1:%d-:22", c.SSHPort)
++		}
++		args = append(args, "-netdev", netdev, "-device", "virtio-net-pci,netdev=nat")
++	} else {
++		args = append(args, "-nic", "none")
++	}
++	return args
++}
++
++type exitRecord struct {
++	Error string `json:"error,omitempty"`
++}
++
++// RunVM is the host-spawned runner mode. Its OS lock outlives the Sidecar and
++// GUI, and QEMU remains a child in the host's per-instance process job.
++func RunVM(ctx context.Context, dir string) error {
++	dir, err := filepath.Abs(dir)
++	if err != nil {
++		return err
++	}
++	f, err := os.OpenFile(filepath.Join(dir, "run.lock"), os.O_CREATE|os.O_RDWR, 0o600)
++	if err != nil {
++		return err
++	}
++	defer f.Close()
++	ok, err := filelock.TryLock(f)
++	if err != nil || !ok {
++		return fmt.Errorf("VM instance already locked: %v", err)
++	}
++	defer filelock.Unlock(f)
++	if err := driver.WriteVMRecord(dir, "runner.json", map[string]int{"pid": os.Getpid()}); err != nil {
++		return err
++	}
++	if err := driver.WriteVMRecord(dir, "exit.json", exitRecord{Error: "runner exited without a clean QEMU result"}); err != nil {
++		return err
++	}
++	c, err := readConfig(dir)
++	if err != nil {
++		return err
++	}
++	if err := c.validate(); err != nil {
++		return err
++	}
++	if err := removeIfPresent(filepath.Join(dir, "qmp.sock")); err != nil {
++		return err
++	}
++	log, err := os.OpenFile(filepath.Join(dir, "process.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
++	if err != nil {
++		return err
++	}
++	defer log.Close()
++	cmd := exec.CommandContext(ctx, c.QEMU, Arguments(c, dir)...)
++	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, log, log
++	_, _ = fmt.Fprintf(log, "\nQEMU start %s\n", time.Now().UTC().Format(time.RFC3339))
++	err = cmd.Run()
++	record := exitRecord{}
++	if err != nil {
++		record.Error = err.Error()
++		_, _ = fmt.Fprintln(log, "QEMU exit:", err)
++	}
++	writeErr := driver.WriteVMRecord(dir, "exit.json", record)
++	return errors.Join(err, writeErr)
++}
++
++func removeIfPresent(path string) error {
++	err := os.Remove(path)
++	if os.IsNotExist(err) {
++		return nil
++	}
++	return err
++}
+diff --git a/internal/ubuntuvm/qemu_test.go b/internal/ubuntuvm/qemu_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d51683527e005013b850b9d0f6aa00d21067e43f
+--- /dev/null
++++ b/internal/ubuntuvm/qemu_test.go
+@@ -0,0 +1,62 @@
++package ubuntuvm
++
++import (
++	"encoding/json"
++	"path/filepath"
++	"reflect"
++	"testing"
++)
++
++func TestArgumentsMachineAndDevices(t *testing.T) {
++	c := defaults()
++	c.OVMFCode = `D:/firmware,a/OVMF CODE.fd`
++	c.ISO = `D:/images,a/Ubuntu ISO.iso`
++	c.SSHPort = 2222
++	dir := `D:/data,a/ubuntu`
++	values := map[string][]string{}
++	args := Arguments(c, dir)
++	for i := 0; i < len(args); i += 2 {
++		if i+1 == len(args) {
++			t.Fatalf("option without value: %q", args[i])
++		}
++		values[args[i]] = append(values[args[i]], args[i+1])
++	}
++	for option, want := range map[string][]string{
++		"-machine": {"q35,pflash0=code,pflash1=vars"},
++		"-accel":   {"whpx"},
++		"-qmp":     {"unix:qmp.sock,server=on,wait=off"},
++		"-netdev":  {"user,id=nat,hostfwd=tcp:127.0.0.1:2222-:22"},
++		"-device":  {"virtio-vga", "qemu-xhci", "usb-kbd", "usb-tablet", "virtio-blk-pci,drive=system", "ide-cd,drive=install,bootindex=1", "virtio-net-pci,netdev=nat"},
++	} {
++		if !reflect.DeepEqual(values[option], want) {
++			t.Errorf("%s = %q, want %q", option, values[option], want)
++		}
++	}
++	nodes := map[string]map[string]any{}
++	for _, value := range values["-blockdev"] {
++		var node map[string]any
++		if err := json.Unmarshal([]byte(value), &node); err != nil {
++			t.Fatal(err)
++		}
++		id := node["node-name"].(string)
++		if nodes[id] != nil {
++			t.Fatalf("duplicate block node %q", id)
++		}
++		nodes[id] = node
++	}
++	for id, disk := range map[string]struct {
++		path, format string
++		readOnly     bool
++	}{
++		"code":    {c.OVMFCode, "raw", true},
++		"vars":    {filepath.Join(dir, "OVMF_VARS.fd"), "raw", false},
++		"system":  {filepath.Join(dir, "system.qcow2"), "qcow2", false},
++		"install": {c.ISO, "raw", true},
++	} {
++		wantFile := map[string]any{"driver": "file", "node-name": id + "-file", "filename": disk.path, "read-only": disk.readOnly}
++		wantFormat := map[string]any{"driver": disk.format, "node-name": id, "file": id + "-file", "read-only": disk.readOnly}
++		if !reflect.DeepEqual(nodes[id+"-file"], wantFile) || !reflect.DeepEqual(nodes[id], wantFormat) {
++			t.Errorf("%s block graph = %#v / %#v", id, nodes[id+"-file"], nodes[id])
++		}
++	}
++}
+diff --git a/internal/ubuntuvm/server.go b/internal/ubuntuvm/server.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..31555e64ceffaeaee0910e4ee15a3419f83e84a3
+--- /dev/null
++++ b/internal/ubuntuvm/server.go
+@@ -0,0 +1,145 @@
++package ubuntuvm
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++
++	"github.com/Nwflower/reims-go/internal/driver"
++	"github.com/Nwflower/reims-go/pkg/pluginsdk"
++)
++
++// Serve connects the installable plugin to the public L3 SDK.
++func Serve(ctx context.Context, srv *pluginsdk.Server, exe string) error {
++	e := newEngine("", srv, exe)
++	return serveEngine(ctx, srv, e)
++}
++
++func serveEngine(ctx context.Context, srv *pluginsdk.Server, e *engine) error {
++	for _, method := range []string{"list", "show", "validateCreate", "create", "validateSet", "set", "start", "stop", "delete", "logs", "phase"} {
++		srv.Handle("driver/"+method, func(ctx context.Context, raw json.RawMessage) (any, error) {
++			e.mu.Lock()
++			defer e.mu.Unlock()
++			init := srv.InitInfo()
++			if init.DataDir == "" || !init.HasFeature("host.vm.spawn.ref") {
++				return nil, errors.New("host must provide a data directory and host.vm.spawn.ref")
++			}
++			e.root = filepath.Join(init.DataDir, "vms")
++			unlock, err := e.lock(ctx)
++			if err != nil {
++				return nil, err
++			}
++			defer unlock()
++			return e.dispatch(ctx, method, raw)
++		})
++	}
++	srv.SetCapability("guestDrivers", []string{DriverID})
++	return srv.Serve(ctx)
++}
++
++func issues(err error) any {
++	var out []driver.ValidationIssue
++	if err != nil {
++		out = append(out, driver.ValidationIssue{Field: "options", Message: err.Error()})
++	}
++	return map[string]any{"issues": out}
++}
++
++func (e *engine) dispatch(ctx context.Context, method string, raw json.RawMessage) (any, error) {
++	var req struct {
++		Name   string           `json:"name"`
++		Ref    *pluginsdk.VMRef `json:"ref"`
++		Force  bool             `json:"force"`
++		Keep   bool             `json:"keep_files"`
++		Serial bool             `json:"serial"`
++	}
++	if len(raw) > 0 && string(raw) != "null" {
++		if err := json.Unmarshal(raw, &req); err != nil {
++			return nil, err
++		}
++	}
++	if req.Ref != nil && (req.Ref.DriverID != DriverID || req.Ref.Name != req.Name) {
++		return nil, errors.New("VM reference mismatch")
++	}
++	switch method {
++	case "list":
++		vms, err := e.list(ctx)
++		return map[string]any{"vms": vms}, err
++	case "show":
++		return e.show(ctx, req.Name)
++	case "phase":
++		vm, err := e.show(ctx, req.Name)
++		return map[string]any{"phase": vm.Phase}, err
++	case "create", "validateCreate":
++		var create driver.CreateRequest
++		if err := json.Unmarshal(raw, &create); err != nil {
++			return nil, err
++		}
++		if method == "validateCreate" {
++			_, err := validateCreate(create)
++			return issues(err), nil
++		}
++		if err := e.create(ctx, create); err != nil {
++			return nil, err
++		}
++		dir, err := e.dir(create.Name)
++		return map[string]any{"directory": dir}, err
++	case "set", "validateSet":
++		var set driver.SetRequest
++		if err := json.Unmarshal(raw, &set); err != nil {
++			return nil, err
++		}
++		err := e.set(ctx, set, method == "validateSet")
++		if method == "validateSet" {
++			return issues(err), nil
++		}
++		return map[string]any{}, err
++	case "start":
++		return map[string]any{}, e.start(ctx, req.Name)
++	case "stop":
++		return map[string]any{}, e.stop(ctx, req.Name, req.Force)
++	case "delete":
++		return map[string]any{}, e.delete(ctx, req.Name, req.Keep)
++	case "logs":
++		vm, err := e.show(ctx, req.Name)
++		if err != nil {
++			return nil, err
++		}
++		files := []string{"process.log", "qemu.log"}
++		if req.Serial {
++			files = []string{"serial.log"}
++		}
++		var text string
++		for _, name := range files {
++			part, err := readTail(filepath.Join(vm.Directory, name))
++			if err != nil {
++				return nil, err
++			}
++			text += fmt.Sprintf("[%s]\n%s\n", name, part)
++		}
++		return map[string]any{"content": text}, nil
++	}
++	return nil, errors.New("unsupported driver method")
++}
++
++func readTail(path string) (string, error) {
++	f, err := os.Open(path)
++	if os.IsNotExist(err) {
++		return "", nil
++	}
++	if err != nil {
++		return "", err
++	}
++	defer f.Close()
++	st, err := f.Stat()
++	if err != nil {
++		return "", err
++	}
++	size := min(st.Size(), 256<<10)
++	b := make([]byte, size)
++	_, err = f.ReadAt(b, st.Size()-size)
++	return string(b), err
++}
+diff --git a/internal/ubuntuvm/server_test.go b/internal/ubuntuvm/server_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..a8dd6cd7ff9ea8994ddc0b18dd6c8045b88c7c9f
+--- /dev/null
++++ b/internal/ubuntuvm/server_test.go
+@@ -0,0 +1,107 @@
++package ubuntuvm
++
++import (
++	"bufio"
++	"context"
++	"encoding/json"
++	"fmt"
++	"io"
++	"strconv"
++	"strings"
++	"testing"
++
++	"github.com/Nwflower/reims-go/internal/testutil/socketdir"
++	"github.com/Nwflower/reims-go/pkg/pluginsdk"
++)
++
++// Exercise the actual SDK framing and registered methods, including feature
++// negotiation. QEMU and the host process job remain deterministic test doubles.
++func TestSidecarHandshakeAndLifecycleRPC(t *testing.T) {
++	e, _, opts := testEngine(t)
++	inR, inW := io.Pipe()
++	outR, outW := io.Pipe()
++	srv := pluginsdk.NewWithIO(inR, outW)
++	done := make(chan error, 1)
++	go func() { done <- serveEngine(context.Background(), srv, e) }()
++	t.Cleanup(func() {
++		_ = inW.Close()
++		if err := <-done; err != nil {
++			t.Error(err)
++		}
++		_ = outR.Close()
++		_ = outW.Close()
++	})
++	reader := bufio.NewReader(outR)
++	id := 0
++	call := func(method string, params any, wantError bool) json.RawMessage {
++		t.Helper()
++		id++
++		raw, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, err := fmt.Fprintf(inW, "Content-Length: %d\r\n\r\n%s", len(raw), raw); err != nil {
++			t.Fatal(err)
++		}
++		line, err := reader.ReadString('\n')
++		if err != nil {
++			t.Fatal(err)
++		}
++		size, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:")))
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, err := reader.ReadString('\n'); err != nil {
++			t.Fatal(err)
++		}
++		raw = make([]byte, size)
++		if _, err := io.ReadFull(reader, raw); err != nil {
++			t.Fatal(err)
++		}
++		var response struct {
++			ID     int             `json:"id"`
++			Result json.RawMessage `json:"result"`
++			Error  json.RawMessage `json:"error"`
++		}
++		if err := json.Unmarshal(raw, &response); err != nil {
++			t.Fatal(err)
++		}
++		if response.ID != id || (len(response.Error) > 0) != wantError {
++			t.Fatalf("%s: %s", method, raw)
++		}
++		return response.Result
++	}
++	root := socketdir.New(t)
++	init := map[string]any{"pluginId": PluginID, "pluginApi": pluginsdk.PluginAPIVersion, "dataDir": root}
++	result := call("plugin/initialize", init, false)
++	if !strings.Contains(string(result), DriverID) {
++		t.Fatalf("handshake lacks driver: %s", result)
++	}
++	call("driver/list", nil, true) // Never spawn through a host without ref support.
++	init["features"] = []string{"host.vm.spawn.ref"}
++	call("plugin/initialize", init, false)
++	call("driver/list", nil, false)
++	create := map[string]any{"driver_id": DriverID, "name": "ubuntu", "options": opts}
++	call("driver/validateCreate", create, false)
++	call("driver/create", create, false)
++	ref := map[string]any{"name": "ubuntu", "ref": pluginsdk.VMRef{DriverID: DriverID, Name: "ubuntu"}}
++	call("driver/show", ref, false)
++	call("driver/phase", ref, false)
++	call("driver/logs", ref, false)
++	set := map[string]any{"name": "ubuntu", "changes": map[string]any{"cpus": 4}}
++	call("driver/validateSet", set, false)
++	call("driver/set", set, false)
++	for i := 0; i < 2; i++ { // restart uses the same stop/start lifecycle.
++		call("driver/start", ref, false)
++		call("driver/stop", ref, false)
++	}
++	call("driver/start", ref, false)
++	ref["force"] = true
++	call("driver/stop", ref, false)
++	call("driver/delete", ref, false)
++	if got := string(call("driver/list", nil, false)); !strings.Contains(got, `"vms":null`) && !strings.Contains(got, `"vms":[]`) {
++		t.Fatal(got)
++	}
++	ref["ref"] = pluginsdk.VMRef{DriverID: "builtin.driver.reims-macos", Name: "ubuntu"}
++	call("driver/show", ref, true)
++}
+diff --git a/locales/en-US/native.json b/locales/en-US/native.json
+index f1fede3bf03f65af10a7fb6d09a23c519a4dd48d..83d6ff0a7eb3f4a1962eb52d59191287bd4095f9 100644
+--- a/locales/en-US/native.json
++++ b/locales/en-US/native.json
+@@ -974,6 +974,10 @@
+   "cli.usage.cmd_rt_use": "  runtime use <commit>       Activate an installed runtime version",
+   "cli.usage.cmd_rt_remove": "  runtime remove <commit>    Remove an inactive installed runtime version",
+   "cli.usage.cmd_vm_list": "  vm list                    List virtual machines",
++  "cli.usage.cmd_vm_show": "  vm show [--driver id] <name> Show virtual machine details",
++  "cli.usage.cmd_vm_restart": "  vm restart [--driver id] <name> Shut down and start a virtual machine",
++  "cli.usage.cmd_vm_delete": "  vm delete [--driver id] <name> Delete a stopped virtual machine",
++  "cli.usage.cmd_vm_option": "  vm create|set --driver id --option key=JSON <name> Set an external driver's options",
+   "cli.usage.cmd_vm_create": "  vm create [options] <name> Create a macOS VM (custom dir, CPUs, RAM, disk size, GPU)",
+   "cli.usage.cmd_vm_set": "  vm set [options] <name>    Update VM settings (applies on next start)",
+   "cli.usage.cmd_vm_resize": "  vm resize <name> <size>    Expand stopped VM disk (e.g. 256G or +64G)",
+diff --git a/locales/zh-CN/native.json b/locales/zh-CN/native.json
+index 9db6a6e02dd0916d725a49374537832c6e468767..9ec01e8c11c501769dfaf4708bc76d914bc198bb 100644
+--- a/locales/zh-CN/native.json
++++ b/locales/zh-CN/native.json
+@@ -974,6 +974,10 @@
+   "cli.usage.cmd_rt_use": "  runtime use <commit>       切换当前激活运行时",
+   "cli.usage.cmd_rt_remove": "  runtime remove <commit>    删除未激活的旧运行时",
+   "cli.usage.cmd_vm_list": "  vm list                    列出已创建的虚拟机",
++  "cli.usage.cmd_vm_show": "  vm show [--driver id] <name> 查看虚拟机详情",
++  "cli.usage.cmd_vm_restart": "  vm restart [--driver id] <name> 正常关机并重新启动虚拟机",
++  "cli.usage.cmd_vm_delete": "  vm delete [--driver id] <name> 删除已停止的虚拟机",
++  "cli.usage.cmd_vm_option": "  vm create|set --driver id --option key=JSON <name> 设置外部驱动选项",
+   "cli.usage.cmd_vm_create": "  vm create [options] <name> 创建 macOS 虚拟机（可指定目录/核数/内存/硬盘/显卡）",
+   "cli.usage.cmd_vm_set": "  vm set [options] <name>    修改虚拟机配置（下次启动生效）",
+   "cli.usage.cmd_vm_resize": "  vm resize <name> <大小>    停机扩容虚拟磁盘（如 256G 或 +64G）",
+diff --git a/scripts/ubuntu-driver/build.mjs b/scripts/ubuntu-driver/build.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1016fce10cf2940fc27ddfaf5ddde59d825199d
+--- /dev/null
++++ b/scripts/ubuntu-driver/build.mjs
+@@ -0,0 +1,24 @@
++import { execFileSync } from 'node:child_process'
++import { mkdirSync, writeFileSync } from 'node:fs'
++import path from 'node:path'
++import { REPO_ROOT, resolveStorageRoot, runsPath } from '../debug/paths.mjs'
++import { createTemporaryFiles } from '../debug/temporary-files.mjs'
++
++if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('The development fixture targets Windows x86-64')
++const output = runsPath(resolveStorageRoot(), 'ubuntu-driver')
++mkdirSync(output, { recursive: true })
++const exe = path.join(output, 'ubuntu-driver.exe')
++const files = createTemporaryFiles(resolveStorageRoot())
++const scratch = files.create('ubuntu-build', process.pid)
++try {
++  execFileSync('go', ['build', '-buildvcs=false', '-o', exe, './scripts/ubuntu-driver'], {
++    cwd: REPO_ROOT, stdio: 'inherit', env: { ...process.env, TEMP: scratch, TMP: scratch, TMPDIR: scratch, GOTMPDIR: scratch },
++  })
++  files.close(scratch)
++} catch (error) {
++  console.error(`Build evidence kept in ${scratch}`)
++  throw error
++}
++const manifest = execFileSync(exe, ['manifest'], { encoding: 'utf8' })
++writeFileSync(path.join(output, 'plugin.json'), manifest)
++console.log(output)
+diff --git a/scripts/ubuntu-driver/main.go b/scripts/ubuntu-driver/main.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f68e6d5e539d791657196ae46e9b4c7208dd2ae4
+--- /dev/null
++++ b/scripts/ubuntu-driver/main.go
+@@ -0,0 +1,32 @@
++// Command ubuntu-driver is an opt-in L3 development driver and VM runner.
++package main
++
++import (
++	"context"
++	"encoding/json"
++	"fmt"
++	"os"
++
++	"github.com/Nwflower/reims-go/internal/ubuntuvm"
++	"github.com/Nwflower/reims-go/pkg/pluginsdk"
++)
++
++func main() {
++	var err error
++	switch {
++	case len(os.Args) == 2 && os.Args[1] == "manifest":
++		err = json.NewEncoder(os.Stdout).Encode(ubuntuvm.Manifest())
++	case len(os.Args) == 3 && os.Args[1] == "run":
++		err = ubuntuvm.RunVM(context.Background(), os.Args[2])
++	default:
++		var exe string
++		exe, err = os.Executable()
++		if err == nil {
++			err = ubuntuvm.Serve(context.Background(), pluginsdk.New(), exe)
++		}
++	}
++	if err != nil {
++		fmt.Fprintln(os.Stderr, err)
++		os.Exit(1)
++	}
++}
