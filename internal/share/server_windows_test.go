@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"reims-linux/internal/testutil"
 )
 
 type fixture struct {
@@ -20,7 +22,7 @@ type fixture struct {
 
 func start(t *testing.T) fixture {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testutil.TempDir(t)
 	keys := filepath.Join(dir, "private")
 	if err := Pair(keys, "127.0.0.1"); err != nil {
 		t.Fatal(err)
