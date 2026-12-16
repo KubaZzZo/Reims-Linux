@@ -1,0 +1,654 @@
+{
+  "schema": 1,
+  "started_utc": "2026-12-14T01:04:53.769229+00:00",
+  "luid_encoding": "native 8 bytes, boot-local",
+  "errors": [],
+  "dxgi": {
+    "create_status": "0x00000000",
+    "adapters": [
+      {
+        "index": 0,
+        "status": "0x00000000",
+        "luid": "8145010000000000",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "flags": 0
+      },
+      {
+        "index": 1,
+        "status": "0x00000000",
+        "luid": "f84c010000000000",
+        "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "vendor": "0x10de",
+        "device": "0x28e1",
+        "flags": 0
+      },
+      {
+        "index": 2,
+        "status": "0x00000000",
+        "luid": "733c020000000000",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "flags": 0
+      },
+      {
+        "index": 3,
+        "status": "0x00000000",
+        "luid": "853a020000000000",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "flags": 0
+      },
+      {
+        "index": 4,
+        "status": "0x00000000",
+        "luid": "482c020000000000",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "flags": 0
+      },
+      {
+        "index": 5,
+        "status": "0x00000000",
+        "luid": "6a4c010000000000",
+        "name": "Microsoft Basic Render Driver",
+        "vendor": "0x1414",
+        "device": "0x8c",
+        "flags": 2
+      }
+    ],
+    "enum_status": "0x887a0002"
+  },
+  "vulkan": [
+    {
+      "vulkan": {
+        "index": 0,
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "uuid": "8680a0a7-0400-0000-0000-000000000000",
+        "driver_uuid": "33312e30-2e31-3031-2e33-393539000000",
+        "luid": "8145010000000000",
+        "node_mask": 1
+      },
+      "dxgi_matches": [
+        {
+          "index": 0,
+          "status": "0x00000000",
+          "luid": "8145010000000000",
+          "name": "Intel(R) Iris(R) Xe Graphics",
+          "vendor": "0x8086",
+          "device": "0xa7a0",
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "vulkan": {
+        "index": 1,
+        "vendor": "0x10de",
+        "device": "0x28e1",
+        "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "uuid": "2709da0b-0db2-94e3-e86e-8b6bc997e855",
+        "driver_uuid": "3912507d-fac5-5c8a-bbed-237fef66a934",
+        "luid": "f84c010000000000",
+        "node_mask": 1
+      },
+      "dxgi_matches": [
+        {
+          "index": 1,
+          "status": "0x00000000",
+          "luid": "f84c010000000000",
+          "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+          "vendor": "0x10de",
+          "device": "0x28e1",
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "vulkan": {
+        "index": 2,
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "uuid": "8680a0a7-0400-0000-0000-000000000000",
+        "driver_uuid": "33312e30-2e31-3031-2e33-393539000000",
+        "luid": "733c020000000000",
+        "node_mask": 1
+      },
+      "dxgi_matches": [
+        {
+          "index": 2,
+          "status": "0x00000000",
+          "luid": "733c020000000000",
+          "name": "Intel(R) Iris(R) Xe Graphics",
+          "vendor": "0x8086",
+          "device": "0xa7a0",
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "vulkan": {
+        "index": 3,
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "uuid": "8680a0a7-0400-0000-0000-000000000000",
+        "driver_uuid": "33312e30-2e31-3031-2e33-393539000000",
+        "luid": "853a020000000000",
+        "node_mask": 1
+      },
+      "dxgi_matches": [
+        {
+          "index": 3,
+          "status": "0x00000000",
+          "luid": "853a020000000000",
+          "name": "Intel(R) Iris(R) Xe Graphics",
+          "vendor": "0x8086",
+          "device": "0xa7a0",
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "vulkan": {
+        "index": 4,
+        "vendor": "0x8086",
+        "device": "0xa7a0",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "uuid": "8680a0a7-0400-0000-0000-000000000000",
+        "driver_uuid": "33312e30-2e31-3031-2e33-393539000000",
+        "luid": "482c020000000000",
+        "node_mask": 1
+      },
+      "dxgi_matches": [
+        {
+          "index": 4,
+          "status": "0x00000000",
+          "luid": "482c020000000000",
+          "name": "Intel(R) Iris(R) Xe Graphics",
+          "vendor": "0x8086",
+          "device": "0xa7a0",
+          "flags": 0
+        }
+      ]
+    }
+  ],
+  "adapters": [
+    {
+      "luid": "8145010000000000",
+      "kernel": {
+        "open_status": "0x00000000",
+        "address": {
+          "status": "0x00000000",
+          "raw": [
+            0,
+            2,
+            0
+          ],
+          "valid_pci": true
+        },
+        "type": {
+          "status": "0x00000000",
+          "raw": 9003,
+          "flags": {
+            "RenderSupported": true,
+            "DisplaySupported": true,
+            "SoftwareDevice": false,
+            "PostDevice": true,
+            "HybridDiscrete": false,
+            "HybridIntegrated": true,
+            "IndirectDisplayDevice": false,
+            "Paravirtualized": false,
+            "ACGSupported": true,
+            "SupportSetTimingsFromVidPn": true,
+            "Detachable": false,
+            "ComputeOnly": false,
+            "Prototype": false,
+            "RuntimePowerManagement": true,
+            "TestOnly": false,
+            "SingleAdapterHybridMode": false
+          }
+        },
+        "physical_count": {
+          "status": "0x00000000",
+          "value": 1
+        },
+        "physical": [
+          {
+            "index": 0,
+            "key_type": "hardware",
+            "status": "0xc000000d",
+            "returned_chars": 32768
+          },
+          {
+            "index": 0,
+            "key_type": "software",
+            "status": "0x00000000",
+            "returned_chars": 123,
+            "key": "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10\\Device Parameters",
+            "instance": "PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10"
+          }
+        ],
+        "close_status": "0x00000000"
+      },
+      "display": {
+        "win32_status": 0,
+        "path": "\\\\?\\PCI#VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04#3&11583659&0&10#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}",
+        "instance": "PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10",
+        "pnp": {
+          "instance": "PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10",
+          "values": {
+            "DeviceDesc": "@oem42.inf,%intel_dev_a7a0%;Intel(R) Iris(R) Xe Graphics",
+            "Mfg": "@oem42.inf,%intel%;Intel Corporation",
+            "Service": "igfxn",
+            "Driver": "{4d36e968-e325-11ce-bfc1-08002be10318}\\0001",
+            "ClassGUID": "{4d36e968-e325-11ce-bfc1-08002be10318}"
+          },
+          "driver_values": {
+            "ProviderName": "Intel Corporation",
+            "DriverDesc": "Intel(R) Iris(R) Xe Graphics",
+            "DriverVersion": "31.0.101.3959",
+            "InfPath": "oem42.inf",
+            "MatchingDeviceId": "PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025"
+          },
+          "errors": []
+        }
+      }
+    },
+    {
+      "luid": "f84c010000000000",
+      "kernel": {
+        "open_status": "0x00000000",
+        "address": {
+          "status": "0x00000000",
+          "raw": [
+            1,
+            0,
+            0
+          ],
+          "valid_pci": true
+        },
+        "type": {
+          "status": "0x00000000",
+          "raw": 8979,
+          "flags": {
+            "RenderSupported": true,
+            "DisplaySupported": true,
+            "SoftwareDevice": false,
+            "PostDevice": false,
+            "HybridDiscrete": true,
+            "HybridIntegrated": false,
+            "IndirectDisplayDevice": false,
+            "Paravirtualized": false,
+            "ACGSupported": true,
+            "SupportSetTimingsFromVidPn": true,
+            "Detachable": false,
+            "ComputeOnly": false,
+            "Prototype": false,
+            "RuntimePowerManagement": true,
+            "TestOnly": false,
+            "SingleAdapterHybridMode": false
+          }
+        },
+        "physical_count": {
+          "status": "0x00000000",
+          "value": 1
+        },
+        "physical": [
+          {
+            "index": 0,
+            "key_type": "hardware",
+            "status": "0xc000000d",
+            "returned_chars": 32768
+          },
+          {
+            "index": 0,
+            "key_type": "software",
+            "status": "0x00000000",
+            "returned_chars": 125,
+            "key": "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\PCI\\VEN_10DE&DEV_28E1&SUBSYS_16781025&REV_A1\\4&133ec708&0&0008\\Device Parameters",
+            "instance": "PCI\\VEN_10DE&DEV_28E1&SUBSYS_16781025&REV_A1\\4&133ec708&0&0008"
+          }
+        ],
+        "close_status": "0x00000000"
+      },
+      "display": {
+        "win32_status": 0,
+        "path": "\\\\?\\PCI#VEN_10DE&DEV_28E1&SUBSYS_16781025&REV_A1#4&133ec708&0&0008#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}",
+        "instance": "PCI\\VEN_10DE&DEV_28E1&SUBSYS_16781025&REV_A1\\4&133ec708&0&0008",
+        "pnp": {
+          "instance": "PCI\\VEN_10DE&DEV_28E1&SUBSYS_16781025&REV_A1\\4&133ec708&0&0008",
+          "values": {
+            "DeviceDesc": "@oem129.inf,%nvidia_dev.28e1.1678.1025%;NVIDIA GeForce RTX 4050 Laptop GPU",
+            "Mfg": "@oem129.inf,%nvidia_a%;NVIDIA",
+            "Service": "nvlddmkm",
+            "Driver": "{4d36e968-e325-11ce-bfc1-08002be10318}\\0000",
+            "ClassGUID": "{4d36e968-e325-11ce-bfc1-08002be10318}"
+          },
+          "driver_values": {
+            "ProviderName": "NVIDIA",
+            "DriverDesc": "NVIDIA GeForce RTX 4050 Laptop GPU",
+            "DriverVersion": "32.0.16.2147",
+            "InfPath": "oem129.inf",
+            "MatchingDeviceId": "pci\\ven_10de&dev_28e1&subsys_16781025"
+          },
+          "errors": []
+        }
+      }
+    },
+    {
+      "luid": "733c020000000000",
+      "kernel": {
+        "open_status": "0x00000000",
+        "address": {
+          "status": "0x00000000",
+          "raw": [
+            4294967295,
+            65535,
+            65535
+          ],
+          "valid_pci": false
+        },
+        "type": {
+          "status": "0x00000000",
+          "raw": 834,
+          "flags": {
+            "RenderSupported": false,
+            "DisplaySupported": true,
+            "SoftwareDevice": false,
+            "PostDevice": false,
+            "HybridDiscrete": false,
+            "HybridIntegrated": false,
+            "IndirectDisplayDevice": true,
+            "Paravirtualized": false,
+            "ACGSupported": true,
+            "SupportSetTimingsFromVidPn": true,
+            "Detachable": false,
+            "ComputeOnly": false,
+            "Prototype": false,
+            "RuntimePowerManagement": false,
+            "TestOnly": false,
+            "SingleAdapterHybridMode": false
+          }
+        },
+        "physical_count": {
+          "status": "0x00000000",
+          "value": 1
+        },
+        "physical": [
+          {
+            "index": 0,
+            "key_type": "hardware",
+            "status": "0xc000000d",
+            "returned_chars": 32768
+          },
+          {
+            "index": 0,
+            "key_type": "software",
+            "status": "0x00000000",
+            "returned_chars": 123,
+            "key": "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10\\Device Parameters",
+            "instance": "PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10"
+          }
+        ],
+        "close_status": "0x00000000"
+      },
+      "display": {
+        "win32_status": 0,
+        "path": "\\\\?\\ROOT#DISPLAY#0003#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}",
+        "instance": "ROOT\\DISPLAY\\0003",
+        "pnp": {
+          "instance": "ROOT\\DISPLAY\\0003",
+          "values": {
+            "DeviceDesc": "@oem53.inf,%devicename%;GameViewer Virtual Display Adapter",
+            "Mfg": "@oem53.inf,%manufacturername%;GameViewer",
+            "Service": "WUDFRd",
+            "Driver": "{4d36e968-e325-11ce-bfc1-08002be10318}\\0005",
+            "ClassGUID": "{4d36e968-e325-11ce-bfc1-08002be10318}"
+          },
+          "driver_values": {
+            "ProviderName": "GameViewer",
+            "DriverDesc": "GameViewer Virtual Display Adapter",
+            "DriverVersion": "15.6.5.199",
+            "InfPath": "oem53.inf",
+            "MatchingDeviceId": "Root\\GameViewerIddDriver"
+          },
+          "errors": []
+        }
+      }
+    },
+    {
+      "luid": "853a020000000000",
+      "kernel": {
+        "open_status": "0x00000000",
+        "address": {
+          "status": "0x00000000",
+          "raw": [
+            4294967295,
+            65535,
+            65535
+          ],
+          "valid_pci": false
+        },
+        "type": {
+          "status": "0x00000000",
+          "raw": 834,
+          "flags": {
+            "RenderSupported": false,
+            "DisplaySupported": true,
+            "SoftwareDevice": false,
+            "PostDevice": false,
+            "HybridDiscrete": false,
+            "HybridIntegrated": false,
+            "IndirectDisplayDevice": true,
+            "Paravirtualized": false,
+            "ACGSupported": true,
+            "SupportSetTimingsFromVidPn": true,
+            "Detachable": false,
+            "ComputeOnly": false,
+            "Prototype": false,
+            "RuntimePowerManagement": false,
+            "TestOnly": false,
+            "SingleAdapterHybridMode": false
+          }
+        },
+        "physical_count": {
+          "status": "0x00000000",
+          "value": 1
+        },
+        "physical": [
+          {
+            "index": 0,
+            "key_type": "hardware",
+            "status": "0xc000000d",
+            "returned_chars": 32768
+          },
+          {
+            "index": 0,
+            "key_type": "software",
+            "status": "0x00000000",
+            "returned_chars": 123,
+            "key": "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10\\Device Parameters",
+            "instance": "PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10"
+          }
+        ],
+        "close_status": "0x00000000"
+      },
+      "display": {
+        "win32_status": 0,
+        "path": "\\\\?\\ROOT#DISPLAY#0002#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}",
+        "instance": "ROOT\\DISPLAY\\0002",
+        "pnp": {
+          "instance": "ROOT\\DISPLAY\\0002",
+          "values": {
+            "DeviceDesc": "@oem60.inf,%devicename%;Todesk Virtual Display Adapter",
+            "Mfg": "@oem60.inf,%manufacturername%;Hainan YouQu Info Tech",
+            "Service": "WUDFRd",
+            "Driver": "{4d36e968-e325-11ce-bfc1-08002be10318}\\0006",
+            "ClassGUID": "{4d36e968-e325-11ce-bfc1-08002be10318}"
+          },
+          "driver_values": {
+            "ProviderName": "Hainan YouQu Info Tech",
+            "DriverDesc": "Todesk Virtual Display Adapter",
+            "DriverVersion": "16.44.2.509",
+            "InfPath": "oem60.inf",
+            "MatchingDeviceId": "Root\\tdIdd"
+          },
+          "errors": []
+        }
+      }
+    },
+    {
+      "luid": "482c020000000000",
+      "kernel": {
+        "open_status": "0x00000000",
+        "address": {
+          "status": "0x00000000",
+          "raw": [
+            4294967295,
+            65535,
+            65535
+          ],
+          "valid_pci": false
+        },
+        "type": {
+          "status": "0x00000000",
+          "raw": 834,
+          "flags": {
+            "RenderSupported": false,
+            "DisplaySupported": true,
+            "SoftwareDevice": false,
+            "PostDevice": false,
+            "HybridDiscrete": false,
+            "HybridIntegrated": false,
+            "IndirectDisplayDevice": true,
+            "Paravirtualized": false,
+            "ACGSupported": true,
+            "SupportSetTimingsFromVidPn": true,
+            "Detachable": false,
+            "ComputeOnly": false,
+            "Prototype": false,
+            "RuntimePowerManagement": false,
+            "TestOnly": false,
+            "SingleAdapterHybridMode": false
+          }
+        },
+        "physical_count": {
+          "status": "0x00000000",
+          "value": 1
+        },
+        "physical": [
+          {
+            "index": 0,
+            "key_type": "hardware",
+            "status": "0xc000000d",
+            "returned_chars": 32768
+          },
+          {
+            "index": 0,
+            "key_type": "software",
+            "status": "0x00000000",
+            "returned_chars": 123,
+            "key": "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10\\Device Parameters",
+            "instance": "PCI\\VEN_8086&DEV_A7A0&SUBSYS_16781025&REV_04\\3&11583659&0&10"
+          }
+        ],
+        "close_status": "0x00000000"
+      },
+      "display": {
+        "win32_status": 0,
+        "path": "\\\\?\\ROOT#DISPLAY#0001#{5b45201d-f2f2-4f3b-85bb-30ff1f953599}",
+        "instance": "ROOT\\DISPLAY\\0001",
+        "pnp": {
+          "instance": "ROOT\\DISPLAY\\0001",
+          "values": {
+            "DeviceDesc": "@oem68.inf,%devicename%;MuMu Virtual Display Adapter",
+            "Mfg": "@oem68.inf,%manufacturername%;MuMu",
+            "Service": "WUDFRd",
+            "Driver": "{4d36e968-e325-11ce-bfc1-08002be10318}\\0004",
+            "ClassGUID": "{4d36e968-e325-11ce-bfc1-08002be10318}"
+          },
+          "driver_values": {
+            "ProviderName": "MuMu",
+            "DriverDesc": "MuMu Virtual Display Adapter",
+            "DriverVersion": "20.36.41.498",
+            "InfPath": "oem68.inf",
+            "MatchingDeviceId": "Root\\MuMuIddDriver"
+          },
+          "errors": []
+        }
+      }
+    },
+    {
+      "luid": "6a4c010000000000",
+      "kernel": {
+        "open_status": "0x00000000",
+        "address": {
+          "status": "0x00000000",
+          "raw": [
+            4294967295,
+            65535,
+            65535
+          ],
+          "valid_pci": false
+        },
+        "type": {
+          "status": "0x00000000",
+          "raw": 261,
+          "flags": {
+            "RenderSupported": true,
+            "DisplaySupported": false,
+            "SoftwareDevice": true,
+            "PostDevice": false,
+            "HybridDiscrete": false,
+            "HybridIntegrated": false,
+            "IndirectDisplayDevice": false,
+            "Paravirtualized": false,
+            "ACGSupported": true,
+            "SupportSetTimingsFromVidPn": false,
+            "Detachable": false,
+            "ComputeOnly": false,
+            "Prototype": false,
+            "RuntimePowerManagement": false,
+            "TestOnly": false,
+            "SingleAdapterHybridMode": false
+          }
+        },
+        "physical_count": {
+          "status": "0x00000000",
+          "value": 1
+        },
+        "physical": [
+          {
+            "index": 0,
+            "key_type": "hardware",
+            "status": "0xc000000d",
+            "returned_chars": 32768
+          },
+          {
+            "index": 0,
+            "key_type": "software",
+            "status": "0x00000000",
+            "returned_chars": 84,
+            "key": "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Enum\\ROOT\\BasicRender\\0000\\Device Parameters",
+            "instance": "ROOT\\BasicRender\\0000"
+          }
+        ],
+        "close_status": "0x00000000"
+      },
+      "display": {
+        "win32_status": 0,
+        "path": "",
+        "instance": null
+      }
+    }
+  ],
+  "finished_utc": "2026-12-14T01:04:54.095855+00:00"
+}
