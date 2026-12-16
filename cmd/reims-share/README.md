@@ -1,6 +1,6 @@
 # reims-share
 
-用 Go 1.26 在目标平台执行 `go build ./cmd/reims-share`。宿主服务和 `list`、`get`、`put` 仅用 Go 标准库。Linux 的 `mount` 另需可信的 rclone 和可供当前用户使用的 FUSE。工具在前台运行，不配置网络、防火墙或自动挂载。
+用 Go 1.26 在目标平台执行 `go build ./cmd/reims-share`。宿主服务和 `list`、`get`、`put` 仅用 Go 标准库。Linux 的 `mount` 另需可信的 rclone 和可供当前用户使用的 FUSE。默认在前台运行，不配置网络或防火墙。登录挂载需用户逐项启用。
 
 ## Windows 宿主
 
@@ -34,6 +34,34 @@ host=192.168.56.1:9443
 
 每个挂载进程对应一个共享。在另一个终端可将 `docs` 挂到另一个空目录。只读共享同时启用 rclone 的 `--read-only`。读写挂载在客体凭据目录下使用独立的 `vfs-*` 写缓存。请勿同时运行使用同一写缓存的挂载。关闭文件后确认写回完成，再按 Ctrl+C 退出。服务只提供 rclone 所需的 WebDAV 子集，支持同一共享内移动以及删除文件和空目录，不提供跨共享移动、分布式锁或 POSIX 权限同步。
 
+## Linux 登录挂载与恢复（可选）
+
+适用于使用 systemd 用户管理器的客体。把程序放在固定、可信的路径，确保用户管理器能在 PATH 中找到 rclone。沿用上文的 `keys` 和 `host`，先结束对应的手动挂载。每个共享使用独立的空挂载点。
+
+```bash
+# 仅生成配置，保存输出的单元名。不会联系宿主、启用或启动服务。
+unit=$(./reims-share auto-add --keys "$keys" --host "$host" -- work "$HOME/mnt/work")
+echo "$unit"
+systemctl --user daemon-reload
+systemctl --user cat "$unit"
+# 核对后由用户显式启用，下次用户管理器启动时挂载。需要立即挂载可另行 start。
+systemctl --user enable "$unit"
+```
+
+单元位于用户配置目录下的 `systemd/user`，按内容命名，重复生成会报已存在。它记录程序和凭据目录的路径，不复制私钥。每次启动复用 `mount`，重新验证宿主和共享权限。获取授权列表限时 30 秒，启动失败或进程异常退出后由 systemd 等待 15 秒再试。读写挂载在同一缓存目录上互斥，锁随前台进程退出释放。旧版本或直接调用 rclone 不参与互斥。
+
+用 `systemctl --user status "$unit"` 检查状态。正常卸载后可用 `systemctl --user start "$unit"` 恢复。进程仍存活时的网络重连由 rclone 处理。残留 FUSE 挂载需先人工检查，工具不会强制卸载。确认数据写回后，逐项撤销，保留凭据、缓存和挂载点。
+
+```bash
+systemctl --user disable --now "$unit" &&
+  ./reims-share auto-remove "$unit" &&
+  systemctl --user daemon-reload
+```
+
+`auto-remove` 只删除内容与文件名匹配的原始单元，遇到默认启用链接、符号链接或手动编辑会拒绝删除。它不会停止进程。
+
 ## 临时目录验证
+
+Linux 隔离回归执行 `go test -count=1 ./cmd/reims-share ./internal/share`，使用临时目录和测试进程，不调用 systemctl、rclone 或 FUSE。
 
 Windows 运行 `go test -count=1 ./internal/share ./cmd/reims-share`。可将当前进程的 `REIMS_TEST_RCLONE` 设为可信 rclone 可执行文件的绝对路径，启用回环 WebDAV 兼容性测试。测试使用临时目录和临时证书，不执行实际 FUSE 挂载。

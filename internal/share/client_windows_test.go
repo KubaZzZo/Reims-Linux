@@ -49,18 +49,21 @@ func TestGuest(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"读 only", "rw"} {
-		args, err := c.mountArgs(ctx, name, t.TempDir())
+		args, cache, err := c.mountArgs(ctx, name, t.TempDir())
 		if err != nil {
 			t.Fatal(err)
+		}
+		if (cache != "") != (name == "rw") || cache != "" && !slices.Contains(args, cache) {
+			t.Fatalf("wrong VFS cache for %s: %q %v", name, cache, args)
 		}
 		if slices.Contains(args, "--read-only") != (name == "读 only") || !slices.Contains(args, ":webdav:"+name) || !slices.Contains(args, "--client-key") || !slices.Contains(args, "--ca-cert") || slices.Contains(args, "--no-check-certificate") {
 			t.Fatal(args)
 		}
 	}
-	if _, err := c.mountArgs(ctx, "missing", t.TempDir()); err == nil {
+	if _, _, err := c.mountArgs(ctx, "missing", t.TempDir()); err == nil {
 		t.Fatal("unknown grant")
 	}
-	if _, err := c.mountArgs(ctx, "rw", x.ro); err == nil {
+	if _, _, err := c.mountArgs(ctx, "rw", x.ro); err == nil {
 		t.Fatal("nonempty mountpoint")
 	}
 }
