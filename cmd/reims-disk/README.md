@@ -21,12 +21,13 @@ $source = 'D:\offline\detached'
 $tool = @('--qemu-img', 'D:\tools\qemu-img.exe', '--sha256', '<可信的 64 位十六进制摘要>')
 & $cli --help
 & $cli init --store $store
-& $cli snapshot create --store $store --source $source --name base @tool
+& $cli snapshot create --store $store --source $source --name base --description '升级内核前，中文输入正常' @tool
 & $cli clone --store $store --source $source --to copy @tool
 & $cli expand --store $store --source "$store\copies\copy" --to larger --size-gib 128 @tool
 & $cli snapshot create --store $store --source "$store\copies\larger" --name grown --parent base @tool
 & $cli snapshot list --store $store
 & $cli snapshot tree --store $store
+& $cli snapshot verify --store $store
 & $cli snapshot restore --store $store --name base --to restored @tool
 ```
 
@@ -37,6 +38,10 @@ $tool = @('--qemu-img', 'D:\tools\qemu-img.exe', '--sha256', '<可信的 64 位�
 ```powershell
 & $cli snapshot delete --store $store --name grown --confirm grown
 ```
+
+可选的 `--description` 接受单行 UTF-8 文本，最多 512 个 Unicode 码点。无效编码、换行和控制字符会导致创建失败。列表和树在有描述时输出 `description`。省略或留空时保持原清单格式。新版可直接读取旧快照，旧版会拒绝含非空描述的清单。
+
+`snapshot verify` 只读检查仓库中所有已发布快照的清单、依赖关系、文件身份和磁盘头，并完整读取每份 `disk.qcow2` 和 `vars.fd` 核对 SHA-256。成功时返回与列表相同的 JSON 数组，空仓库返回 `[]`。遇到首个错误即停止并以非零状态退出，不输出部分列表。检查期间独占仓库，可用 Ctrl+C 取消。命令不检查 `work` 和 `copies` 的内容，不执行 `qemu-img check`，也不修复文件。
 
 ## 结果与中断处理
 

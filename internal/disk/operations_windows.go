@@ -19,12 +19,20 @@ type Result struct {
 
 type operation struct {
 	source, name, parent, restore, job string
+	description                        string
 	snapshot                           bool
 	grow                               int64
 }
 
 func (s Store) Create(ctx context.Context, source, name, parent string) (Result, error) {
-	return s.copy(ctx, operation{source: source, name: name, parent: parent, snapshot: true})
+	return s.CreateWithDescription(ctx, source, name, parent, "")
+}
+
+func (s Store) CreateWithDescription(ctx context.Context, source, name, parent, description string) (Result, error) {
+	if err := validateDescription(description); err != nil {
+		return Result{}, err
+	}
+	return s.copy(ctx, operation{source: source, name: name, parent: parent, description: description, snapshot: true})
 }
 func (s Store) Clone(ctx context.Context, source, name string) (Result, error) {
 	return s.copy(ctx, operation{source: source, name: name})
@@ -98,7 +106,7 @@ func (s Store) copy(ctx context.Context, op operation) (result Result, err error
 	sub := copies
 	if op.snapshot {
 		sub = snapshots
-		list, e := s.index(id)
+		list, e := s.index(ctx, id, false)
 		if e != nil {
 			return result, e
 		}
@@ -155,7 +163,10 @@ func (s Store) copy(ctx context.Context, op operation) (result Result, err error
 		if e != nil {
 			return result, e
 		}
-		r := record{Snapshot: Snapshot{Name: op.name, Parent: op.parent, Created: time.Now().UTC(), Pair: pair}, StoreID: id, DirID: d.id, DiskID: p.disk.id, VarsID: p.vars.id}
+		r := record{
+			Snapshot: Snapshot{Name: op.name, Parent: op.parent, Description: op.description, Created: time.Now().UTC(), Pair: pair},
+			StoreID:  id, DirID: d.id, DiskID: p.disk.id, VarsID: p.vars.id,
+		}
 		b, e := r.encode()
 		if e != nil {
 			return result, e
@@ -247,7 +258,7 @@ func (s Store) Delete(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	list, err := s.index(id)
+	list, err := s.index(ctx, id, false)
 	if err != nil {
 		return err
 	}

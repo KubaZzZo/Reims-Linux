@@ -1,11 +1,111 @@
 package disk
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestSnapshotDescription(t *testing.T) {
+	for _, bad := range []string{strings.Repeat("汉", 513), "\xff", "a\x00b", "\r", "\n", "\t", "\u2028", "\u2029"} {
+		if _, err := (Store{}).CreateWithDescription(t.Context(), "", "base", "", bad); err == nil || !strings.Contains(err.Error(), "description") {
+			t.Errorf("description %q: %v", bad, err)
+		}
+	}
+	must(t, validateDescription(strings.Repeat("汉", 512)))
+	id := strings.Repeat("0", 24)
+	r := record{Snapshot: Snapshot{Name: strings.Repeat("x", 64), Parent: strings.Repeat("y", 64), Description: strings.Repeat("&", 512), Created: time.Now().UTC(), Pair: Pair{maxSize, strings.Repeat("a", 64), strings.Repeat("b", 64)}}, StoreID: id, DirID: id, DiskID: id, VarsID: id}
+	b, err := r.encode()
+	must(t, err)
+	if len(b) > 4096 {
+		t.Fatalf("escaped manifest too large: %d", len(b))
+	}
+}
+
+// Build a published snapshot from the same synthetic header as TestPairLeases.
+func addFixture(t *testing.T, s Store, name, parent, description string) string {
+	t.Helper()
+	dir := filepath.Join(s.Root, snapshots, name)
+	must(t, publish(fixture(t), dir))
+	var g guards
+	defer g.close()
+	id, err := s.lock(&g)
+	must(t, err)
+	d, err := g.hold(dir, directory)
+	must(t, err)
+	p, err := g.pair(dir, exclusive)
+	must(t, err)
+	pair, err := p.capture(t.Context(), "")
+	must(t, err)
+	r := record{Snapshot: Snapshot{Name: name, Parent: parent, Description: description, Created: time.Now().UTC(), Pair: pair}, StoreID: id, DirID: d.id, DiskID: p.disk.id, VarsID: p.vars.id}
+	b, err := r.encode()
+	must(t, err)
+	if description == "" && bytes.Contains(b, []byte("description")) {
+		t.Fatal("empty description changed legacy manifest")
+	}
+	must(t, writeNew(filepath.Join(dir, manifest), b))
+	return dir
+}
+
+func TestVerifySnapshots(t *testing.T) {
+	s := Store{Root: t.TempDir()}
+	must(t, s.Init())
+	addFixture(t, s, "base", "", "")
+	const desc = "升级前 🎨"
+	dir := addFixture(t, s, "child", "base", desc)
+	list, err := s.List()
+	must(t, err)
+	tree, err := Tree(list)
+	must(t, err)
+	if len(list) != 2 || list[0].Description != "" || list[1].Description != desc || tree[0].Children[0].Description != desc {
+		t.Fatal(list)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.Verify(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	for _, file := range []string{diskFile, varsFile, manifest} {
+		path := filepath.Join(dir, file)
+		must(t, os.Chmod(path, 0400))
+		verified, err := s.Verify(t.Context())
+		must(t, os.Chmod(path, 0600))
+		must(t, err)
+		if len(verified) != 2 || verified[1] != list[1] {
+			t.Fatal(verified)
+		}
+		b, err := os.ReadFile(path)
+		must(t, err)
+		changed := bytes.Clone(b)
+		if file == manifest {
+			changed = bytes.Replace(b, []byte("升级前"), []byte("升级后"), 1)
+		} else {
+			changed[len(changed)-1] ^= 1
+		}
+		must(t, os.WriteFile(path, changed, 0600))
+		if file != manifest {
+			_, err = s.List()
+			must(t, err)
+		}
+		got, err := s.Verify(t.Context())
+		if got != nil || err == nil || !strings.Contains(err.Error(), "child") || (file != manifest && !strings.Contains(err.Error(), file+" SHA-256 mismatch")) {
+			t.Fatalf("%s: %v %v", file, got, err)
+		}
+		after, err := os.ReadFile(path)
+		must(t, err)
+		if !bytes.Equal(after, changed) {
+			t.Fatalf("verify modified %s", file)
+		}
+		must(t, os.WriteFile(path, b, 0600))
+	}
+	must(t, exactFiles(filepath.Join(s.Root, work)))
+	must(t, exactFiles(filepath.Join(s.Root, copies)))
+}
 
 func TestTreeAndNames(t *testing.T) {
 	for _, name := range []string{"", `..\x`, "/escape", "X", "x:stream", "con", "com1", "a.", strings.Repeat("a", 65)} {
@@ -143,11 +243,11 @@ func TestQEMUImgOffline(t *testing.T) {
 		t.Fatal("invalid expanded pair")
 	}
 	run("compare", "-f", "raw", "-F", "qcow2", raw, filepath.Join(grown.Directory, diskFile))
-	second, err := s.Create(ctx, grown.Directory, "child", "base")
+	second, err := s.CreateWithDescription(ctx, grown.Directory, "child", "base", "扩容后")
 	must(t, err)
 	list, err := s.List()
 	must(t, err)
-	if len(list) != 2 || list[0].Pair != original || list[1].Parent != "base" || list[1].Pair != grown.Pair {
+	if len(list) != 2 || list[0].Pair != original || list[1].Parent != "base" || list[1].Description != "扩容后" || list[1].Pair != grown.Pair {
 		t.Fatal(list)
 	}
 	if err = s.Delete(ctx, "base"); err == nil || !strings.Contains(err.Error(), "child") {
