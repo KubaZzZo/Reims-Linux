@@ -16,7 +16,25 @@
       exit(1);                                                                 \
     }                                                                          \
   } while (0)
+#ifdef A2_DISPATCH
+#ifdef REIMS_XRGB_COMPUTE
+/* Forward renderer queries to the real driver. Exclude fixture snapshots. */
+static unsigned texture_queries, image_queries;
+#undef glIsTexture
+#undef glGetIntegeri_v
+#define glIsTexture(...) (++texture_queries, epoxy_glIsTexture(__VA_ARGS__))
+#define glGetIntegeri_v(...) (++image_queries, epoxy_glGetIntegeri_v(__VA_ARGS__))
+#endif
+#include "vrend/vrend_renderer.c"
+#ifdef REIMS_XRGB_COMPUTE
+#undef glIsTexture
+#undef glGetIntegeri_v
+#define glIsTexture epoxy_glIsTexture
+#define glGetIntegeri_v epoxy_glGetIntegeri_v
+#endif
+#else
 #include "production.inc"
+#endif
 static uint32_t rng = 0x4b57494e;
 static unsigned char random_byte(void) {
   rng ^= rng << 13;
@@ -27,6 +45,9 @@ static unsigned char random_byte(void) {
 struct saved {
   GLint read, draw, scissor[4], viewport[4], texture;
   GLboolean mask[4], clip, srgb, dither, discard, indexed_clip[16];
+#ifdef REIMS_XRGB_COMPUTE
+  GLint program, pipeline, images[2][6];
+#endif
   HGLRC ctx;
 };
 static struct saved snapshot(void) {
@@ -43,11 +64,25 @@ static struct saved snapshot(void) {
     s.indexed_clip[j] = glIsEnabledi(GL_SCISSOR_TEST, j);
   s.srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
   s.dither = glIsEnabled(GL_DITHER);
+#ifdef REIMS_XRGB_COMPUTE
+  const GLenum props[] = {GL_IMAGE_BINDING_NAME, GL_IMAGE_BINDING_LEVEL,
+                          GL_IMAGE_BINDING_LAYERED, GL_IMAGE_BINDING_LAYER,
+                          GL_IMAGE_BINDING_ACCESS, GL_IMAGE_BINDING_FORMAT};
+  for (unsigned i = 0; i < 2; ++i)
+    for (unsigned j = 0; j < 6; ++j)
+      glGetIntegeri_v(props[j], i, &s.images[i][j]);
+  glGetIntegerv(GL_CURRENT_PROGRAM, &s.program);
+  glGetIntegerv(GL_PROGRAM_PIPELINE_BINDING, &s.pipeline);
+#endif
   s.ctx = wglGetCurrentContext();
   return s;
 }
 static void same_state(struct saved a) {
   struct saved b = snapshot();
+#ifdef REIMS_XRGB_COMPUTE
+  CHECK(a.program == b.program && a.pipeline == b.pipeline);
+  CHECK(!memcmp(a.images, b.images, sizeof(a.images)));
+#endif
   CHECK(a.read == b.read && a.draw == b.draw);
   CHECK(!memcmp(a.scissor, b.scissor, sizeof(a.scissor)));
   CHECK(!memcmp(a.viewport, b.viewport, sizeof(a.viewport)));
@@ -78,7 +113,11 @@ static GLuint framebuffer(GLuint t) {
   CHECK(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
   return f;
 }
+#ifdef A2_DISPATCH
+#include "xrgb-a2-dispatch.h"
+#else
 #include "xrgb-test-adapter.h"
+#endif
 static unsigned cases, failures;
 static bool index0_only;
 static void run_case(int w, int h, int dw, int dh, int sx, int sy, int dx,
@@ -104,7 +143,12 @@ static void run_case(int w, int h, int dw, int dh, int sx, int sy, int dx,
       want[d + 2] = src[s];
       want[d + 3] = 255;
     }
-  GLuint st = texture(w, h, GL_RGBA8, src, GL_BGRA);
+  GLenum storage = GL_RGBA8;
+#ifdef A2_DISPATCH
+  if (mode == BAD_FORMAT)
+    storage = GL_RGBA16; /* valid normalized texture, mismatched metadata */
+#endif
+  GLuint st = texture(w, h, storage, src, GL_BGRA);
   const GLint rgb1[] = {GL_RED, GL_GREEN, GL_BLUE, GL_ONE};
   glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, rgb1);
   GLuint base = texture(dw, dh, view ? GL_SRGB8_ALPHA8 : GL_RGBA8, initial,
@@ -199,11 +243,35 @@ int main(int argc, char **argv) {
   CHECK(ctx && wglMakeCurrent(dc, ctx));
   printf("GL=%s vendor=%s renderer=%s\n", glGetString(GL_VERSION),
          glGetString(GL_VENDOR), glGetString(GL_RENDERER));
+#ifdef REIMS_XRGB_COMPUTE
+  CHECK(epoxy_gl_version() >= 45);
+  GLuint ambient = reims_compute_program(), pipeline;
+  CHECK(ambient);
+  glGenProgramPipelines(1, &pipeline);
+  glBindProgramPipeline(pipeline);
+  glUseProgram(ambient);
+#else
   CHECK(epoxy_gl_version() >= 43);
+#endif
   CHECK(!strstr((const char *)glGetString(GL_RENDERER), "llvmpipe"));
+#ifdef A2_DISPATCH
+  dispatch_init(dc, ctx);
+#endif
   glDisable(GL_DITHER);
   glPixelStorei(GL_PACK_ALIGNMENT, 1);
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+#ifdef A2_DISPATCH
+  for (mode = UNSET_GATE; mode <= HIT; mode++) {
+    run_case(73, 61, 79, 67, 7, 11, 9, 13, 43, 29, true, true,
+             GL_NEAREST, 5, true, true);
+  }
+#ifdef REIMS_XRGB_COMPUTE
+  mode = BUSY_SECOND;
+  run_case(73, 61, 79, 67, 7, 11, 9, 13, 43, 29, true, true,
+           GL_LINEAR, 5, true, true);
+#endif
+  mode = HIT;
+#endif
   for (unsigned view = 0; view < 2; view++)
     for (unsigned flip = 0; flip < 2; flip++)
       for (unsigned filter = 0; filter < 2; filter++)
@@ -217,10 +285,24 @@ int main(int argc, char **argv) {
            GL_LINEAR, 5, true, true);
   run_case(1920, 1080, 1920, 44, 0, 1036, 0, 0, 1920, 44, true, false,
            GL_NEAREST, 0, true, false);
+#ifdef REIMS_XRGB_COMPUTE
+  run_case(1, 1, 1, 1, 0, 0, 0, 0, 1, 1, true, true, GL_NEAREST, 15, true, false);
+  glUseProgram(0);
+  run_case(31, 17, 37, 23, 5, 3, 11, 9, 26, 14, true, false, GL_LINEAR, 7, false, true);
+#ifndef A2_DISPATCH
+  finish_compute();
+#endif
+  glDeleteProgram(ambient);
+  glBindProgramPipeline(0);
+  glDeleteProgramPipelines(1, &pipeline);
+#endif
   CHECK(glGetError() == GL_NO_ERROR);
   printf("RESULT cases=%u failures=%u scissor=%s byte-exact CPU reference, all "
          "pixels and ambient state\n",
          cases, failures, index0_only ? "index0" : "all-index");
+#ifdef A2_DISPATCH
+  dispatch_fini();
+#endif
   CHECK(wglMakeCurrent(NULL, NULL));
   CHECK(wglDeleteContext(ctx));
   ReleaseDC(win, dc);

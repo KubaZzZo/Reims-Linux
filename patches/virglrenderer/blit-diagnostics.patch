@@ -1,9 +1,132 @@
 --- a/src/vrend/vrend_renderer.c
 +++ b/src/vrend/vrend_renderer.c
-@@ -10879,6 +10879,136 @@
+@@ -775,6 +775,9 @@
+    bool fbo_origin_upper_left;
+ 
+    GLuint blit_fb_ids[2];
++#ifdef REIMS_XRGB_COMPUTE
++   GLuint reims_program;
++#endif
+ 
+    struct vrend_depth_stencil_alpha_state *dsa;
+ 
+@@ -7838,6 +7841,16 @@
+    vrend_state.finishing = false;
+ }
+ 
++#ifdef REIMS_XRGB_COMPUTE
++static void reims_compute_fini(struct vrend_sub_context *sub)
++{
++   if (sub->reims_program) {
++      glDeleteProgram(sub->reims_program);
++      sub->reims_program = 0;
++   }
++}
++#endif
++
+ static void vrend_destroy_sub_context(struct vrend_sub_context *sub)
+ {
+    vrend_clicbs->make_current(sub->gl_context);
+@@ -7886,6 +7899,9 @@
+ 
+    if (sub->blit_fb_ids[0])
+       glDeleteFramebuffers(2, sub->blit_fb_ids);
++#ifdef REIMS_XRGB_COMPUTE
++   reims_compute_fini(sub);
++#endif
+ 
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+ 
+@@ -10879,6 +10895,244 @@
     return src_needs_swizzle ^ dst_needs_swizzle;
  }
  
++#if defined(REIMS_BLIT_DIAGNOSTICS) || defined(REIMS_XRGB_COMPUTE)
++/* Metadata only. In particular, do not query epoxy or GL here. */
++enum reims_xrgb_reason {
++   XRGB_OK, XRGB_PROFILE, XRGB_STORAGE, XRGB_FORMAT, XRGB_VIEW,
++   XRGB_CONVERSION, XRGB_STATE, XRGB_BOX, XRGB_ENDPOINTS
++};
++
++static bool reims_xrgb_resource(const struct vrend_resource *res)
++{
++   const uint32_t required = VREND_STORAGE_GL_TEXTURE | VREND_STORAGE_GL_IMMUTABLE;
++   return res->gl_id && res->target == GL_TEXTURE_2D &&
++      res->base.target == PIPE_TEXTURE_2D &&
++      res->base.width0 && res->base.width0 <= INT32_MAX &&
++      res->base.height0 && res->base.height0 <= INT32_MAX &&
++      res->base.depth0 == 1 && res->base.array_size == 1 &&
++      !res->base.last_level && !res->base.nr_samples &&
++      !res->y_0_top && !res->is_imported && !res->egl_image &&
++#ifdef WIN32
++      !res->d3d_tex2d &&
++#endif
++      !res->gbm_bo && !res->memobj && !res->rbo_id &&
++      (res->storage_bits & ~VREND_STORAGE_GUEST_MEMORY) == required;
++}
++
++static enum reims_xrgb_reason
++reims_xrgb_static(const struct vrend_context *ctx,
++                  const struct vrend_resource *src, const struct vrend_resource *dst,
++                  const struct vrend_blit_info *info)
++{
++   if (vrend_state.use_gles || vrend_state.gl_major_ver * 10 + vrend_state.gl_minor_ver < 45)
++      return XRGB_PROFILE;
++   if (!reims_xrgb_resource(src) || !reims_xrgb_resource(dst))
++      return XRGB_STORAGE;
++   const bool srgb = dst->base.format == VIRGL_FORMAT_R8G8B8A8_SRGB;
++   if (src->base.format != VIRGL_FORMAT_B8G8R8X8_UNORM ||
++       info->b.src.format != src->base.format ||
++       info->b.dst.format != VIRGL_FORMAT_R8G8B8A8_UNORM ||
++       (!srgb && dst->base.format != info->b.dst.format))
++      return XRGB_FORMAT;
++   if (src->gl_id == dst->gl_id || info->src_view != src->gl_id ||
++       !info->dst_view || info->dst_view == src->gl_id ||
++       (info->dst_view != dst->gl_id) != srgb)
++      return XRGB_VIEW;
++   const struct vrend_format_table *sf = &tex_conv_table[src->base.format];
++   const struct vrend_format_table *df = &tex_conv_table[info->b.dst.format];
++   const struct vrend_format_table *base = &tex_conv_table[dst->base.format];
++   if (sf->internalformat != GL_RGBA8 || sf->glformat != GL_BGRA ||
++       df->internalformat != GL_RGBA8 || df->glformat != GL_RGBA ||
++       base->internalformat != (srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8) ||
++       base->glformat != GL_RGBA || base->gltype != GL_UNSIGNED_BYTE ||
++       sf->gltype != GL_UNSIGNED_BYTE || df->gltype != GL_UNSIGNED_BYTE ||
++       !(sf->flags & VIRGL_TEXTURE_NEED_SWIZZLE) ||
++       ((df->flags | base->flags) & VIRGL_TEXTURE_NEED_SWIZZLE) ||
++       sf->swizzle[0] != PIPE_SWIZZLE_X || sf->swizzle[1] != PIPE_SWIZZLE_Y ||
++       sf->swizzle[2] != PIPE_SWIZZLE_Z || sf->swizzle[3] != PIPE_SWIZZLE_1 ||
++       !info->needs_swizzle || info->can_fbo_blit ||
++       info->needs_manual_srgb_decode || info->needs_manual_srgb_encode ||
++       info->swizzle[0] != 0 || info->swizzle[1] != 1 ||
++       info->swizzle[2] != 2 || info->swizzle[3] != 3)
++      return XRGB_CONVERSION;
++   if (info->b.src.level || info->b.dst.level ||
++       info->b.mask != PIPE_MASK_RGBA || info->b.scissor_enable ||
++       info->b.alpha_blend || ctx->sub->cond_render_q_id ||
++       ctx->sub->cond_render_gl_mode || ctx->sub->current_so ||
++       !((info->b.filter == PIPE_TEX_FILTER_NEAREST && info->gl_filter == GL_NEAREST) ||
++         (info->b.filter == PIPE_TEX_FILTER_LINEAR && info->gl_filter == GL_LINEAR)))
++      return XRGB_STATE;
++   const struct pipe_box *s = &info->b.src.box, *d = &info->b.dst.box;
++   /* 8x8 groups, within the portable per-axis dispatch limit. */
++   if (d->width > 65535 * 8 || d->height > 65535 * 8 ||
++       s->z || d->z || s->depth != 1 || d->depth != 1 ||
++       s->x < 0 || d->x < 0 || d->y < 0 ||
++       s->width <= 0 || d->width != s->width || d->height <= 0 ||
++       (int64_t)s->height != -(int64_t)d->height ||
++       (int64_t)s->y + s->height < 0 || (int64_t)s->y > src->base.height0 ||
++       (int64_t)d->y + d->height > dst->base.height0 ||
++       (int64_t)s->x + s->width > src->base.width0 ||
++       (int64_t)d->x + d->width > dst->base.width0)
++      return XRGB_BOX;
++   if (info->src_y1 != s->y + s->height || info->src_y2 != s->y ||
++       info->dst_y1 != d->y + d->height || info->dst_y2 != d->y)
++      return XRGB_ENDPOINTS;
++   return XRGB_OK;
++}
++#endif
++
 +/* Included by vrend_renderer.c after its private types and format helpers.
 + * No GL queries or synchronization. Diagnostic observations are per thread.
 + * stderr can block, so do not use this build for performance acceptance. */
@@ -47,53 +170,75 @@
 +            vrend_resource_supports_view(res, format));
 +}
 +
-+static void reims_blit_observe(struct vrend_context *ctx,
-+                               struct vrend_resource *src,
-+                               struct vrend_resource *dst,
-+                               const struct vrend_blit_info *info, bool fbo)
++static _Thread_local unsigned reims_total;
++
++static unsigned long long reims_tick(void)
++{
++#ifdef _WIN32
++   LARGE_INTEGER now;
++   if (QueryPerformanceCounter(&now))
++      return now.QuadPart;
++#endif
++   return 0;
++}
++
++static bool reims_observing(void)
 +{
 +   static _Thread_local bool initialized, enabled;
-+   static _Thread_local unsigned total, fbo_count, fallback_count;
-+   static _Thread_local unsigned counts[REIMS_BLIT_REASONS];
-+   static _Thread_local unsigned samples[REIMS_BLIT_REASONS];
-+   static _Thread_local unsigned fbo_samples;
 +   if (!initialized) {
 +      const char *value = getenv("REIMS_BLIT_DIAGNOSTICS");
 +      enabled = value && !strcmp(value, "1");
 +      initialized = true;
 +   }
-+   if (!enabled || total == REIMS_BLIT_LIMIT)
-+      return;
-+   ++total;
-+   if (fbo) ++fbo_count; else ++fallback_count;
-+   bool detail = fbo && fbo_samples++ < 4;
++   return enabled && reims_total < REIMS_BLIT_LIMIT;
++}
++
++static void reims_blit_observe(struct vrend_context *ctx,
++                               struct vrend_resource *src,
++                               struct vrend_resource *dst,
++                               const struct vrend_blit_info *info, bool fbo,
++                               bool compute, bool requested, unsigned long long start)
++{
++   static _Thread_local unsigned fbo_count, fallback_count, compute_count, slow_count;
++   static _Thread_local unsigned counts[REIMS_BLIT_REASONS];
++   static _Thread_local unsigned samples[REIMS_BLIT_REASONS];
++   const unsigned long long tick = reims_tick();
++   static _Thread_local unsigned long long frequency;
++   unsigned long tid = 0;
++#ifdef _WIN32
++   LARGE_INTEGER qpf;
++   if (!frequency && QueryPerformanceFrequency(&qpf))
++      frequency = qpf.QuadPart;
++   tid = GetCurrentThreadId();
++#endif
++   const bool slow = start && frequency && tick >= start &&
++      tick - start >= (frequency + 9) / 10;
++   if (slow) ++slow_count;
++   const unsigned total = ++reims_total;
++   if (fbo) ++fbo_count;
++   else if (compute) ++compute_count;
++   else ++fallback_count;
++   bool detail = slow || (fbo && fbo_count <= 4) || (compute && compute_count <= 4);
 +   for (unsigned i = 0; i < REIMS_BLIT_REASONS; ++i) {
 +      if (!(info->reims_reject & (1u << i))) continue;
 +      ++counts[i];
 +      if (samples[i] < 4) { ++samples[i]; detail = true; }
 +   }
 +   /* Adjacent samples preserve both phases of alternating blits. */
-+   if (!fbo && ((fallback_count & 63u) == 0 ||
++   if (!fbo && !compute && ((fallback_count & 63u) == 0 ||
 +                (fallback_count > 64 && (fallback_count & 63u) == 1)))
 +      detail = true;
 +   bool summary = total == 1 || !(total & 255u);
 +   if (!detail && !summary) return;
-+   unsigned long long tick = 0, frequency = 0;
-+   unsigned long tid = 0;
-+#ifdef _WIN32
-+   LARGE_INTEGER qpc, qpf;
-+   QueryPerformanceCounter(&qpc);
-+   QueryPerformanceFrequency(&qpf);
-+   tick = (unsigned long long)qpc.QuadPart;
-+   frequency = (unsigned long long)qpf.QuadPart;
-+   tid = GetCurrentThreadId();
-+#endif
 +   if (detail) {
++      /* Independent of execution enablement. Never probe driver state here. */
++      enum reims_xrgb_reason reason = reims_xrgb_static(ctx, src, dst, info);
 +      char src_state[768], dst_state[768];
 +      reims_blit_resource(src_state, sizeof(src_state), src, info->b.src.format, info->src_view);
 +      reims_blit_resource(dst_state, sizeof(dst_state), dst, info->b.dst.format, info->dst_view);
-+      fprintf(stderr, "REIMS_BLIT_DETAIL v=1 tid=%lu qpc=%llu qpf=%llu seq=%u "
++      fprintf(stderr, "REIMS_BLIT_DETAIL v=2 tid=%lu qpc=%llu qpf=%llu seq=%u "
 +              "ctx=%d sub=%d path=%s reject=0x%x gles=%u can_fbo=%u "
++              "start_qpc=%llu slow=%u xrgb_static=%u xrgb_reason=%u compute_requested=%u "
 +              "mask=0x%x filter=%u gl_filter=0x%x scissor=%u(%u,%u,%u,%u) "
 +              "render_condition=%u alpha_blend=%u "
 +              "src_level=%u src_box=%d,%d,%d,%d,%d,%d "
@@ -101,8 +246,9 @@
 +              "y=%d,%d,%d,%d swizzle=%u/%u/%u/%u needs_swizzle=%u "
 +              "srgb_decode=%u srgb_encode=%u src={%s} dst={%s}\n",
 +              tid, tick, frequency, total, ctx->ctx_id, ctx->sub->sub_ctx_id,
-+              fbo ? "fbo" : "gl_fallback", info->reims_reject,
++              fbo ? "fbo" : compute ? "compute" : "gl_fallback", info->reims_reject,
 +              vrend_state.use_gles, info->can_fbo_blit,
++              start, slow, reason == XRGB_OK, reason, requested,
 +              info->b.mask, info->b.filter, info->gl_filter, info->b.scissor_enable,
 +              info->b.scissor.minx, info->b.scissor.miny,
 +              info->b.scissor.maxx, info->b.scissor.maxy,
@@ -122,22 +268,21 @@
 +      for (unsigned i = 0; i < REIMS_BLIT_REASONS; ++i)
 +         used += snprintf(reasons + used, sizeof(reasons) - used, " %s=%u",
 +                          reims_blit_reason_names[i], counts[i]);
-+      fprintf(stderr, "REIMS_BLIT_SUMMARY v=1 tid=%lu qpc=%llu qpf=%llu "
-+              "total=%u fbo=%u fallback=%u limit=%u done=%u%s\n",
-+              tid, tick, frequency, total, fbo_count, fallback_count,
++      fprintf(stderr, "REIMS_BLIT_SUMMARY v=2 tid=%lu qpc=%llu qpf=%llu "
++              "total=%u fbo=%u fallback=%u compute=%u slow=%u limit=%u done=%u%s\n",
++              tid, tick, frequency, total, fbo_count, fallback_count, compute_count, slow_count,
 +              REIMS_BLIT_LIMIT, total == REIMS_BLIT_LIMIT, reasons);
 +   }
 +}
 +#else
 +#define REIMS_BLIT_REASON(info, bit) ((void)0)
 +#define REIMS_BLIT_REJECT(bit) return false
-+#define reims_blit_observe(ctx, src, dst, info, fbo) ((void)0)
 +#endif
 +
  static void vrend_renderer_prepare_blit_extra_info(struct vrend_context *ctx,
                                                     struct vrend_resource *src_res,
                                                     struct vrend_resource *dst_res,
-@@ -10905,6 +11035,7 @@
+@@ -10905,6 +11159,7 @@
     }
  
     if (vrend_blit_needs_swizzle(info->b.dst.format, info->b.src.format)) {
@@ -145,7 +290,7 @@
        info->needs_swizzle = true;
        info->can_fbo_blit = false;
     }
-@@ -10914,6 +11045,7 @@
+@@ -10914,6 +11169,7 @@
  
     if (vrend_blit_needs_redblue_swizzle(src_res, dst_res, &info->b)) {
        VREND_DEBUG(dbg_blit, ctx, "Applying red/blue swizzle during blit involving an external BGR* resource\n");
@@ -153,7 +298,7 @@
        uint8_t temp = info->swizzle[0];
        info->swizzle[0] = info->swizzle[2];
        info->swizzle[2] = temp;
-@@ -10928,18 +11060,22 @@
+@@ -10928,18 +11184,22 @@
          info->b.src.box.height != info->b.dst.box.height)) {
        if (has_feature(feat_ms_scaled_blit))
           info->gl_filter = GL_SCALED_RESOLVE_NICEST_EXT;
@@ -177,7 +322,7 @@
        info->needs_manual_srgb_encode = true;
        info->can_fbo_blit = false;
     }
-@@ -10949,19 +11085,23 @@
+@@ -10949,19 +11209,23 @@
  static bool vrend_renderer_prepare_blit(struct vrend_context *ctx,
                                          struct vrend_resource *src_res,
                                          struct vrend_resource *dst_res,
@@ -206,7 +351,7 @@
  
     /* different depth formats */
     if (vrend_format_is_ds(src_res->base.format) &&
-@@ -10969,14 +11109,14 @@
+@@ -10969,14 +11233,14 @@
        if (src_res->base.format != dst_res->base.format) {
           if (!(src_res->base.format == PIPE_FORMAT_S8_UINT_Z24_UNORM &&
                 (dst_res->base.format == PIPE_FORMAT_Z24X8_UNORM))) {
@@ -223,7 +368,7 @@
  
     /* since upstream mesa change
      * https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/5034
-@@ -10990,7 +11130,7 @@
+@@ -10990,7 +11254,7 @@
         has_bit(src_res->storage_bits, VREND_STORAGE_EGL_IMAGE) !=
         has_bit(dst_res->storage_bits, VREND_STORAGE_EGL_IMAGE) &&
         (src_res->base.nr_samples || dst_res->base.nr_samples)) {
@@ -232,7 +377,7 @@
     }
  
     /* GLES generally doesn't support blitting to a multi-sample FB, and also not
-@@ -11009,12 +11149,12 @@
+@@ -11009,12 +11273,12 @@
        VREND_DEBUG(dbg_blit, ctx, "Use GL fallback because dst:ms:%d src:ms:%d (%d %d %d %d) -> (%d %d %d %d)\n",
                    dst_res->base.nr_samples, src_res->base.nr_samples, info->b.src.box.x, info->b.src.box.x + info->b.src.box.width,
                    info->src_y1, info->src_y2, info->b.dst.box.x, info->b.dst.box.x + info->b.dst.box.width, info->dst_y1, info->dst_y2);
@@ -247,17 +392,161 @@
  
     return true;
  }
-@@ -11210,7 +11350,9 @@
+@@ -11186,11 +11450,120 @@
+ 
+ }
+ 
++#ifdef REIMS_XRGB_COMPUTE
++/* Desktop 4.5. Never borrow guest bindings that could keep a deleted object
++ * alive. The original shader blitter remains responsible for every miss. */
++static bool reims_image_valid(GLuint id, const struct vrend_resource *res, GLint format)
++{
++   if (!glIsTexture(id))
++      return false;
++   GLint actual = 0, width = 0, height = 0, immutable = 0;
++   glGetTextureParameteriv(id, GL_TEXTURE_IMMUTABLE_LEVELS, &immutable);
++   if (immutable != 1)
++      return false;
++   glGetTextureLevelParameteriv(id, 0, GL_TEXTURE_INTERNAL_FORMAT, &actual);
++   glGetTextureLevelParameteriv(id, 0, GL_TEXTURE_WIDTH, &width);
++   glGetTextureLevelParameteriv(id, 0, GL_TEXTURE_HEIGHT, &height);
++   return actual == format && width == (GLint)res->base.width0 &&
++          height == (GLint)res->base.height0;
++}
++
++static GLuint reims_compute_program(void)
++{
++   static const char *const source =
++      "#version 450 core\n"
++      "layout(local_size_x=8, local_size_y=8) in;\n"
++      "layout(binding=0, rgba8) readonly uniform image2D src;\n"
++      "layout(binding=1, rgba8) writeonly uniform image2D dst;\n"
++      "layout(location=0) uniform ivec4 origin;\n"
++      "layout(location=1) uniform ivec2 extent;\n"
++      "void main() {\n"
++      "  ivec2 p = ivec2(gl_GlobalInvocationID.xy);\n"
++      "  if (any(greaterThanEqual(p, extent))) return;\n"
++      "  vec3 rgb = imageLoad(src, origin.xy + ivec2(p.x, -p.y)).rgb;\n"
++      "  imageStore(dst, origin.zw + p, vec4(rgb, 1.0));\n"
++      "}\n";
++   GLuint program = glCreateShaderProgramv(GL_COMPUTE_SHADER, 1, &source);
++   GLint linked = 0;
++   if (program) {
++      glGetProgramiv(program, GL_LINK_STATUS, &linked);
++      if (!linked) {
++         glDeleteProgram(program);
++         return 0;
++      }
++   }
++   return program;
++}
++
++static bool reims_compute_blit(struct vrend_sub_context *sub,
++                               const struct vrend_resource *src,
++                               const struct vrend_resource *dst,
++                               const struct vrend_blit_info *info)
++{
++   GLint query = 0, active = 0, deleting = 0;
++   if (has_feature(feat_pipeline_statistics_query)) {
++      glGetQueryiv(GL_COMPUTE_SHADER_INVOCATIONS_ARB, GL_CURRENT_QUERY, &query);
++      if (query)
++         return false;
++   }
++   glGetIntegerv(GL_CURRENT_PROGRAM, &active);
++   if (active) {
++      glGetProgramiv(active, GL_DELETE_STATUS, &deleting);
++      if (deleting)
++         return false;
++   }
++   /* Reject occupied units before validating textures or saving either binding. */
++   for (GLuint i = 0; i < 2; ++i) {
++      GLint name = 0;
++      glGetIntegeri_v(GL_IMAGE_BINDING_NAME, i, &name);
++      if (name)
++         return false;
++   }
++
++   if (!reims_image_valid(info->src_view, src, GL_RGBA8) ||
++       !reims_image_valid(info->dst_view, dst, GL_RGBA8) ||
++       (info->dst_view != dst->gl_id && !reims_image_valid(dst->gl_id, dst, GL_SRGB8_ALPHA8)))
++      return false;
++
++   GLint access[2], format[2], level[2], layer[2], layered[2];
++   for (GLuint i = 0; i < 2; ++i) {
++      glGetIntegeri_v(GL_IMAGE_BINDING_ACCESS, i, &access[i]);
++      glGetIntegeri_v(GL_IMAGE_BINDING_FORMAT, i, &format[i]);
++      glGetIntegeri_v(GL_IMAGE_BINDING_LEVEL, i, &level[i]);
++      glGetIntegeri_v(GL_IMAGE_BINDING_LAYER, i, &layer[i]);
++      glGetIntegeri_v(GL_IMAGE_BINDING_LAYERED, i, &layered[i]);
++   }
++   if (!sub->reims_program)
++      sub->reims_program = reims_compute_program();
++   if (!sub->reims_program)
++      return false;
++
++   const struct pipe_box *s = &info->b.src.box, *d = &info->b.dst.box;
++   glUseProgram(sub->reims_program);
++   glUniform4i(0, s->x, s->y - 1, d->x, d->y);
++   glUniform2i(1, d->width, d->height);
++   glBindImageTexture(0, info->src_view, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA8);
++   glBindImageTexture(1, info->dst_view, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
++   glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
++   glDispatchCompute(((GLuint)d->width + 7) / 8, ((GLuint)d->height + 7) / 8, 1);
++   /* The next guest access can be a sampler, framebuffer, copy or image. */
++   glMemoryBarrier(GL_ALL_BARRIER_BITS);
++   for (GLuint i = 0; i < 2; ++i)
++      glBindImageTexture(i, 0, level[i], layered[i], layer[i], access[i], format[i]);
++   glUseProgram(active);
++   return true;
++}
++#endif
++
+ static void vrend_renderer_blit_int(struct vrend_context *ctx,
+                                     struct vrend_resource *src_res,
+                                     struct vrend_resource *dst_res,
+                                     const struct pipe_blit_info *info)
+ {
++#ifdef REIMS_BLIT_DIAGNOSTICS
++   bool observe = reims_observing();
++   unsigned long long start = observe ? reims_tick() : 0;
++#endif
+    struct vrend_blit_info blit_info = {
+       .b = *info,
+       .src_view = src_res->gl_id,
+@@ -11210,10 +11583,20 @@
  
     vrend_renderer_prepare_blit_extra_info(ctx, src_res, dst_res, &blit_info);
  
 -   if (vrend_renderer_prepare_blit(ctx, src_res, dst_res, &blit_info)) {
 +   bool reims_fbo = vrend_renderer_prepare_blit(ctx, src_res, dst_res, &blit_info);
-+   reims_blit_observe(ctx, src_res, dst_res, &blit_info, reims_fbo);
++   bool compute = false;
++#ifdef REIMS_XRGB_COMPUTE
++   const char *value = getenv("REIMS_XRGB_COMPUTE");
++   bool requested = value && !strcmp(value, "1");
++   if (!reims_fbo && requested && reims_xrgb_static(ctx, src_res, dst_res, &blit_info) == XRGB_OK)
++      compute = reims_compute_blit(ctx->sub, src_res, dst_res, &blit_info);
++#elif defined(REIMS_BLIT_DIAGNOSTICS)
++   bool requested = false;
++#endif
 +   if (reims_fbo) {
        VREND_DEBUG(dbg_blit, ctx, "BLIT_INT: use FBO blit\n");
        vrend_renderer_blit_fbo(ctx, src_res, dst_res, &blit_info);
-    } else {
+-   } else {
++   } else if (!compute) {
+       blit_info.has_srgb_write_control = has_feature(feat_texture_srgb_decode);
+       blit_info.has_texture_srgb_decode = has_feature(feat_srgb_write_control);
+ 
+@@ -11227,6 +11610,10 @@
+ 
+    if (blit_info.dst_view != dst_res->gl_id)
+       glDeleteTextures(1, &blit_info.dst_view);
++#ifdef REIMS_BLIT_DIAGNOSTICS
++   if (observe)
++      reims_blit_observe(ctx, src_res, dst_res, &blit_info, reims_fbo, compute, requested, start);
++#endif
+ }
+ 
+ void vrend_renderer_blit(struct vrend_context *ctx,
 --- a/src/vrend/vrend_renderer.h
 +++ b/src/vrend/vrend_renderer.h
 @@ -559,6 +559,9 @@

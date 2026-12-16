@@ -18,6 +18,7 @@ def absolute_wsl_path(value):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--compute', action='store_true', help='extract compute from blit-diagnostics.patch')
     p.add_argument('--source', type=Path, required=True, help='read-only pinned source tree')
     p.add_argument('--patch', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True, help='new directory inside this checkout .debug')
@@ -38,7 +39,7 @@ def build_script(output, toolchain, epoxy):
                '-o', str(out / 'xrgb-real-gl.exe'), '-L' + str(prefix / 'lib'),
                '-lepoxy', '-lopengl32', '-lgdi32', '-luser32']
     dependency = ['cp', '--', str(prefix / 'bin/libepoxy-0.dll'), str(out) + '/']
-    return '#!/bin/sh\nset -eu\n' + shlex.join(command) + '\n' + shlex.join(dependency) + '\n'
+    return '#!/bin/sh\nset -eu\nexport TMPDIR=' + shlex.quote(str(out)) + '\n' + shlex.join(command) + '\n' + shlex.join(dependency) + '\n'
 
 
 def sha(path):
@@ -82,17 +83,33 @@ def main(argv=None):
                        cwd=copy, check=True)
     text = (copy / 'src/vrend/vrend_renderer.c').read_text(encoding='utf-8')
     names = ['vrend_xrgb_blit_resource', 'vrend_xrgb_blit_eligible', 'vrend_renderer_try_xrgb_blit']
+    package = Path(__file__).parent
+    prefix = (package / 'xrgb-test-types.h').read_text(encoding='utf-8')
+    if a.compute:
+        record = json.loads((package.parent / 'blit-diagnostics-manifest.json').read_text())
+        if record['patch_sha256'] != sha(patch):
+            raise SystemExit('compute patch hash mismatch')
+        for entry in record['files']:
+            if (sha(a.source / entry['path']) != entry['before_sha256'] or
+                    sha(copy / entry['path']) != entry['after_sha256']):
+                raise SystemExit('renderer hash mismatch: ' + entry['path'])
+        names = ['reims_xrgb_resource', 'reims_xrgb_static', 'reims_image_valid',
+                 'reims_compute_program', 'reims_compute_blit', 'reims_compute_fini']
+        prefix = ('#define REIMS_XRGB_COMPUTE 1\n'
+                  '#define has_feature(f) (epoxy_gl_version() >= 46 || '
+                  'epoxy_has_gl_extension("GL_ARB_pipeline_statistics_query"))\n' + prefix)
+        prefix += re.search(r'enum reims_xrgb_reason \{.*?\};', text, re.S).group() + '\n'
     functions = []
     for name in names:
-        match = re.search(r'static bool ' + name + r'\([^{}]*\{.*?\n\}', text, re.S)
+        match = re.search(r'static (?:bool|GLuint|void|enum reims_xrgb_reason)\s+' +
+                          name + r'\([^{}]*\{.*?\n\}', text, re.S)
         if not match:
             raise SystemExit('missing exact production function ' + name)
         functions.append(match.group())
-    package = Path(__file__).parent
-    prefix = (package / 'xrgb-test-types.h').read_text(encoding='utf-8')
     (a.output / 'production.inc').write_text(prefix + '\n\n'.join(functions), encoding='utf-8')
-    for name in ('xrgb-real-gl.c', 'xrgb-test-adapter.h'):
-        shutil.copyfile(package / name, a.output / name)
+    shutil.copyfile(package / 'xrgb-real-gl.c', a.output / 'xrgb-real-gl.c')
+    adapter = 'compute-test-adapter.h' if a.compute else 'xrgb-test-adapter.h'
+    shutil.copyfile(package / adapter, a.output / 'xrgb-test-adapter.h')
     script = build_script(output, a.wsl_toolchain, a.epoxy_root)
     (a.output / 'build.sh').write_text(script, encoding='utf-8', newline='\n')
     subprocess.run(wsl + ['--exec', '/bin/sh', str(PurePosixPath(output) / 'build.sh')], check=True)
