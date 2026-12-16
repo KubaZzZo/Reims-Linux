@@ -1,14 +1,16 @@
-# Reims-Linux Stage 3 开发预览 0.1.0
+# Reims-Linux Stage 3 开发预览 0.2.0
 
 本地 CLI 工具集，Windows x64 宿主和 Linux amd64 来宾。未签名，未接入桌面设置或自动安装。只在隔离实例上试用。先按 SHA256SUMS 校验文件。共享与离线磁盘用法分别见 SHARE.md 和 DISK.md。
 
 ## Guest Tools
 
+先用同样的连接参数执行 `detect`。返回 absent、ready 或 version-mismatch。连接、权限、安装残缺或协议错误以非零退出码报告。使用 `-guest .\reims-guest ensure` 可在目录缺失时首次安装并探活。重复执行不会改写已安装版本或回退副本。版本不匹配须显式 install。锁屏或桌面会话失效时重新连接并重建基线。Windows 在同一次打开剪贴板期间核对原文本并写入。如果系统清空成功后写入失败，原内容可能丢失，程序报告错误并重建基线。
+
 使用已有 `ssh_port` 转发到来宾 SSH。仅允许宿主回环、非 root 账号、显式身份文件和已通过可信渠道核对的 known_hosts，端口要与 `[127.0.0.1]:端口` 记录一致。需 Windows OpenSSH 和支持非交互公钥认证的 Linux SSH 服务。只提供路径，切勿发送私钥。账号本身有普通 SSH 权限，功能开关仅约束本程序。无需改动 Reims-Go SDK。替换下面的测试参数后在解压目录执行。
 
 ```powershell
 $vm = @('-port','2226','-user','demo','-identity','C:\Private\guest_key','-known-hosts','C:\Private\known_hosts')
-.\reims-tools.exe @vm -guest .\reims-guest install
+.\reims-tools.exe @vm -guest .\reims-guest ensure
 .\reims-tools.exe @vm status
 .\reims-tools.exe @vm info
 .\reims-tools.exe @vm watch

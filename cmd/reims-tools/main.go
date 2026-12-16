@@ -12,7 +12,6 @@ import (
 	"os/signal"
 	"time"
 
-	"reims-linux/internal/clipboard"
 	"reims-linux/internal/guesttools"
 )
 
@@ -166,7 +165,7 @@ func run(ctx context.Context) error {
 	case "status", "info", "time", "poweroff":
 		return session(ctx, args, op, guesttools.Clipboard{})
 	case "watch", "clipboard":
-		local := guesttools.Clipboard{Read: clipboard.Read, Write: clipboard.Write, NoText: clipboard.ErrNoText, NonText: clipboard.ErrNonText}
+		local := localClipboard()
 		for ctx.Err() == nil {
 			err := session(ctx, args, op, local)
 			if ctx.Err() != nil {
