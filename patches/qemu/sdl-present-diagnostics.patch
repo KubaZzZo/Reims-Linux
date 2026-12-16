@@ -1,0 +1,244 @@
+diff --git a/ui/sdl2.c b/ui/sdl2.c
+index c7f177666cfcaec22453b2d6987efecd810730a7..c9bf91a11dd73d8e84c1adbe18b642dc0096d1fb 100644
+--- a/ui/sdl2.c
++++ b/ui/sdl2.c
+@@ -39,6 +39,141 @@
+ #include <X11/Xlib.h>
+ #endif
+ 
++#ifdef _WIN32
++static INIT_ONCE sdl_trace_once = INIT_ONCE_STATIC_INIT;
++static SRWLOCK sdl_trace_lock = SRWLOCK_INIT;
++static HANDLE sdl_trace_file;
++static int64_t sdl_trace_hz;
++
++/* Write each record directly, including any remainder after a short write. */
++static bool sdl_trace_write(HANDLE file, const char *data, DWORD size)
++{
++    while (size) {
++        DWORD written;
++
++        if (!WriteFile(file, data, size, &written, NULL) || !written) {
++            return false;
++        }
++        data += written;
++        size -= written;
++    }
++    return true;
++}
++
++static BOOL CALLBACK sdl_trace_init(PINIT_ONCE once, PVOID arg, PVOID *context)
++{
++    static const char header[] =
++        "qpc_begin,qpc_end,qpc_hz,pid,tid,kind\n";
++    DWORD size = GetEnvironmentVariableW(L"REIMS_SDL_TRACE", NULL, 0);
++    g_autofree wchar_t *path = NULL;
++    LARGE_INTEGER hz;
++    DWORD len;
++    HANDLE file;
++
++    (void)once;
++    (void)arg;
++    (void)context;
++    if (size <= 1) {
++        return TRUE;
++    }
++    path = g_try_new(wchar_t, size);
++    len = path ? GetEnvironmentVariableW(L"REIMS_SDL_TRACE", path, size) : 0;
++    if (!len || len >= size || !QueryPerformanceFrequency(&hz) ||
++        hz.QuadPart <= 0) {
++        goto fail;
++    }
++    file = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_NEW,
++                       FILE_ATTRIBUTE_NORMAL, NULL);
++    if (file == INVALID_HANDLE_VALUE) {
++        goto fail;
++    }
++    if (!sdl_trace_write(file, header, sizeof(header) - 1)) {
++        CloseHandle(file);
++        goto fail;
++    }
++    sdl_trace_file = file;
++    sdl_trace_hz = hz.QuadPart;
++    return TRUE;
++
++fail:
++    fprintf(stderr, "REIMS_SDL_TRACE: cannot start trace\n");
++    return TRUE;
++}
++
++/* Retire a broken stream once. Never append another row to a torn one. */
++static void sdl_trace_record(const char *line, int len)
++{
++    bool failed = false;
++
++    AcquireSRWLockExclusive(&sdl_trace_lock);
++    if (sdl_trace_file &&
++        (len <= 0 || !sdl_trace_write(sdl_trace_file, line, len))) {
++        CloseHandle(sdl_trace_file);
++        sdl_trace_file = NULL;
++        failed = true;
++    }
++    ReleaseSRWLockExclusive(&sdl_trace_lock);
++    if (failed) {
++        fprintf(stderr, "REIMS_SDL_TRACE: incomplete trace, discard run\n");
++    }
++}
++
++/* A negative tick means tracing is disabled. Frequency is immutable. */
++static int64_t sdl_trace_now(void)
++{
++    DWORD saved = GetLastError();
++    LARGE_INTEGER now;
++    int64_t tick = -1;
++
++    if (InitOnceExecuteOnce(&sdl_trace_once, sdl_trace_init, NULL, NULL) &&
++        sdl_trace_hz) {
++        if (QueryPerformanceCounter(&now) && now.QuadPart >= 0) {
++            tick = now.QuadPart;
++        } else {
++            sdl_trace_record(NULL, 0);
++        }
++    }
++    SetLastError(saved);
++    return tick;
++}
++
++static void sdl_trace_interval(int64_t begin, int64_t end, const char *kind)
++{
++    char line[160];
++    DWORD saved = GetLastError();
++    int len = snprintf(line, sizeof(line),
++                       "%" PRId64 ",%" PRId64 ",%" PRId64 ",%lu,%lu,%s\n",
++                       begin, end, sdl_trace_hz, GetCurrentProcessId(),
++                       GetCurrentThreadId(), kind);
++
++    sdl_trace_record(line, end >= begin && len < (int)sizeof(line) ? len : 0);
++    SetLastError(saved);
++}
++
++void reims_sdl_swap(SDL_Window *window);
++void reims_sdl_present(SDL_Renderer *renderer);
++
++void reims_sdl_swap(SDL_Window *window)
++{
++    int64_t begin = sdl_trace_now();
++
++    SDL_GL_SwapWindow(window);
++    if (begin >= 0) {
++        sdl_trace_interval(begin, sdl_trace_now(), "sdl_swap");
++    }
++}
++
++void reims_sdl_present(SDL_Renderer *renderer)
++{
++    int64_t begin = sdl_trace_now();
++
++    SDL_RenderPresent(renderer);
++    if (begin >= 0) {
++        sdl_trace_interval(begin, sdl_trace_now(), "sdl_present");
++    }
++}
++#endif
++
+ static int sdl2_num_outputs;
+ static struct sdl2_console *sdl2_console;
+ 
+@@ -685,6 +820,21 @@ void sdl2_poll_events(struct sdl2_console *scon)
+     bool allow_close = true;
+     int idle = 1;
+ 
++#ifdef _WIN32
++    /* The gap excludes work inside the previous poll on this thread. */
++    static _Thread_local int64_t last_end = -1;
++    int64_t begin = sdl_trace_now();
++
++    if (begin >= 0) {
++        DWORD saved = GetLastError();
++
++        if (last_end >= 0) {
++            sdl_trace_interval(last_end, begin, "pump_gap");
++        }
++        SetLastError(saved);
++    }
++#endif
++
+     /* Apply deferred mouse mode change from I/O thread */
+     sdl_apply_pending_mouse_mode(scon);
+ 
+@@ -748,6 +898,14 @@ void sdl2_poll_events(struct sdl2_console *scon)
+         scon->idle_counter = 0;
+         scon->dcl.update_interval = SDL2_REFRESH_INTERVAL_BUSY;
+     }
++#ifdef _WIN32
++    if (begin >= 0) {
++        DWORD saved = GetLastError();
++
++        last_end = sdl_trace_now();
++        SetLastError(saved);
++    }
++#endif
+ }
+ 
+ static void sdl_mouse_warp(DisplayChangeListener *dcl,
+diff --git a/ui/sdl2-gl.c b/ui/sdl2-gl.c
+index f3ff45a9e39894d7b4bd08b1c60c434ef03212e1..6b830439e8c2d19e9e1050375b9136b71a8f3c2b 100644
+--- a/ui/sdl2-gl.c
++++ b/ui/sdl2-gl.c
+@@ -32,6 +32,12 @@
+ #include "ui/input.h"
+ #include "ui/sdl2.h"
+ 
++#ifdef _WIN32
++void reims_sdl_swap(SDL_Window *window);
++#else
++#define reims_sdl_swap SDL_GL_SwapWindow
++#endif
++
+ static void sdl2_set_scanout_mode(struct sdl2_console *scon, bool scanout)
+ {
+     if (scon->scanout_mode == scanout) {
+@@ -58,7 +64,7 @@ static void sdl2_gl_render_surface(struct sdl2_console *scon)
+     surface_gl_setup_viewport(scon->gls, scon->surface, ww, wh);
+ 
+     surface_gl_render_texture(scon->gls, scon->surface);
+-    SDL_GL_SwapWindow(scon->real_window);
++    reims_sdl_swap(scon->real_window);
+ }
+ 
+ void sdl2_gl_update(DisplayChangeListener *dcl,
+@@ -251,7 +257,7 @@ void sdl2_gl_scanout_flush(DisplayChangeListener *dcl,
+     egl_fb_setup_default(&scon->win_fb, ww, wh, 0, 0);
+     egl_fb_blit(&scon->win_fb, &scon->guest_fb, !scon->y0_top);
+ 
+-    SDL_GL_SwapWindow(scon->real_window);
++    reims_sdl_swap(scon->real_window);
+ 
+     /* Keep poll rate high while frames are being presented */
+     scon->idle_counter = 0;
+diff --git a/ui/sdl2-2d.c b/ui/sdl2-2d.c
+index 73052383c2e0f0c00e2b559711edc1fb413ba763..72a478ff65bb89c546024c837fe11545ad73b097 100644
+--- a/ui/sdl2-2d.c
++++ b/ui/sdl2-2d.c
+@@ -28,6 +28,12 @@
+ #include "ui/input.h"
+ #include "ui/sdl2.h"
+ 
++#ifdef _WIN32
++void reims_sdl_present(SDL_Renderer *renderer);
++#else
++#define reims_sdl_present SDL_RenderPresent
++#endif
++
+ void sdl2_2d_update(DisplayChangeListener *dcl,
+                     int x, int y, int w, int h)
+ {
+@@ -53,7 +59,7 @@ void sdl2_2d_update(DisplayChangeListener *dcl,
+                       surface_stride(surf));
+     SDL_RenderClear(scon->real_renderer);
+     SDL_RenderCopy(scon->real_renderer, scon->texture, NULL, NULL);
+-    SDL_RenderPresent(scon->real_renderer);
++    reims_sdl_present(scon->real_renderer);
+ }
+ 
+ void sdl2_2d_switch(DisplayChangeListener *dcl,

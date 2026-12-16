@@ -51,11 +51,18 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(json.loads(output.read_text()), payload)
             self.assertEqual(list(pathlib.Path(directory).glob('.stage2-*')), [])
 
-    def start(self, output, seconds=2):
-        process = subprocess.Popen([sys.executable, str(SERVER), '--port', '0', '--seconds', str(seconds), '--output', str(output)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    def start(self, output, seconds=2, anchors=False):
+        argv = [sys.executable, str(SERVER), '--port', '0', '--seconds', str(seconds), '--output', str(output)]
+        if anchors:
+            argv.append('--anchors')
+        # A burst can fill a Windows pipe before communicate() drains it.
+        self.server_errors = self.enterContext(tempfile.TemporaryFile(dir=TMP, mode='w+', errors='replace'))
+        process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=self.server_errors, text=True)
         self.addCleanup(self.cleanup_process, process)
         first = process.stdout.readline()
-        self.assertTrue(first, process.stderr.read() if process.poll() is not None else 'missing ready line')
+        if not first:
+            self.server_errors.seek(0)
+            self.fail('missing ready line: ' + self.server_errors.read())
         return process, json.loads(first)['port']
 
     @staticmethod
@@ -66,7 +73,9 @@ class ServerTests(unittest.TestCase):
 
     def assert_clean_exit(self, process, timeout):
         process.wait(timeout=timeout)
-        stdout, stderr = process.communicate(timeout=5)
+        stdout, _ = process.communicate(timeout=5)
+        self.server_errors.seek(0)
+        stderr = self.server_errors.read()
         self.assertEqual(process.returncode, 0, stdout + stderr)
         self.assertNotIn('_enter_buffered_busy', stderr)
 
@@ -95,6 +104,62 @@ class ServerTests(unittest.TestCase):
             rejected = subprocess.run([sys.executable, str(SERVER), '--output', str(output)], capture_output=True, timeout=3)
             self.assertNotEqual(rejected.returncode, 0)
             self.assertEqual(original, output.read_bytes())
+
+    def get_anchor(self, port, query, expected=200):
+        conn = http.client.HTTPConnection('127.0.0.1', port, timeout=2)
+        try:
+            conn.request('GET', '/anchor?' + query)
+            response = conn.getresponse()
+            self.assertEqual(response.status, expected)
+            body = response.read()
+            if expected == 200:
+                self.assertEqual(response.getheader('Cache-Control'), 'no-store')
+                return json.loads(body)
+        finally:
+            conn.close()
+
+    def test_anchor_opt_in_and_exclusive_log(self):
+        with tempfile.TemporaryDirectory(dir=TMP) as directory:
+            output = pathlib.Path(directory) / 'browser.json'
+            log = output.with_name('browser-anchors.jsonl')
+            process, port = self.start(output)
+            self.get_anchor(port, 'pageId=one&phase=measuring&sequence=3', 404)
+            self.assertFalse(log.exists())
+            self.cleanup_process(process)
+            log.write_bytes(b'sentinel')
+            for target in (output, log):
+                rejected = subprocess.run([sys.executable, str(SERVER), '--port', '0', '--anchors',
+                                           '--output', str(target)], capture_output=True, timeout=3)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertEqual(log.read_bytes(), b'sentinel')
+            self.assertFalse(output.exists())
+
+    def test_anchor_validation_budget_and_stop(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory(dir=TMP))
+        output = pathlib.Path(directory) / 'browser.json'
+        log = output.with_name('browser-anchors.jsonl')
+        process, port = self.start(output, seconds=15, anchors=True)
+        with self.subTest(port=port):
+            query = 'pageId=page-1&phase=measuring&sequence=3'
+            invalid = [query + '&sequence=4', query + '&extra=1', query[:-1] + '-1',
+                       query[:-1] + '100', query.replace('measuring', 'wrong'),
+                       query.replace('page-1', '%20'), query.replace('page-1', 'a' * 1024)]
+            for value in invalid:
+                self.get_anchor(port, value, 400)
+            self.assertEqual(log.read_bytes(), b'')
+            rows = []
+            for index in range(64 - len(invalid)):
+                phase = 'before-warmup' if index < 3 else 'measuring' if index < 54 else 'after-measurement'
+                row = self.get_anchor(port, f'pageId=page-1&phase={phase}&sequence={index}')
+                self.assertEqual((row['pageId'], row['phase'], row['sequence']), ('page-1', phase, index))
+                self.assertLessEqual(int(row['guestReceiveMonotonicNs']), int(row['guestSendMonotonicNs']))
+                self.assertIn('guestBootId', row)
+                rows.append(row)
+            self.get_anchor(port, query, 400)
+            self.assertEqual([json.loads(line) for line in log.read_bytes().splitlines()], rows)
+            output.with_suffix('.stop').touch(exist_ok=False)
+            self.assert_clean_exit(process, timeout=3)
+            self.assertFalse(output.exists())
 
     def test_stalled_body_cannot_outlive_server(self):
         with tempfile.TemporaryDirectory(dir=TMP) as directory:

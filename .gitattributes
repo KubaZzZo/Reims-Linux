@@ -20,3 +20,6 @@
 /scripts/stage2-clock*.py text eol=lf
 /scripts/stage2-fences*.py text eol=lf
 /scripts/vulkan-devices*.py text eol=lf
+/scripts/stage2-guest-trace.sh text eol=lf
+/patches/qemu/sdl-present-diagnostics.patch -text -diff
+/patches/qemu/whpx-interrupt-diagnostics.patch -text -diff

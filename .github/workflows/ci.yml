@@ -99,3 +99,28 @@ jobs:
           if ($LASTEXITCODE) { throw 'Vulkan identity tests failed' }
           python scripts/stage2-vulkan-visible-test.py
           if ($LASTEXITCODE) { throw 'Vulkan visibility tests failed' }
+
+      - name: Test Stage 2 P2 diagnostics offline
+        run: |
+          python scripts/stage2-p2-profile-test.py
+          if ($LASTEXITCODE) { throw 'P2 profile tests failed' }
+          python scripts/stage2-timer-test.py
+          if ($LASTEXITCODE) { throw 'Timer tests failed' }
+          python scripts/stage2-whpx-test.py
+          if ($LASTEXITCODE) { throw 'WHPX tests failed' }
+          python scripts/stage2-compositor-test.py
+          if ($LASTEXITCODE) { throw 'Compositor tests failed' }
+          python scripts/stage2-present-test.py
+          if ($LASTEXITCODE) { throw 'Present tests failed' }
+          python scripts/stage2-timeline-test.py
+          if ($LASTEXITCODE) { throw 'Timeline tests failed' }
+          python scripts/tests/test_stage2_gap_correlate.py
+          if ($LASTEXITCODE) { throw 'Gap correlation tests failed' }
+          pwsh -NoProfile -File scripts/stage2-p2-capture-test.ps1
+          if ($LASTEXITCODE) { throw 'P2 capture tests failed' }
+          pwsh -NoProfile -File scripts/stage2-etw-test.ps1
+          if ($LASTEXITCODE) { throw 'ETW tests failed' }
+          pwsh -NoProfile -File scripts/stage2-display-test.ps1
+          if ($LASTEXITCODE) { throw 'Display tests failed' }
+          pwsh -NoProfile -File scripts/stage2-device-loss-test.ps1
+          if ($LASTEXITCODE) { throw 'Device loss tests failed' }

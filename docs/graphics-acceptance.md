@@ -4,6 +4,8 @@
 
 2026-12-11 当前验收：**Stage 2 未通过**。共享 BAR 固件修复已在前轮验证并新增受控启动配置，本轮完成合并 Venus/H.264 DLL 的 NVIDIA 可见输出、Intel VirGL 浏览器、Intel VA-API 300 帧逐像素对照与第二次受控冷启动持久化。KDE 仍有 100–157 ms 长帧，尚无根因级修复的前后多轮对照。ETW 权限、SDL Present、三桌面新运行时完整矩阵、物理输入、高 DPI、真实 GPU 故障恢复及长时测试均未完成。详细数据与原始日志索引见[本轮报告](stage2-frame-pacing-2026-12-11.md)。下方历史原固件 NVIDIA 超时结论保留其测试时点，不能套用于已启用补丁的受控配置。
 
+2026-12-16 更新见[长帧隔离实测](stage2-p2-isolation.md)、[采集与复算命令](stage2-p2-diagnostics.md)和[缩放与设备丢失测试准备](stage2-device-loss.md)。阶段 2 仍未通过。
+
 ## 前置条件与数据纪律
 
 从 Ubuntu 官方获取桌面 ISO，独立获取同目录的 `SHA256SUMS`，对照计算整张 ISO 的 SHA-256。运行时安装包须与官方发布资产摘要一致；解包运行，再固定 QEMU、qemu-img、CODE 和 VARS 摘要。不要发布二进制，也不要修改全局显卡偏好。
