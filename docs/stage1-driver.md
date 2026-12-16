@@ -37,7 +37,7 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 & $hostExe --data-root $hostRoot plugin list | Out-Host
 ```
 
-清单按宿主实际字段使用 `schema: 1`、SemVer `0.1.0`、`engines.pluginApi: >=1.3.0 <2.0.0`、`platforms: [windows-x64]`、`entry.sidecar` 与 `contributes.guestDrivers`。没有 UI 代码，故不无谓限制 UI API。权限为 `driver:vm`、`process:spawn`、`vm:control`、`fs:plugin_data`、`fs:vm_dir` 和 `vm:read`。`vm:control` 是 Broker 强制停止 VMRef 的实际授权要求。
+清单按宿主实际字段使用 `schema: 1`、SemVer `0.2.0`、`engines.pluginApi: >=1.3.0 <2.0.0`、`platforms: [windows-x64]`、`entry.sidecar` 与 `contributes.guestDrivers`。通过 `vm.toolbar` 菜单打开[配套管理窗口](../cmd/reims-tools/README.md)，使用 `ui:slot`。其余权限为 `driver:vm`、`process:spawn`、`vm:control`、`fs:plugin_data`、`fs:vm_dir` 和 `vm:read`。`vm:control` 是 Broker 强制停止 VMRef 的实际授权要求。
 
 ## 运行时与数据目录
 

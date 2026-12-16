@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"syscall"
 
+	"reims-linux/internal/guesttools"
 	"reims-linux/internal/share"
 )
 
@@ -36,6 +37,7 @@ const help = `reims-share  目录共享（双向 TLS）
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	guesttools.CancelOnManagerExit(stop)
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	if err != nil && !errors.Is(err, flag.ErrHelp) {

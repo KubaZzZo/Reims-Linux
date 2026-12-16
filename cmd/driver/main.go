@@ -16,7 +16,7 @@ import (
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
-		fmt.Println("Reims-Linux 0.1.0; Reims-Go f080c634b995; pluginApi " + pluginsdk.PluginAPIVersion)
+		fmt.Println("Reims-Linux 0.2.0; Reims-Go f080c634b995; pluginApi " + pluginsdk.PluginAPIVersion)
 		return
 	}
 	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {

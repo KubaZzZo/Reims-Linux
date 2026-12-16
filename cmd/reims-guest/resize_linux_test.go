@@ -2,6 +2,22 @@ package main
 
 import "testing"
 
+func TestHotplugWithoutActiveMarker(t *testing.T) {
+	const query = `Virtual-1 connected primary 1280x800+0+0
+   1232x752     164.99 +
+   1280x768      59.87
+  1280x800 (0x41) 236.070MHz -HSync -VSync
+`
+	_, mode, current, err := chooseMode(query, 1232, 752)
+	if err != nil || current != "1280x800" || mode != "1232x752" {
+		t.Fatal(mode, current, err)
+	}
+	_, mode, _, err = chooseMode(query, 1280, 800)
+	if err != nil || mode != "1280x768" {
+		t.Fatal(mode, err)
+	}
+}
+
 func TestChooseMode(t *testing.T) {
 	const screen = `Screen 0: minimum 320 x 200, current 1280 x 800, maximum 8192 x 8192
 Virtual-1 connected primary 1280x800+0+0

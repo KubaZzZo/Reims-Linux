@@ -1,6 +1,18 @@
-# Reims-Linux Stage 3 开发预览 0.2.1
+# Reims-Linux Stage 3 开发预览 0.3.0
 
-本地 CLI 工具集，Windows x64 宿主和 Linux amd64 来宾。未签名，未接入桌面设置，首次安装需主动运行 ensure。只在隔离实例上试用。先按 SHA256SUMS 校验文件。共享与离线磁盘用法分别见 SHARE.md 和 DISK.md。
+Windows x64 宿主和 Linux amd64 来宾。开发包未签名，仅在可信隔离实例上试用。
+
+## Linux 宿客管理
+
+1. 在 Windows 上使用 Go 1.26 和系统 .NET Framework 4.x 编译器运行 [stage1.ps1 package](../../docs/stage1-driver.md)。脚本输出插件目录和同批的 `-desktop` 目录。指定 `-HostExe` 会额外生成插件 ZIP。
+2. 按驱动说明链接或安装插件。把同批 `-desktop` 目录内的五个文件放入 Reims-Go 数据根目录下的 `plugins/data/community.reims-linux/desktop/`，勿放入插件 ZIP 或共享目录。驱动在打开窗口前核对五个文件的 SHA-256。升级时关闭旧窗口并一起更新。
+3. 在常驻 Reims-Go 桌面选择虚拟机，在更多菜单中选择「Linux 宿客管理」。当前宿主的工具栏槽位也会显示在其他驱动页面，窗口只列出本插件管理的 Linux 虚拟机。短命 CLI 退出会结束驱动，不能用于保持窗口。
+4. 「端口映射」在停机时设置 SSH 和所有开发端口。启动后刷新列表，填写账号、身份文件和已验证的 known_hosts 路径。先检测，再选择首次安装或显式更新。窗口不保存身份信息。
+5. 「Guest Tools」可选文本方向、启停同步和跟随、发送文件。来宾需分别授权。「共享目录」创建配对并启动单目录服务，默认只读。按[共享说明](../reims-share/README.md)安全交付 guest 凭据并在来宾挂载 work。持有配对凭据的来宾均能访问对应服务。关闭管理窗口前先完成写回并卸载，窗口关闭会停止它启动的任务。
+
+## Windows 向 Linux 发送文件
+
+在未锁定的来宾桌面以普通用户运行 `(umask 077 && touch ~/.local/lib/reims-guest/allow-drop)`。将一个普通文件拖至管理窗口的蓝色区域，或点击选择。CLI 可使用下文的连接参数运行 `.\reims-tools.exe @vm -file 'D:\Work\示例.txt' send`。单文件上限 1 GiB，不接受目录、隐藏点文件或符号链接。接收时先写临时文件，校验长度、SHA-256 和会话授权后才在 `~/Reims-Inbox` 发布，重名拒绝覆盖。连接中断时先核对来宾目录。移走 allow-drop 即撤销授权，卸载不删除已接收文件。
 
 ## Guest Tools
 
@@ -31,14 +43,14 @@ $vm = @('-vm-dir','D:\ReimsData\plugins\data\community.reims-linux\vms\ubuntu','
 
 ## 窗口跟随（实验性）
 
-需要已命名的 SDL 窗口、0.2.1 来宾程序、单屏 X11、xrandr 和未锁定的活动登录会话。Wayland 和多屏暂不支持。在来宾中显式开启，已有文件请先核对所有者和权限。
+需要已命名的 SDL 窗口、0.3.0 来宾程序和未锁定的活动登录会话。单屏 X11 使用 xrandr，KDE Wayland 实验支持使用 kscreen-doctor，仅处理未旋转的单屏，保留缩放和布局。多屏和其他 Wayland 桌面暂不支持。在来宾中显式开启，已有文件请先核对所有者和权限。
 
 ~~~bash
 umask 077
 touch "$HOME/.local/lib/reims-guest/allow-resize"
 ~~~
 
-在 Windows 使用上面的目录参数执行 `.\reims-tools.exe @vm follow`。程序每 400 ms 采样一次，连续两次尺寸相同时请求来宾选择 640×480 至 3840×2160 内最接近的已有模式。窗口可能随来宾模式调整，实际尺寸请看输出。最小化时暂停，连接或切换失败时退出。Ctrl+C 结束跟随后保留最后的分辨率。撤销时移走自己创建的 allow-resize 文件，需要时在来宾显示设置中恢复原分辨率。
+在 Windows 使用上面的目录参数执行 `.\reims-tools.exe @vm follow`。程序每 400 ms 采样一次，连续两次尺寸相同时请求来宾选择 640×480 至 3840×2160 内最接近的已有模式。精确模式尚未出现时会等待并重新探测，切换后回读当前模式。输出区分精确与近似匹配。窗口可能随来宾模式调整，实际尺寸请看输出。最小化时暂停，连接或切换失败时退出。Ctrl+C 结束跟随后保留最后的分辨率。撤销时移走自己创建的 allow-resize 文件，需要时在来宾显示设置中恢复原分辨率。
 
 ## 文本同步
 

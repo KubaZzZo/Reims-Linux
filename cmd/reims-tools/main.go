@@ -129,6 +129,7 @@ func run(ctx context.Context) error {
 	flag.StringVar(&e.identity, "identity", "", "absolute path to SSH key")
 	flag.StringVar(&e.known, "known-hosts", "", "absolute path to verified known_hosts")
 	file := flag.String("guest", "reims-guest", "Linux binary for install")
+	source := flag.String("file", "", "regular file for send")
 	var direction guesttools.Direction
 	flag.Func("direction", "clipboard only: bidirectional (default), host-to-guest or guest-to-host", func(value string) error {
 		if direction != "" || !guesttools.Direction(value).Valid() {
@@ -138,7 +139,7 @@ func run(ctx context.Context) error {
 		return nil
 	})
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "reims-tools [flags] detect|ensure|install|rollback|uninstall|status|info|watch|clipboard|follow|poweroff|time|version")
+		fmt.Fprintln(os.Stderr, "reims-tools [flags] detect|ensure|install|rollback|uninstall|status|info|watch|clipboard|follow|send|poweroff|time|version")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -173,6 +174,8 @@ func run(ctx context.Context) error {
 		return err
 	}
 	switch op {
+	case "send":
+		return send(ctx, args, *source)
 	case "follow":
 		return follow(ctx, target, args)
 	case "detect", "ensure":
@@ -215,6 +218,7 @@ func run(ctx context.Context) error {
 }
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	guesttools.CancelOnManagerExit(cancel)
 	err := run(ctx)
 	cancel()
 	if err != nil {

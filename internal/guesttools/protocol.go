@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	Version  = "0.2.1"
+	Version  = "0.3.0"
 	Protocol = 1
 	MaxText  = 256 << 10
 	maxFrame = 360 << 10 // text travels as base64 so invalid UTF-8 is never repaired
