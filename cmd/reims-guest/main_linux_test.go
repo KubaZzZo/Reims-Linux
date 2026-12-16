@@ -46,3 +46,15 @@ func TestUserPermission(t *testing.T) {
 		t.Fatal("symlink")
 	}
 }
+
+func TestActiveDesktop(t *testing.T) {
+	for _, kind := range []string{"x11", "wayland"} {
+		props := "Active=yes\nLockedHint=no\nUser=1000\nType=" + kind + "\n"
+		if !activeDesktop(props, kind, "1000") || activeDesktop(props, "tty", "1000") || activeDesktop(props, kind, "100") || activeDesktop("Active=yes\nLockedHint=yes\nUser=1000\nType="+kind+"\n", kind, "1000") {
+			t.Fatal(kind)
+		}
+	}
+	if activeDesktop("Active=yes\nLockedHint=no\nUser=1000\nType=wayland\n", "x11", "1000") {
+		t.Fatal("display changed")
+	}
+}

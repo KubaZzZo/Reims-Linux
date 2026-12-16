@@ -156,3 +156,32 @@ func TestNonTextDestination(t *testing.T) {
 		t.Fatal("overwrote non-text selection")
 	}
 }
+
+func TestDesktopTransitionReconnects(t *testing.T) {
+	for _, op := range []string{"hash", "read", "write"} {
+		for _, duringWrite := range []bool{false, true} {
+			if duringWrite && op != "write" {
+				continue
+			}
+			a := Agent{Clipboard: &Clipboard{Read: func(context.Context) (string, error) {
+				if duringWrite {
+					return "before", nil
+				}
+				return "", ErrDesktop
+			}, Write: func(context.Context, string) error { return ErrDesktop }}}
+			q := Request{V: Protocol, Op: op}
+			if op == "write" {
+				q.Expected = digest([]byte("before"))
+				q.Text = []byte("after")
+			}
+			var in, out bytes.Buffer
+			if err := send(&in, a.handle(t.Context(), q)); err != nil {
+				t.Fatal(err)
+			}
+			r, err := (Client{In: &in, Out: &out}).Call(q)
+			if err == nil || errors.Is(err, ErrSelection) || r.Error != ErrDesktop.Error() {
+				t.Fatal(op, r, err)
+			}
+		}
+	}
+}

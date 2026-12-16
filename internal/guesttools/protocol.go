@@ -22,6 +22,10 @@ const (
 	maxFrame = 360 << 10 // text travels as base64 so invalid UTF-8 is never repaired
 )
 
+// End the channel on lock, logout or revocation. A fresh agent re-resolves
+// the desktop environment and the host discards its old selection baseline.
+var ErrDesktop = errors.New("desktop session unavailable")
+
 type System struct {
 	OS                          string
 	Kernel                      string
@@ -164,6 +168,10 @@ func (a Agent) handle(ctx context.Context, q Request) Reply {
 		}
 		if q.Op == "write" {
 			_, current, e := a.Clipboard.sample(ctx)
+			if errors.Is(e, ErrDesktop) {
+				err = e
+				break
+			}
 			if e != nil || current != q.Expected || len(q.Text) == 0 {
 				r.Error = "clipboard changed or unavailable"
 				break
@@ -179,6 +187,9 @@ func (a Agent) handle(ctx context.Context, q Request) Reply {
 		}
 	default:
 		r.Error = "unsupported operation"
+	}
+	if errors.Is(err, ErrDesktop) {
+		return Reply{V: Protocol, Version: Version, Error: ErrDesktop.Error()}
 	}
 	if err != nil {
 		return Reply{V: Protocol, Version: Version, Error: "guest operation failed or permission denied"}

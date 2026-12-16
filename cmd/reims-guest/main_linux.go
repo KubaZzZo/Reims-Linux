@@ -87,8 +87,11 @@ func unlocked(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	b, err := exec.CommandContext(ctx, "/usr/bin/loginctl", "show-session", id, "-p", "Active", "-p", "LockedHint", "-p", "User", "-p", "Type").Output()
-	props := "\n" + string(b)
-	return err == nil && strings.Contains(props, "\nUser="+strconv.Itoa(os.Geteuid())+"\n") && strings.Contains(props, "\nActive=yes\n") && strings.Contains(props, "\nLockedHint=no\n") && (strings.Contains(props, "\nType=x11\n") || strings.Contains(props, "\nType=wayland\n"))
+	return err == nil && activeDesktop(string(b), os.Getenv("XDG_SESSION_TYPE"), strconv.Itoa(os.Geteuid()))
+}
+func activeDesktop(data, kind, user string) bool {
+	props := "\n" + data
+	return (kind == "x11" || kind == "wayland") && strings.Contains(props, "\nUser="+user+"\n") && strings.Contains(props, "\nActive=yes\n") && strings.Contains(props, "\nLockedHint=no\n") && strings.Contains(props, "\nType="+kind+"\n")
 }
 func serve(desktopTest bool) error {
 	if os.Geteuid() == 0 {
@@ -104,11 +107,17 @@ func serve(desktopTest bool) error {
 	a := guesttools.Agent{Info: info}
 	if len(os.Args) == 1 && allowed("poweroff") {
 		a.PowerOff = func(ctx context.Context) error {
+			if !allowed("poweroff") {
+				return os.ErrPermission
+			}
 			return run(ctx, "systemctl", "--no-ask-password", "--no-block", "poweroff")
 		}
 	}
 	if len(os.Args) == 1 && allowed("time") {
 		a.SetTime = func(ctx context.Context, unix int64) error {
+			if !allowed("time") {
+				return os.ErrPermission
+			}
 			return run(ctx, "timedatectl", "--no-ask-password", "set-time", "@"+strconv.FormatInt(unix, 10))
 		}
 	}
@@ -123,12 +132,12 @@ func serve(desktopTest bool) error {
 		os.Setenv("PATH", "/usr/bin:/bin:"+filepath.Join(home, ".local/bin"))
 		a.Clipboard = &guesttools.Clipboard{Read: func(ctx context.Context) (string, error) {
 			if !allowed("clipboard") || (managed && !unlocked(ctx)) {
-				return "", os.ErrPermission
+				return "", guesttools.ErrDesktop
 			}
 			return clipboard.Read(ctx)
 		}, Write: func(ctx context.Context, s string) error {
 			if !allowed("clipboard") || (managed && !unlocked(ctx)) {
-				return os.ErrPermission
+				return guesttools.ErrDesktop
 			}
 			return clipboard.Write(ctx, s)
 		}, NoText: clipboard.ErrNoText, NonText: clipboard.ErrNonText}

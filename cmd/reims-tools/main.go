@@ -50,7 +50,8 @@ func session(parent context.Context, args []string, op string, local guesttools.
 	var state guesttools.Sync
 	paused := false
 	for first := true; ; first = false {
-		if first || op == "watch" {
+		// Paused host selections can suppress all other RPCs.
+		if first || op == "watch" || paused {
 			r, err := call(guesttools.Request{Op: "ping"})
 			if err != nil {
 				return fmt.Errorf("guest unavailable (check pinned SSH, installation and session): %w", err)
