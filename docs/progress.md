@@ -1,6 +1,10 @@
 # 开发进度
 
-2026-12-11 晚间当前状态：[长帧分段诊断与受控运行时集成](stage2-frame-pacing-2026-12-11.md)。Stage 2 未通过、Stage 3 不启动。OVMF 修复已完成前轮 X11/Wayland 实机验证，本轮加入显式固件配置与原 CODE 回退；启用 Venus 的 H.264 修正 DLL 已在独立受控运行时启动，NVIDIA Vulkan 可见输出、Intel VirGL 浏览器及 Intel VA-API 三组共 300 帧逐像素对照通过。第二次受控冷启动三轮 NVIDIA 呈现完成，存量及新增持久文件摘要一致。P2 六页 1080p 仍有 100–150 ms 长帧，合并运行时仍有 157 ms 长帧，未修复；ETW 因权限不足不可采集，SDL Present 未分段。Intel 重复条目已追溯到 Windows DXGI/原生 Vulkan，来宾 UUID 冲突由 Mesa Venus 按 vendor/device 生成 UUID 且清空 LUID 导致；Windows 重复适配器生成原因仍待查。稳定安装、原固件模板、原盘与存量 VARS 未替换；原盘离线检查零错误。下方早间记录保留当时状态，不作为当前固件修复结论。
+2026-12-16 [Stage 3 预览 0.2.0 与 P2 复核](parallel-2026-12-16.md)。已验证 Guest Tools 跨重启重连、共享自动重挂和离线快照校验。Stage 2 仍未验收。
+
+2026-12-15 [双线交付与实测](parallel-2026-12-15.md)。Stage 2 未通过。Stage 3 已并行启动，Guest Tools、文本剪贴板、共享与离线盘工具独立验收。Stage 4 未发布。下文为历史记录。
+
+2026-12-11 晚间状态：[长帧分段诊断与受控运行时集成](stage2-frame-pacing-2026-12-11.md)。Stage 2 未通过、Stage 3 不启动。OVMF 修复已完成前轮 X11/Wayland 实机验证，本轮加入显式固件配置与原 CODE 回退；启用 Venus 的 H.264 修正 DLL 已在独立受控运行时启动，NVIDIA Vulkan 可见输出、Intel VirGL 浏览器及 Intel VA-API 三组共 300 帧逐像素对照通过。第二次受控冷启动三轮 NVIDIA 呈现完成，存量及新增持久文件摘要一致。P2 六页 1080p 仍有 100–150 ms 长帧，合并运行时仍有 157 ms 长帧，未修复；ETW 因权限不足不可采集，SDL Present 未分段。Intel 重复条目已追溯到 Windows DXGI/原生 Vulkan，来宾 UUID 冲突由 Mesa Venus 按 vendor/device 生成 UUID 且清空 LUID 导致；Windows 重复适配器生成原因仍待查。稳定安装、原固件模板、原盘与存量 VARS 未替换；原盘离线检查零错误。下方早间记录保留当时状态，不作为当前固件修复结论。
 
 2026-12-11 早间续接：[完整检查与 NVIDIA 冷启动复验](stage2-cold-validation-2026-12-11.md)完成。全量 test（不复用测试结果缓存）、vet、build 通过；独立冷启动中，原始 UC 布局 NVIDIA 25 秒超时，临时修复后三轮 180 帧通过，恢复原布局又超时，保留逐像素/API及无遮挡画面证据。隔离 Broker 捕获真实 QEMU 完整启动至正常退出，原盘离线检查零错误。持久修复、Wayland 与 P2 长帧仍未完成。
 
@@ -23,7 +27,8 @@
 | 阶段 1 客体渲染器 | 本机复测完成 | 已安装的 Ubuntu Wayland 会话中，GLX 与 Wayland EGL 的 OpenGL 路径使用 VirGL 和 RTX 4050。Vulkan 仅枚举到 `llvmpipe` CPU 设备。见[桌面真机验证](stage1-driver.md#桌面真机验证)。 |
 | 阶段 1 实体键盘 | 本机通过 | 操作者在 L3 驱动启动的 Ubuntu 桌面终端用实体键盘输入 `echo PHYSICAL-B` 并按 Enter，截图显示命令和预期输出 `PHYSICAL-B`。 |
 | 阶段 2 图形集成 | 继续推进，桌面流畅度未验收 | 固件/日志/合并 DLL 受控集成已补测，P2 仍有长帧。VirGL 同步缩放、DPI、物理输入到光子、真实 GPU 丢失、三桌面完整新运行时矩阵及长时测试仍待完成。见[当前证据](stage2-frame-pacing-2026-12-11.md)。 |
-| 阶段 3 至 4 | 待开始 | 宿客交互和发布验证 |
+| 阶段 3 | 开发中 | 独立命令行预览，见 12 月 15 日记录 |
+| 阶段 4 | 未发布 | 兼容性、长稳和发行验收待完成 |
 
 阶段 0 的本机 PoC 和阶段 1 的基础虚拟机管理均已通过验收。阶段 2 L3 图形策略增加物理显卡/驱动检测和运行时声明检查，匹配历史 PoC 的 WINQ-EMU 配置及 RTX 4050 型号时才自动选择 VirGL，未知结果选择 2D，永不自动选择 Venus；提供持久诊断和停止后的降级操作。实现见[图形说明](graphics.md)，首轮实测全部使用同一张 80 GiB 系统盘，首轮收尾停止、无租约且磁盘检查零错误；后续状态见补充复测。该轮 OpenGL 实际使用 Intel Iris Xe，不能根据 NVIDIA 枚举或历史 PoC 推断本轮 NVIDIA 负载成功；也没有建立所有桌面稳定 60 fps 的结论。PoC CLI 保留原配置级自动策略。阶段 1 实测环境和覆盖范围见[驱动说明](stage1-driver.md#桌面真机验证)。
 
