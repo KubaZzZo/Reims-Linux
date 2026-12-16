@@ -98,18 +98,22 @@ func readText(ctx context.Context) (string, error) {
 			return "", err
 		}
 		defer closeClipboard.Call()
-		if ok, _, _ := hasFormat.Call(cfUnicodeText); ok == 0 {
-			if count, _, _ := user32.NewProc("CountClipboardFormats").Call(); count != 0 {
-				return "", ErrNonText
-			}
-			return "", ErrNoText
-		}
-		h, _, err := getData.Call(cfUnicodeText)
-		if h == 0 {
-			return "", fmt.Errorf("GetClipboardData: %w", err)
-		}
-		return readMemory(h)
+		return readOpen()
 	})
+}
+
+func readOpen() (string, error) {
+	if ok, _, _ := hasFormat.Call(cfUnicodeText); ok == 0 {
+		if count, _, _ := user32.NewProc("CountClipboardFormats").Call(); count != 0 {
+			return "", ErrNonText
+		}
+		return "", ErrNoText
+	}
+	h, _, err := getData.Call(cfUnicodeText)
+	if h == 0 {
+		return "", fmt.Errorf("GetClipboardData: %w", err)
+	}
+	return readMemory(h)
 }
 
 func readMemory(h uintptr) (string, error) {
@@ -177,7 +181,65 @@ func ownerWindow() (uintptr, error) {
 	return hwnd, nil
 }
 
+var (
+	ErrChanged       = errors.New("clipboard: selection changed")
+	ErrClear         = errors.New("clipboard: EmptyClipboard failed")
+	ErrAfterClear    = errors.New("clipboard: cleared but SetClipboardData failed")
+	ErrCommitUnknown = errors.New("clipboard: write outcome unknown")
+)
+
+// WriteIfUnchanged compares LF-normalized text while holding the clipboard
+// open. An empty expectation matches an empty clipboard, never a non-text one.
+func WriteIfUnchanged(ctx context.Context, expected, text string) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	text, err := normalize(text)
+	if err != nil {
+		return err
+	}
+	return replaceText(ctx, &expected, text, nativeWriter)
+}
+
 func writeText(ctx context.Context, text string) error {
+	return replaceText(ctx, nil, text, nativeWriter)
+}
+
+type clipboardWriter struct {
+	open  func(context.Context) (func(), error)
+	read  func() (string, error)
+	clear func() error
+	set   func(uintptr) error
+}
+
+var nativeWriter = clipboardWriter{
+	open: func(ctx context.Context) (func(), error) {
+		hwnd, err := ownerWindow()
+		if err != nil {
+			return nil, err
+		}
+		if err := open(ctx, hwnd); err != nil {
+			destroyWindow.Call(hwnd)
+			return nil, err
+		}
+		return func() { closeClipboard.Call(); destroyWindow.Call(hwnd) }, nil
+	},
+	read: readOpen,
+	clear: func() error {
+		if ok, _, err := emptyClipboard.Call(); ok == 0 {
+			return err
+		}
+		return nil
+	},
+	set: func(h uintptr) error {
+		if ok, _, err := setData.Call(cfUnicodeText, h); ok == 0 {
+			return err
+		}
+		return nil
+	},
+}
+
+func replaceText(ctx context.Context, expected *string, text string, w clipboardWriter) error {
+	committing := make(chan struct{})
 	_, err := onThread(ctx, func() (string, error) {
 		h, err := allocText(text)
 		if err != nil {
@@ -188,27 +250,45 @@ func writeText(ctx context.Context, text string) error {
 				globalFree.Call(h)
 			}
 		}()
-		hwnd, err := ownerWindow()
+		release, err := w.open(ctx)
 		if err != nil {
 			return "", err
 		}
-		defer destroyWindow.Call(hwnd)
-		if err := open(ctx, hwnd); err != nil {
-			return "", err
+		defer release()
+		if expected != nil {
+			current, err := w.read()
+			if err == nil {
+				current, err = normalize(current)
+			}
+			// ErrNonText wraps ErrNoText. Only exact absence counts as empty.
+			if err != nil && err != ErrNoText {
+				return "", err
+			}
+			if current != *expected {
+				return "", ErrChanged
+			}
 		}
-		defer closeClipboard.Call()
+		// Publish the commit boundary before the last cancellation check.
+		close(committing)
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
 		// Once emptied, finish the transfer even if ctx expires.
-		if ok, _, err := emptyClipboard.Call(); ok == 0 {
-			return "", fmt.Errorf("EmptyClipboard: %w", err)
+		if err := w.clear(); err != nil {
+			return "", fmt.Errorf("%w: %w", ErrClear, err)
 		}
-		if ok, _, err := setData.Call(cfUnicodeText, h); ok == 0 {
-			return "", fmt.Errorf("SetClipboardData: %w", err)
+		if err := w.set(h); err != nil {
+			return "", fmt.Errorf("%w: %w", ErrAfterClear, err)
 		}
 		h = 0 // Windows owns the allocation now.
 		return "", nil
 	})
+	if err != nil && err == ctx.Err() {
+		select {
+		case <-committing:
+			return fmt.Errorf("%w: %w", ErrCommitUnknown, err)
+		default:
+		}
+	}
 	return err
 }

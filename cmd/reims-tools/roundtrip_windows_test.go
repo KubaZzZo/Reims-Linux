@@ -6,7 +6,6 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"reims-linux/internal/clipboard"
 	"reims-linux/internal/guesttools"
 	"strconv"
 	"strings"
@@ -22,11 +21,19 @@ func TestIsolatedRoundTrip(t *testing.T) {
 	if os.Getenv("REIMS_ISOLATED_LAB") != "yes" {
 		t.Skip("requires an isolated guest with dedicated Xvfb or Cage display")
 	}
-	local := guesttools.Clipboard{Read: clipboard.Read, Write: clipboard.Write, NoText: clipboard.ErrNoText, NonText: clipboard.ErrNonText}
+	local := localClipboard()
 	if os.Getenv("REIMS_HOST_SOURCE") == "memory" {
+		local = guesttools.Clipboard{}
 		var memory string
 		local.Read = func(context.Context) (string, error) { return memory, nil }
 		local.Write = func(_ context.Context, s string) error { memory = s; return nil }
+		local.WriteIfUnchanged = func(_ context.Context, expected, s string) error {
+			if memory != expected {
+				return guesttools.ErrSelection
+			}
+			memory = s
+			return nil
+		}
 		t.Log("host fixture: memory")
 	} else {
 		user32 := syscall.NewLazyDLL("user32.dll")

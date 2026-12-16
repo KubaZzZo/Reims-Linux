@@ -56,6 +56,8 @@ type Clipboard struct {
 	Write   func(context.Context, string) error
 	NoText  error
 	NonText error
+	// Optional local atomic replacement. Return ErrSelection for a safe retry.
+	WriteIfUnchanged func(ctx context.Context, expected, text string) error
 }
 type Agent struct {
 	Info      func() (*System, error)
