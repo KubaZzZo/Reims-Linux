@@ -17,7 +17,8 @@ import (
 const help = `reims-disk 管理 Windows 本地离线副本
 
   reims-disk init --store 空目录
-  reims-disk snapshot create --store 目录 --source 离线目录 --name 快照名 [--parent 父快照名] 工具参数
+  reims-disk snapshot create --store 目录 --source 离线目录 --name 快照名 [--parent 父快照名] [--description 描述] 工具参数
+  reims-disk snapshot verify --store 目录
   reims-disk snapshot list --store 目录
   reims-disk snapshot tree --store 目录
   reims-disk snapshot restore --store 目录 --name 快照名 --to 新副本名 工具参数
@@ -30,6 +31,7 @@ const help = `reims-disk 管理 Windows 本地离线副本
 输入限同一次关机后取得的独立副本，目录内仅含 disk.qcow2 和 vars.fd。
 恢复、克隆和扩容写入 copies 下的新目录。扩容只增加虚拟容量，不改变客体分区。
 名称限 1 到 64 位小写英文、数字、下划线或短横线，首位用字母或数字。
+描述限单行 512 个 Unicode 码点。verify 只读核对全部已发布快照的磁盘和 VARS 摘要。
 `
 
 func run(ctx context.Context, args []string, out, errOut io.Writer) error {
@@ -48,10 +50,10 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	var s disk.Store
-	var source, name, to, parent, confirm, size, job string
+	var source, name, to, parent, description, confirm, size, job string
 	fs.StringVar(&s.Root, "store", "", "本地离线仓库绝对路径")
 	switch cmd {
-	case "init", "snapshot list", "snapshot tree":
+	case "init", "snapshot list", "snapshot tree", "snapshot verify":
 	case "snapshot delete":
 		fs.StringVar(&name, "name", "", "要删除的叶快照名")
 		fs.StringVar(&confirm, "confirm", "", "再次输入同一快照名以确认删除")
@@ -71,6 +73,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		}
 		if cmd == "snapshot create" {
 			fs.StringVar(&parent, "parent", "", "可选父快照名")
+			fs.StringVar(&description, "description", "", "可选单行描述，最多 512 个 Unicode 码点")
 		}
 		if cmd == "expand" {
 			fs.StringVar(&size, "size-gib", "", "扩容后的总容量，单位为 GiB，十进制整数")
@@ -92,7 +95,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	var missing string
 	fs.VisitAll(func(f *flag.Flag) {
-		if f.Name != "parent" && f.Value.String() == "" && missing == "" {
+		if f.Name != "parent" && f.Name != "description" && f.Value.String() == "" && missing == "" {
 			missing = f.Name
 		}
 	})
@@ -115,8 +118,10 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		if err == nil && cmd == "snapshot tree" {
 			result, err = disk.Tree(list)
 		}
+	case "snapshot verify":
+		result, err = s.Verify(ctx)
 	case "snapshot create":
-		result, err = s.Create(ctx, source, name, parent)
+		result, err = s.CreateWithDescription(ctx, source, name, parent, description)
 	case "snapshot restore":
 		result, err = s.Restore(ctx, name, to)
 	case "snapshot recover":

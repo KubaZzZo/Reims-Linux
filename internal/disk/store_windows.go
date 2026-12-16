@@ -2,6 +2,7 @@ package disk
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -10,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -30,10 +33,24 @@ type Store struct {
 }
 
 type Snapshot struct {
-	Name    string    `json:"name"`
-	Parent  string    `json:"parent,omitempty"`
-	Created time.Time `json:"created"`
+	Name        string    `json:"name"`
+	Parent      string    `json:"parent,omitempty"`
+	Description string    `json:"description,omitempty"`
+	Created     time.Time `json:"created"`
 	Pair
+}
+
+// Even 512 JSON-escaped code points fit the 4096-byte v1 manifest.
+func validateDescription(s string) error {
+	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > 512 {
+		return fmt.Errorf("snapshot description must be valid UTF-8 of at most 512 code points")
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return fmt.Errorf("snapshot description must be a single line without control characters")
+		}
+	}
+	return nil
 }
 
 type record struct {
@@ -48,6 +65,9 @@ type record struct {
 // Canonical encoding plus checksum detects accidental edits to the metadata,
 // including a changed parent. The store's ACL is the trust boundary.
 func (r record) encode() ([]byte, error) {
+	if err := validateDescription(r.Description); err != nil {
+		return nil, err
+	}
 	b, err := json.Marshal(r)
 	if err != nil {
 		return nil, err
@@ -194,7 +214,33 @@ func Tree(list []Snapshot) ([]*Node, error) {
 	return roots, nil
 }
 
-func (s Store) index(id string) ([]Snapshot, error) {
+func readSnapshot(ctx context.Context, dir, name, id string, verify bool) (Snapshot, error) {
+	var g guards
+	defer g.close()
+	r, err := load(&g, dir, name, id, exclusive)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	p, err := r.files(&g, dir, exclusive)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if verify {
+		actual, err := p.capture(ctx, "")
+		if err != nil {
+			return Snapshot{}, err
+		}
+		if actual.Disk != r.Disk {
+			return Snapshot{}, fmt.Errorf("%s SHA-256 mismatch", diskFile)
+		}
+		if actual.Vars != r.Vars {
+			return Snapshot{}, fmt.Errorf("%s SHA-256 mismatch", varsFile)
+		}
+	}
+	return r.Snapshot, nil
+}
+
+func (s Store) index(ctx context.Context, id string, verify bool) ([]Snapshot, error) {
 	base := filepath.Join(s.Root, snapshots)
 	entries, err := os.ReadDir(base)
 	if err != nil {
@@ -202,32 +248,43 @@ func (s Store) index(id string) ([]Snapshot, error) {
 	}
 	list := make([]Snapshot, 0, len(entries))
 	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		name := entry.Name()
 		if !valid(name) {
 			return nil, fmt.Errorf("unexpected snapshot entry %q", name)
 		}
 		dir := filepath.Join(base, name)
-		var g guards
-		r, err := load(&g, dir, name, id, exclusive)
-		if err == nil {
-			_, err = r.files(&g, dir, exclusive)
-		}
-		g.close()
+		snap, err := readSnapshot(ctx, dir, name, id, verify)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("snapshot %q: %w", name, err)
 		}
-		list = append(list, r.Snapshot)
+		list = append(list, snap)
 	}
 	_, err = Tree(list)
 	return list, err
 }
 
 func (s Store) List() ([]Snapshot, error) {
+	return s.scan(context.Background(), false)
+}
+
+// Verify hashes both files of every published snapshot under the same
+// read-only leases used to check their identities. No staging or qemu-img.
+func (s Store) Verify(ctx context.Context) ([]Snapshot, error) {
+	return s.scan(ctx, true)
+}
+
+func (s Store) scan(ctx context.Context, verify bool) ([]Snapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var g guards
 	defer g.close()
 	id, err := s.lock(&g)
 	if err != nil {
 		return nil, err
 	}
-	return s.index(id)
+	return s.index(ctx, id, verify)
 }
