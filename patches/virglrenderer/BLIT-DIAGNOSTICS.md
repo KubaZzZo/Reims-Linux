@@ -151,9 +151,18 @@ with `REIMS_BLIT_DIAGNOSTICS=1`. The fixture sets its own compute switch. The A2
 binary trace decoder applies only to the A2 build. Check the reported modes,
 zero exit and teardown line. The first two details must show `xrgb_static=1`,
 `compute_requested=0` and `path=gl_fallback`. Cases 3 and 4 reject statically.
-Operation 8 uses compute and 269 uses ordinary FBO with alpha 83 preserved.
+Operation 8 uses compute, 9 tests a busy second image unit after caching the
+program, and 270 uses ordinary FBO with alpha 83 preserved.
 
-[Recorded results](tests/compute-results-20261215.json) identify both DLLs,
+On 2026-12-16 both WGL modes passed 525 cases each on Intel Iris Xe
+31.0.101.3959 with 261 hits and eight synchronized fallbacks. For occupied
+units 0 and 1 respectively, renderer calls to glIsTexture fell from 3/3 to
+0/0 and glGetIntegeri_v from 1/7 to 1/2 relative to 6cf775b. The fixture
+forwards both queries to epoxy. Hits retain the full binding checks. Invalid
+textures with free units now pay two earlier name queries. These counts do
+not establish VM frame-time changes.
+
+[Previous results](tests/compute-results-20261215.json) identify both DLLs,
 executables and logs. Local roots are `.debug/diag-final`, `.debug/compute-final`,
 `.debug/gl3` and `.debug/int1`. Both DLLs loaded and resolved init, submit_cmd
 and cleanup. The integration executable includes the renderer translation unit

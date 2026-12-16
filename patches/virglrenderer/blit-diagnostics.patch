@@ -392,7 +392,7 @@
  
     return true;
  }
-@@ -11186,11 +11450,116 @@
+@@ -11186,11 +11450,120 @@
  
  }
  
@@ -458,6 +458,14 @@
 +      if (deleting)
 +         return false;
 +   }
++   /* Reject occupied units before validating textures or saving either binding. */
++   for (GLuint i = 0; i < 2; ++i) {
++      GLint name = 0;
++      glGetIntegeri_v(GL_IMAGE_BINDING_NAME, i, &name);
++      if (name)
++         return false;
++   }
++
 +   if (!reims_image_valid(info->src_view, src, GL_RGBA8) ||
 +       !reims_image_valid(info->dst_view, dst, GL_RGBA8) ||
 +       (info->dst_view != dst->gl_id && !reims_image_valid(dst->gl_id, dst, GL_SRGB8_ALPHA8)))
@@ -465,10 +473,6 @@
 +
 +   GLint access[2], format[2], level[2], layer[2], layered[2];
 +   for (GLuint i = 0; i < 2; ++i) {
-+      GLint name = 0;
-+      glGetIntegeri_v(GL_IMAGE_BINDING_NAME, i, &name);
-+      if (name)
-+         return false;
 +      glGetIntegeri_v(GL_IMAGE_BINDING_ACCESS, i, &access[i]);
 +      glGetIntegeri_v(GL_IMAGE_BINDING_FORMAT, i, &format[i]);
 +      glGetIntegeri_v(GL_IMAGE_BINDING_LEVEL, i, &level[i]);
@@ -509,7 +513,7 @@
     struct vrend_blit_info blit_info = {
        .b = *info,
        .src_view = src_res->gl_id,
-@@ -11210,10 +11579,20 @@
+@@ -11210,10 +11583,20 @@
  
     vrend_renderer_prepare_blit_extra_info(ctx, src_res, dst_res, &blit_info);
  
@@ -532,7 +536,7 @@
        blit_info.has_srgb_write_control = has_feature(feat_texture_srgb_decode);
        blit_info.has_texture_srgb_decode = has_feature(feat_srgb_write_control);
  
-@@ -11227,6 +11606,10 @@
+@@ -11227,6 +11610,10 @@
  
     if (blit_info.dst_view != dst_res->gl_id)
        glDeleteTextures(1, &blit_info.dst_view);

@@ -13,7 +13,7 @@ static GLuint private_ids[2];
 static enum {
   UNSET_GATE, OFF_PASS, UNSET_REJECT, OFF_REJECT, ON_REJECT, BAD_FORMAT,
 #ifdef REIMS_XRGB_COMPUTE
-  BUSY_IMAGE, HIT
+  BUSY_IMAGE, HIT, BUSY_SECOND
 #else
   FIRST_HIT, BAD_READ, BAD_DRAW, HIT
 #endif
@@ -109,7 +109,7 @@ static void dispatch_fini(void) {
   CHECK(list_is_empty(&test_ctx.sub_ctxs));
   CHECK(glGetError() == GL_NO_ERROR);
 #ifdef REIMS_XRGB_COMPUTE
-  CHECK(hits == 261 && fallbacks == 7);
+  CHECK(hits == 261 && fallbacks == 8);
   printf("dispatch compute=%u fallback=%u ordinary=1 program teardown passed\n", hits, fallbacks);
 #else
   CHECK(!atomic_load(&p2_dropped));
@@ -165,18 +165,27 @@ static void production_blit(GLuint st, GLuint dt, GLuint base, int w, int h,
   }
 #ifdef REIMS_XRGB_COMPUTE
   struct saved before = snapshot();
-  if (mode == BUSY_IMAGE)
-    glBindImageTexture(0, st, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA8);
+  bool busy = mode == BUSY_IMAGE || mode == BUSY_SECOND;
+  unsigned unit = mode == BUSY_SECOND;
+  if (busy)
+    glBindImageTexture(unit, st, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA8);
   struct saved bound = snapshot();
   unsigned prior = switches;
+  texture_queries = image_queries = 0;
   vrend_renderer_blit_int(&test_ctx, &src, &dst, &b);
+  unsigned renderer_texture_queries = texture_queries;
+  unsigned renderer_image_queries = image_queries;
   CHECK(glGetError() == GL_NO_ERROR);
   same_state(bound);
   CHECK(glIsTexture(base) && glIsTexture(dt) && glIsTexture(st));
-  if (mode == BUSY_IMAGE)
-    glBindImageTexture(0, 0, before.images[0][1], before.images[0][2],
-                       before.images[0][3], before.images[0][4], before.images[0][5]);
+  if (busy) {
+    CHECK(!renderer_texture_queries && renderer_image_queries == unit + 1);
+    printf("busy unit=%u glIsTexture=%u glGetIntegeri_v=%u\n", unit, renderer_texture_queries, renderer_image_queries);
+    glBindImageTexture(unit, 0, before.images[unit][1], before.images[unit][2],
+                       before.images[unit][3], before.images[unit][4], before.images[unit][5]);
+  }
   if (mode == HIT) {
+    CHECK(renderer_texture_queries == (view ? 3u : 2u) && renderer_image_queries == 12);
     CHECK(switches == prior);
     CHECK(test_ctx.sub->reims_program && glIsProgram(test_ctx.sub->reims_program));
     if (!program_id)
@@ -184,7 +193,7 @@ static void production_blit(GLuint st, GLuint dt, GLuint base, int w, int h,
     CHECK(program_id == test_ctx.sub->reims_program);
     ++hits;
   } else {
-    CHECK(switches == prior + 2 && !test_ctx.sub->reims_program);
+    CHECK(switches == prior + 2 && test_ctx.sub->reims_program == program_id);
     ++fallbacks;
   }
 #else

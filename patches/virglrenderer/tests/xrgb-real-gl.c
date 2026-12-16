@@ -17,7 +17,21 @@
     }                                                                          \
   } while (0)
 #ifdef A2_DISPATCH
+#ifdef REIMS_XRGB_COMPUTE
+/* Forward renderer queries to the real driver. Exclude fixture snapshots. */
+static unsigned texture_queries, image_queries;
+#undef glIsTexture
+#undef glGetIntegeri_v
+#define glIsTexture(...) (++texture_queries, epoxy_glIsTexture(__VA_ARGS__))
+#define glGetIntegeri_v(...) (++image_queries, epoxy_glGetIntegeri_v(__VA_ARGS__))
+#endif
 #include "vrend/vrend_renderer.c"
+#ifdef REIMS_XRGB_COMPUTE
+#undef glIsTexture
+#undef glGetIntegeri_v
+#define glIsTexture epoxy_glIsTexture
+#define glGetIntegeri_v epoxy_glGetIntegeri_v
+#endif
 #else
 #include "production.inc"
 #endif
@@ -251,6 +265,11 @@ int main(int argc, char **argv) {
     run_case(73, 61, 79, 67, 7, 11, 9, 13, 43, 29, true, true,
              GL_NEAREST, 5, true, true);
   }
+#ifdef REIMS_XRGB_COMPUTE
+  mode = BUSY_SECOND;
+  run_case(73, 61, 79, 67, 7, 11, 9, 13, 43, 29, true, true,
+           GL_LINEAR, 5, true, true);
+#endif
   mode = HIT;
 #endif
   for (unsigned view = 0; view < 2; view++)

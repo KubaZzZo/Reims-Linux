@@ -4,7 +4,7 @@
     {
       "path": "src/vrend/vrend_renderer.c",
       "before_sha256": "a2840a1c6140eb77fd81c3a1ba53f12daba1edb2877175d2ff952437c472a3e6",
-      "after_sha256": "008c3b993e2000feb7ce3532bc938f7b032bf20167f9418171e15e450ddf6ce3"
+      "after_sha256": "98c42cb3fc80cf8ae762c40df1b88ba634722bcc0cec8b5ae106b852ffa0349b"
     },
     {
       "path": "src/vrend/vrend_renderer.h",
@@ -12,6 +12,6 @@
       "after_sha256": "8201f0c239067252058d9b86a7d822473ddefc285c8262bc33caadb482c86e9d"
     }
   ],
-  "patch_sha256": "f3bc3099e4b3c0350f9be93476ff7ba351d9a7628383b3326e96651f06857bde",
+  "patch_sha256": "73de52633d4614d8bd1e56c1c41abdc5dfeea36e2d8dc41f53008d79c252b48e",
   "scope": "bounded blit attribution and opt-in desktop GL compute experiment, no VM validation"
 }
