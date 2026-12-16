@@ -1,4 +1,4 @@
-# Reims-Linux Stage 3 开发预览 0.3.0
+# Reims-Linux Stage 3 开发预览 0.3.1
 
 Windows x64 宿主和 Linux amd64 来宾。开发包未签名，仅在可信隔离实例上试用。
 
@@ -43,7 +43,11 @@ $vm = @('-vm-dir','D:\ReimsData\plugins\data\community.reims-linux\vms\ubuntu','
 
 ## 窗口跟随（实验性）
 
-需要已命名的 SDL 窗口、0.3.0 来宾程序和未锁定的活动登录会话。单屏 X11 使用 xrandr，KDE Wayland 实验支持使用 kscreen-doctor，仅处理未旋转的单屏，保留缩放和布局。多屏和其他 Wayland 桌面暂不支持。在来宾中显式开启，已有文件请先核对所有者和权限。
+需要已命名的 SDL 窗口和未锁定的活动登录会话。单屏 X11 使用 xrandr。KDE Wayland 实验支持使用 kscreen-doctor，仅处理未旋转的单屏，保留缩放和布局。多屏和其他 Wayland 桌面暂不支持。
+
+KDE Wayland 用户请将来宾程序显式更新到 0.3.1。此版本为 kscreen-doctor 的查询和切换命令设置 `KSCREEN_BACKEND_INPROCESS=0`，在 Plasma 5 上通过用户会话的独立 KScreen 后端操作，避免进程退出时崩溃。无需修改全局环境变量。
+
+在来宾中显式开启，已有文件请先核对所有者和权限。
 
 ~~~bash
 umask 077
