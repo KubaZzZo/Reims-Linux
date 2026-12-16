@@ -9,9 +9,11 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Nwflower/reims-go/pkg/pluginsdk"
@@ -859,6 +861,10 @@ func (d *Driver) Delete(ctx context.Context, name string, keepFiles bool) error 
 			return err
 		}
 	}
+	identity, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
 	// Ownership metadata is removed last so an interrupted delete can be retried.
 	d.deletingInventory(r)
 	for _, e := range entries {
@@ -875,10 +881,37 @@ func (d *Driver) Delete(ctx context.Context, name string, keepFiles bool) error 
 	if err := d.remove(filepath.Join(dir, ".reims-linux-owner")); err != nil {
 		return errors.Join(err, d.restoreDeleteRegistration(r))
 	}
-	if err := d.remove(dir); err != nil {
+	if err := d.removeVMDir(ctx, dir, identity); err != nil {
+		if current, statErr := os.Lstat(dir); statErr != nil || !os.SameFile(identity, current) {
+			return errors.Join(err, fmt.Errorf("delete rollback refused changed VM directory"), statErr)
+		}
 		return errors.Join(err, d.restoreDeleteRegistration(r))
 	}
 	return nil
+}
+
+// Windows can report ERROR_DIR_NOT_EMPTY while a previously removed name
+// is still pending deletion. Retry only the original directory, never its
+// contents. A persistent foreign entry must still block finalization.
+func (d *Driver) removeVMDir(ctx context.Context, dir string, identity os.FileInfo) error {
+	for attempt := 0; ; attempt++ {
+		if err := plainDir(dir); err != nil {
+			return err
+		}
+		current, err := os.Lstat(dir)
+		if err != nil || !os.SameFile(identity, current) {
+			return errors.Join(fmt.Errorf("VM directory changed during deletion"), err)
+		}
+		err = d.remove(dir)
+		if runtime.GOOS != "windows" || attempt >= 5 || !errors.Is(err, syscall.Errno(145)) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(ctx.Err(), err)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
 }
 
 // A returned finalization error restores a loadable registration so Delete can
