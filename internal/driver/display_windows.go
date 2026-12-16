@@ -5,6 +5,7 @@ package driver
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -17,6 +18,9 @@ var displayWindowClass = displayUser32.NewProc("GetClassNameW")
 var displayWindowText = displayUser32.NewProc("GetWindowTextW")
 var displayWindowVisible = displayUser32.NewProc("IsWindowVisible")
 var showDisplayWindowAsync = displayUser32.NewProc("ShowWindowAsync")
+var setThreadDPI = displayUser32.NewProc("SetThreadDpiAwarenessContext")
+var isIconic = displayUser32.NewProc("IsIconic")
+var getClientRect = displayUser32.NewProc("GetClientRect")
 
 func readDisplayWindow(hwnd uintptr) (displayWindow, bool) {
 	var pid uint32
@@ -64,6 +68,43 @@ func listDisplayWindows(pid int) ([]displayWindow, error) {
 		return nil, fmt.Errorf("EnumWindows: %v", err)
 	}
 	return entries, nil
+}
+
+// ClientSize samples a visible, non-minimized primary SDL window. It never
+// reveals or activates a window. A missing size is transient during minimize.
+func (target DisplayTarget) ClientSize() (int, int, error) {
+	// QEMU can resize its own window to the guest mode. Feeding virtualized
+	// coordinates back to it repeatedly shrinks the desktop at high DPI.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	previous, _, err := setThreadDPI.Call(^uintptr(3)) // PER_MONITOR_AWARE_V2
+	if previous == 0 {
+		return 0, 0, fmt.Errorf("per-monitor DPI context: %w", err)
+	}
+	defer setThreadDPI.Call(previous)
+	id, alive, err := InspectProcess(target.PID)
+	if err != nil || !alive || id != target.ProcessIdentity {
+		return 0, 0, fmt.Errorf("VM display process changed")
+	}
+	windows, err := listDisplayWindows(target.PID)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, w := range windows {
+		if !w.visible || !primarySDLWindow(w, target) {
+			continue
+		}
+		if iconic, _, _ := isIconic.Call(w.handle); iconic != 0 {
+			continue
+		}
+		var rect [4]int32
+		ok, _, _ := getClientRect.Call(w.handle, uintptr(unsafe.Pointer(&rect[0])))
+		current, found := readDisplayWindow(w.handle)
+		if ok != 0 && found && current.visible && primarySDLWindow(current, target) {
+			return int(rect[2]), int(rect[3]), nil
+		}
+	}
+	return 0, 0, nil
 }
 
 func restoreSDLDisplay(ctx context.Context, target DisplayTarget) (string, error) {

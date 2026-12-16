@@ -26,17 +26,28 @@ func Register(server *pluginsdk.Server) *Adapter {
 		method := method
 		server.Handle("driver/"+method, func(ctx context.Context, raw json.RawMessage) (any, error) { return a.handle(ctx, method, raw) })
 	}
-	server.Handle("command/invoke", a.graphicsCommand)
+	server.Handle("command/invoke", a.command)
 	return a
 }
 
-func (a *Adapter) graphicsCommand(ctx context.Context, raw json.RawMessage) (any, error) {
+func (a *Adapter) command(ctx context.Context, raw json.RawMessage) (any, error) {
 	var req struct {
 		Command string            `json:"command"`
 		Args    map[string]string `json:"args"`
 	}
 	if err := decode(raw, &req); err != nil {
 		return nil, err
+	}
+	if req.Command == "dev-ports" {
+		ports := req.Args["ports"]
+		if req.Args["name"] == "" || ports == "" || len(req.Args) != 2 {
+			return nil, fmt.Errorf("dev-ports requires name and ports=host:guest,... or ports=off")
+		}
+		if ports == "off" {
+			ports = ""
+		}
+		request, _ := json.Marshal(SetRequest{Name: req.Args["name"], Changes: map[string]any{"port_forwards": ports}})
+		return a.handle(ctx, "set", request)
 	}
 	if req.Command != "graphics-diagnose" && req.Command != "graphics-downgrade" {
 		return nil, fmt.Errorf("unsupported command %q", req.Command)

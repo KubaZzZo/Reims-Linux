@@ -128,6 +128,45 @@ func TestIsolatedRoundTrip(t *testing.T) {
 	if e != nil || text != reverse || count != 1 {
 		t.Fatal("host mismatch or loop", len(text), count, e)
 	}
+	// Verify both one-way policies on the same real transport before closing
+	// it. A fresh baseline must not replay either side's previous selection.
+	for _, direction := range []guesttools.Direction{guesttools.HostToGuest, guesttools.GuestToHost} {
+		sync = guesttools.Sync{Direction: direction}
+		step()
+		before := count
+		hostCopy := string(direction) + " 宿主 " + suffix
+		guestCopy := string(direction) + " 来宾 " + suffix
+		if err := local.Write(ctx, hostCopy); err != nil {
+			t.Fatal(err)
+		}
+		step()
+		wantGuest := reverse
+		if direction == guesttools.HostToGuest {
+			wantGuest = hostCopy
+			before++
+		}
+		if got, err := command(read).Output(); err != nil || string(got) != wantGuest || count != before {
+			t.Fatal(direction, "unexpected guest selection", err)
+		}
+		writer := command(write + " >/dev/null 2>&1")
+		writer.Stdin = strings.NewReader(guestCopy)
+		if err := writer.Run(); err != nil {
+			t.Fatal(err)
+		}
+		step()
+		step()
+		wantHost := hostCopy
+		if direction == guesttools.GuestToHost {
+			wantHost = guestCopy
+		}
+		if got, err := local.Read(ctx); err != nil || got != wantHost || count != before {
+			t.Fatal(direction, "unexpected host selection or loop", err)
+		}
+		reverse = guestCopy
+		t.Log(direction, "passed")
+	}
+	sync = guesttools.Sync{}
+	step()
 	last := "断线保留\n" + suffix
 	if e = local.Write(ctx, last); e != nil {
 		t.Fatal(e)

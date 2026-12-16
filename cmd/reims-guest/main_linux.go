@@ -145,6 +145,15 @@ func serve(desktopTest bool) error {
 	return a.Serve(context.Background(), os.Stdin, os.Stdout)
 }
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "resize" {
+		w, _ := strconv.Atoi(os.Args[2])
+		h, _ := strconv.Atoi(os.Args[3])
+		if err := resize(context.Background(), w, h); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "version" {
 		fmt.Println(guesttools.Version)
 		return

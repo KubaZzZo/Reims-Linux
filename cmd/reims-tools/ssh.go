@@ -82,10 +82,10 @@ const rollback = owned + `test -f previous && test ! -L previous || exit 78
 mv -fT -- previous agent`
 const uninstall = owned + `for path in ./* ./.[!.]* ./..?*; do
   if test -e "$path" || test -L "$path"; then
-    case "$path" in ./agent|./previous|./allow-clipboard|./allow-time|./allow-poweroff|./.reims-v1) ;; *) exit 79 ;; esac
+    case "$path" in ./agent|./previous|./allow-clipboard|./allow-time|./allow-poweroff|./allow-resize|./.reims-v1) ;; *) exit 79 ;; esac
   fi
 done
-rm -f -- agent previous allow-clipboard allow-time allow-poweroff
+rm -f -- agent previous allow-clipboard allow-time allow-poweroff allow-resize
 rm -f -- .reims-v1
 rmdir -- "$d" || { touch .reims-v1; exit 79; }`
 

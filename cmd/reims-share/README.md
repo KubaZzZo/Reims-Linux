@@ -29,10 +29,19 @@ host=192.168.56.1:9443
 ./reims-share list --keys "$keys" --host "$host" docs
 ./reims-share get --keys "$keys" --host "$host" docs/说明.txt ./说明.txt
 ./reims-share put --keys "$keys" --host "$host" ./说明.txt work/副本.txt
+./reims-share verify --keys "$keys" --host "$host" ./说明.txt work/副本.txt
 ./reims-share mount --keys "$keys" --host "$host" work "$HOME/mnt/work"
 ```
 
 `get` 只创建新文件，目标文件系统须支持硬链接。`put` 在显式指定 `--replace` 时允许覆盖。单次传输超时一小时。
+
+关闭写入程序后，可用 `verify` 核对一个文件。第一个路径可以是挂载点中的文件或独立保留的源文件。第二个路径从共享服务直接读取，绕开本地挂载缓存。命令完整读取两份内容并比较 SHA-256，匹配时输出摘要与字节数。它不会上传、覆盖或触发强制写回，也无法保证并发修改时的一致性或其他文件已写回。
+
+若服务刚恢复，先保留挂载与写缓存，在另一个终端执行以下命令。校验失败时检查服务和挂载日志，等待重试后再核对。若担心本地缓存已丢失，请用独立源文件比对。
+
+```bash
+./reims-share verify --keys "$keys" --host "$host" "$HOME/mnt/work/副本.txt" work/副本.txt
+```
 
 每个挂载进程对应一个共享。在另一个终端可将 `docs` 挂到另一个空目录。只读共享同时启用 rclone 的 `--read-only`。读写挂载在客体凭据目录下使用独立的 `vfs-*` 写缓存。请勿同时运行使用同一写缓存的挂载。关闭文件后确认写回完成，再按 Ctrl+C 退出。服务只提供 rclone 所需的 WebDAV 子集，支持同一共享内移动以及删除文件和空目录，不提供跨共享移动、分布式锁或 POSIX 权限同步。
 

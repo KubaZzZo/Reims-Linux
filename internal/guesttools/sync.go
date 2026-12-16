@@ -5,9 +5,22 @@ import (
 	"errors"
 )
 
+type Direction string
+
+const (
+	Bidirectional Direction = "bidirectional"
+	HostToGuest   Direction = "host-to-guest"
+	GuestToHost   Direction = "guest-to-host"
+)
+
+func (d Direction) Valid() bool {
+	return d == Bidirectional || d == HostToGuest || d == GuestToHost
+}
+
 // Sync keeps a per-connection baseline. A new connection never exports an
 // existing selection. If both changed while we were polling, preserve both.
 type Sync struct {
+	Direction   Direction // Set once per connection. Zero preserves bidirectional sync.
 	ready       bool
 	host, guest string
 }
@@ -17,6 +30,9 @@ var ErrSelection = errors.New("selection temporarily unavailable")
 type Call func(Request) (Reply, error)
 
 func (s *Sync) Step(ctx context.Context, local Clipboard, call Call) error {
+	if s.Direction != "" && !s.Direction.Valid() {
+		return errors.New("invalid clipboard direction")
+	}
 	b, h, err := local.sample(ctx)
 	if err != nil {
 		return ErrSelection
@@ -28,13 +44,13 @@ func (s *Sync) Step(ctx context.Context, local Clipboard, call Call) error {
 	g := r.Digest
 	if s.ready && h != g {
 		switch {
-		case h != s.host && g == s.guest && h != "":
+		case s.Direction != GuestToHost && h != s.host && g == s.guest && h != "":
 			// Guest checks the expected digest again immediately before writing.
 			if _, err = call(Request{Op: "write", Text: b, Expected: g}); err != nil {
 				return err
 			}
 			g = h
-		case g != s.guest && h == s.host && g != "":
+		case s.Direction != HostToGuest && g != s.guest && h == s.host && g != "":
 			r, err = call(Request{Op: "read"})
 			if err != nil {
 				return err
@@ -45,7 +61,7 @@ func (s *Sync) Step(ctx context.Context, local Clipboard, call Call) error {
 			if local.WriteIfUnchanged != nil {
 				if err := local.WriteIfUnchanged(ctx, string(b), string(r.Text)); err != nil {
 					if !errors.Is(err, ErrSelection) {
-						*s = Sync{} // Partial or uncertain commit: sample both sides anew.
+						s.ready = false // Resample both sides without changing direction.
 					}
 					return err
 				}

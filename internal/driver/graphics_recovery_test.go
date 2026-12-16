@@ -275,7 +275,7 @@ func TestGraphicsActionAndCommandContracts(t *testing.T) {
 	call := func(method string, v any) (any, error) {
 		b, _ := json.Marshal(v)
 		if method == "command" {
-			return a.graphicsCommand(ctx, b)
+			return a.command(ctx, b)
 		}
 		return a.handle(ctx, method, b)
 	}

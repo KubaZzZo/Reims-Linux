@@ -52,6 +52,7 @@ type Settings struct {
 	GPU              string `json:"gpu"`
 	Display          string `json:"display"`
 	SSHPort          int    `json:"ssh_port"`
+	PortForwards     string `json:"port_forwards,omitempty"`
 	GraphicsRecovery string `json:"graphics_recovery"`
 	DisplayWidth     int    `json:"display_width"`
 	DisplayHeight    int    `json:"display_height"`

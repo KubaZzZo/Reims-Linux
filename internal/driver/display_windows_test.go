@@ -134,6 +134,12 @@ func TestWindowsSDLRecoveryUsesRealWindowAndProcessIdentity(t *testing.T) {
 	target := DisplayTarget{PID: os.Getpid(), ProcessIdentity: identity, Title: title}
 	wrongIdentity := target
 	wrongIdentity.ProcessIdentity = "another-creation-time"
+	if _, _, err := wrongIdentity.ClientSize(); err == nil {
+		t.Fatal("sampled stale process")
+	}
+	if w, h, err := target.ClientSize(); err != nil || w != 0 || h != 0 {
+		t.Fatal("sampled hidden window", w, h, err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if _, err := restoreSDLDisplay(ctx, wrongIdentity); err == nil {
@@ -158,6 +164,9 @@ func TestWindowsSDLRecoveryUsesRealWindowAndProcessIdentity(t *testing.T) {
 		}
 	}
 	resultText, err = restoreSDLDisplay(ctx, target)
+	if w, h, err := target.ClientSize(); err != nil || w <= 0 || h <= 0 {
+		t.Fatal("missing client area", w, h, err)
+	}
 	if err != nil || !strings.Contains(resultText, "already visible") {
 		t.Fatalf("visible window was not left alone: %q %v", resultText, err)
 	}
