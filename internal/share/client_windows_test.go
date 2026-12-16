@@ -53,6 +53,12 @@ func TestGuest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		for flag, want := range map[string]string{"--file-perms": "0600", "--dir-perms": "0700", "--option": "noexec"} {
+			i := slices.Index(args, flag)
+			if i < 0 || i+1 >= len(args) || args[i+1] != want {
+				t.Fatalf("missing %s %s for %s", flag, want, name)
+			}
+		}
 		if (cache != "") != (name == "rw") || cache != "" && !slices.Contains(args, cache) {
 			t.Fatalf("wrong VFS cache for %s: %q %v", name, cache, args)
 		}

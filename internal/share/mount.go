@@ -50,7 +50,10 @@ func (c *Client) mountArgs(ctx context.Context, name, target string) ([]string, 
 		if entry.Path != name || !entry.Directory {
 			continue
 		}
-		args := append(c.webdavArgs(), "mount", ":webdav:"+name, target, "--umask", "077", "--dir-cache-time", "5s", "--option", "noexec")
+		// Some rclone FUSE backends ignore --option. Keep regular files
+		// non-executable independently of the requested mount restriction.
+		args := append(c.webdavArgs(), "mount", ":webdav:"+name, target, "--umask", "077",
+			"--file-perms", "0600", "--dir-perms", "0700", "--dir-cache-time", "5s", "--option", "noexec")
 		if !entry.Writable {
 			return append(args, "--read-only"), "", nil
 		}
