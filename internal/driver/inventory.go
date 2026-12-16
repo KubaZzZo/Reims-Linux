@@ -125,9 +125,7 @@ func (d *Driver) localInfo(r Record) VMInfo {
 	dir := filepath.Join(d.root, r.Name)
 	v := VMInfo{Name: r.Name, DriverID: ID, State: "stopped", CPUs: r.Settings.CPUs, Memory: fmt.Sprintf("%dM", r.Settings.MemoryMiB), DiskSummary: fmt.Sprintf("%dG QCOW2", r.Settings.DiskGiB), Directory: dir, DiskPath: filepath.Join(dir, "disk.qcow2"), Network: true, SSHPort: r.Settings.SSHPort, Capabilities: append([]string(nil), Capabilities...), GuestOS: pluginsdk.GuestOSInfo{Family: "linux", Arch: "x86_64"}, Phase: phase(r), DriverData: map[string]any{"settings": r.Settings, "inventory": "local"}}
 	v.DriverData["graphics"] = graphicsData(r)
-	if r.Settings.SSHPort > 0 {
-		v.Endpoints = []pluginsdk.VMEndpoint{{Kind: "ssh", Host: "127.0.0.1", Port: r.Settings.SSHPort, Ready: false}}
-	}
+	v.Endpoints = r.Settings.endpoints()
 	if r.Lease != nil {
 		// A lease is evidence of possible use, never proof of process exit.
 		// Neither the recorded PID nor the parent process alone proves the

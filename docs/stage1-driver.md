@@ -89,7 +89,26 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
   --cpus 6 --memory 8G ubuntu | Out-Host
 ```
 
-创建 schema 定义 `runtime_config`、`cpus`、`memory_mib`、`disk_gib`、`iso`、`iso_sha256`、`gpu`、`display`、`ssh_port`。后端设置契约支持停止后的 CPU/内存、ISO 附加/移除、GPU、显示和 SSH 端口；磁盘大小与运行时配置路径为创建时固定，后续扩容及固件迁移未实现，会明确拒绝。`driver/show` 在 `driver_data.settings` 返回持久化设置，固定前端未消费它来构建 Linux 设置界面。
+创建 schema 定义运行时、CPU、内存、磁盘、ISO、图形、显示、SSH 和开发端口。后端允许停机后修改 CPU、内存、ISO、GPU、显示和端口。磁盘大小与运行时配置路径在创建时固定。`driver/show` 在 `driver_data.settings` 返回持久化设置，固定前端尚未提供完整 Linux 设置界面。
+
+## 阶段 3 开发端口
+
+新建虚拟机的 `port_forwards` 字段接受逗号分隔的 TCP 映射，顺序为 Windows 端口、冒号、Linux 端口。默认留空。示例 `18080:8080,15173:5173` 可从 Windows 访问 `http://127.0.0.1:18080` 和 `http://127.0.0.1:15173`。来宾服务须监听虚拟网卡地址，单独监听来宾 127.0.0.1 的服务无法接收此类流量。
+
+仅监听宿主 IPv4 回环地址。同一台 Windows 上的其他本地程序也能连接，服务仍需自行鉴权。最多 32 条、共 1024 字节，宿主端口 1024–65535，来宾端口 1–65535。宿主端口不能与本驱动其他虚拟机或 SSH 端口重复。启动前检查占用，端点列表不保证服务已就绪。
+
+已有虚拟机在停机状态下可通过 driver/set 修改。使用独立宿主 CLI 前先正常停止虚拟机并退出桌面宿主，以免争用实例锁。以下两条命令分别替换全部开发端口和关闭开发端口，SSH 设置保持不变。下一次启动生效。旧版驱动严格解析记录，回退前请用新版清空映射。
+
+~~~powershell
+& $hostExe --data-root $hostRoot plugin run community.reims-linux dev-ports name=ubuntu 'ports=18080:8080,15173:5173'
+& $hostExe --data-root $hostRoot plugin run community.reims-linux dev-ports name=ubuntu ports=off
+~~~
+
+~~~json
+{"method":"driver/set","params":{"name":"ubuntu","changes":{"port_forwards":"18080:8080,15173:5173"}}}
+~~~
+
+## ISO 附加和卸载
 
 ISO 附加要求绝对路径、官方期望 SHA-256、非空普通文件、`.iso` 后缀和 ISO9660 标识；卸载须同时设置 `iso` 与 `iso_sha256` 为空。示例为宿主传入的 JSON-RPC 方法参数，不是新增宿主 CLI 标志：
 

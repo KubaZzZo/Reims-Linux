@@ -2,7 +2,14 @@
 
 package driver
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+func (DisplayTarget) ClientSize() (int, int, error) {
+	return 0, 0, errors.New("SDL window tracking requires Windows")
+}
 
 func restoreSDLDisplay(context.Context, DisplayTarget) (string, error) {
 	return "not supported on this platform; unchanged", nil

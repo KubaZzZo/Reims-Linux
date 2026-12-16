@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -80,6 +82,18 @@ func TestCommands(t *testing.T) {
 	}
 	if err := guest("put", "--replace", source, remote); err != nil {
 		t.Fatal(err)
+	}
+	if err := guest("verify", source, remote); err != nil || out.String() != fmt.Sprintf("sha256 %x  7 bytes\n", sha256.Sum256([]byte("payload"))) {
+		t.Fatal("verify", err, out.String())
+	}
+	if err := guest("verify", source, "work/missing"); err == nil || out.Len() != 0 {
+		t.Fatal("confirmed missing file")
+	}
+	if err := os.WriteFile(source, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := guest("verify", source, remote); err == nil || out.Len() != 0 {
+		t.Fatal("confirmed stale file of the same size")
 	}
 	if err := guest("get", "work/missing", target); err == nil {
 		t.Fatal("missing file")

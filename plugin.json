@@ -10,6 +10,7 @@
   "permissions": ["driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir", "vm:read"],
   "contributes": {
     "commands": [
+      {"id": "dev-ports", "title": {"en-US": "Set Linux development ports", "zh-CN": "配置 Linux 开发端口"}, "description": {"en-US": "Stopped VM only. name=ubuntu ports=18080:8080,15173:5173 or ports=off. Replaces all development mappings.", "zh-CN": "停机后以 name=ubuntu ports=18080:8080,15173:5173 替换全部开发端口，ports=off 清空。"}},
       {"id": "graphics-diagnose", "title": {"en-US": "Diagnose Linux graphics", "zh-CN": "诊断 Linux 图形"}, "description": {"en-US": "Arguments: name=<VM>, optional symptom=black-screen|device-loss. Reports execution status without assuming rendering health or stopping the guest.", "zh-CN": "参数 name=<VM>，可选 symptom=black-screen|device-loss。记录报告并查询执行状态，不判断画面健康或停止客体。"}},
       {"id": "graphics-downgrade", "title": {"en-US": "Configure 2D recovery (stopped VM)", "zh-CN": "配置 2D 恢复（需停机）"}, "description": {"en-US": "Argument: name=<VM>. Requires confirmed stopped ownership, persists gpu=2d, preserves data and does not start the VM.", "zh-CN": "参数 name=<VM>。确认已停止后保存 gpu=2d，保留数据，需另外启动。"}}
     ],
@@ -33,9 +34,10 @@
           "display_height": {"type": "integer", "title": "Initial display height (Alpha10: default 1080)", "minimum": 0, "maximum": 2160, "description": "0 with width=0 preserves runtime default; otherwise 480–2160."},
           "sdl_scaling": {"type": "string", "title": "SDL 2D scaling hint (Alpha10: default linear)", "enum": ["", "linear", "nearest"], "description": "SDL_RENDER_SCALE_QUALITY; controls the SDL renderer path, not guest resolution, DPI or VirGL frame pacing. Empty preserves inherited behavior."},
           "display": {"type": "string", "title": "Display", "default": "sdl", "enum": ["sdl", "none"]},
-          "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "default": 0, "minimum": 0, "maximum": 65535}
+          "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "default": 0, "minimum": 0, "maximum": 65535},
+          "port_forwards": {"type": "string", "title": "Local TCP ports (host:guest)", "description": "Example 18080:8080,15173:5173. Windows loopback only. Leave empty to disable.", "default": ""}
         },
-        "x-order": ["runtime_config", "cpus", "memory_mib", "disk_gib", "iso", "iso_sha256", "gpu", "graphics_recovery", "display", "display_width", "display_height", "sdl_scaling", "ssh_port"]
+        "x-order": ["runtime_config", "cpus", "memory_mib", "disk_gib", "iso", "iso_sha256", "gpu", "graphics_recovery", "display", "display_width", "display_height", "sdl_scaling", "ssh_port", "port_forwards"]
       },
       "settingsSchema": {
         "properties": {
@@ -49,7 +51,8 @@
           "display_height": {"type": "integer", "title": "Initial display height (0 with width=0: runtime default)", "minimum": 0, "maximum": 2160, "x-effect": "next_start"},
           "sdl_scaling": {"type": "string", "title": "SDL 2D scaling hint", "enum": ["", "linear", "nearest"], "x-effect": "next_start"},
           "display": {"type": "string", "title": "Display", "enum": ["sdl", "none"], "x-effect": "next_start"},
-          "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "minimum": 0, "maximum": 65535, "x-effect": "next_start"}
+          "ssh_port": {"type": "integer", "title": "Loopback SSH port (0 disables forwarding)", "minimum": 0, "maximum": 65535, "x-effect": "next_start"},
+          "port_forwards": {"type": "string", "title": "Local TCP ports (host:guest, empty disables)", "x-effect": "next_start"}
         }
       }
     }]

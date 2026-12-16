@@ -2,7 +2,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -22,6 +24,7 @@ const help = `reims-share  目录共享（双向 TLS）
   serve --keys 宿主目录 [--listen IP:端口] --ro 名称=路径 [--rw 名称=路径] ...  (Windows)
   list  --keys 客体目录 --host IP:端口 [共享名/子目录]
   get   --keys 客体目录 --host IP:端口 共享名/文件 新建本地文件
+  verify --keys 客体目录 --host IP:端口 本地文件 共享名/文件
   put   --keys 客体目录 --host IP:端口 [--replace] 本地文件 共享名/文件
   mount --keys 客体目录 --host IP:端口 共享名 空挂载点绝对路径  (Linux, rclone + FUSE)
   auto-add --keys 客体目录 --host IP:端口 共享名 空挂载点绝对路径 (Linux, 仅生成登录单元)
@@ -89,7 +92,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		if fs.NArg() > 1 {
 			return errors.New("list 最多接受一个路径")
 		}
-	case "get", "put", "mount", "auto-add":
+	case "get", "put", "verify", "mount", "auto-add":
 		if fs.NArg() != 2 {
 			return errors.New("需要两个位置参数，请查看 help")
 		}
@@ -116,7 +119,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return json.NewEncoder(out).Encode(entries)
 	case "get":
 		return download(ctx, c, fs.Arg(0), fs.Arg(1))
-	case "put":
+	case "put", "verify":
 		f, err := os.Open(fs.Arg(0))
 		if err != nil {
 			return err
@@ -127,12 +130,39 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 			return err
 		}
 		if !st.Mode().IsRegular() {
-			return errors.New("只能上传普通文件")
+			return errors.New("只支持普通文件")
+		}
+		if op == "verify" {
+			return verifyFile(ctx, c, f, st, fs.Arg(1), out)
 		}
 		return c.Put(ctx, fs.Arg(1), f, st.Size(), replace)
 	default:
 		return mount(ctx, c, fs.Arg(0), fs.Arg(1))
 	}
+}
+
+// Read the server directly. The mount can still return a pending VFS write.
+func verifyFile(ctx context.Context, c *share.Client, f *os.File, before os.FileInfo, remote string, out io.Writer) error {
+	localHash, hostHash := sha256.New(), sha256.New()
+	n, err := io.Copy(localHash, f)
+	if err != nil {
+		return err
+	}
+	if err := c.Get(ctx, remote, hostHash); err != nil {
+		return fmt.Errorf("无法读取宿主文件，写回尚未确认: %w", err)
+	}
+	after, err := os.Stat(f.Name())
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(before, after) || before.Size() != n || after.Size() != n || !before.ModTime().Equal(after.ModTime()) {
+		return errors.New("校验期间本地文件发生变化，请停止写入后重试")
+	}
+	if !bytes.Equal(localHash.Sum(nil), hostHash.Sum(nil)) {
+		return errors.New("本地与宿主文件内容不一致，请检查写回进度和并发修改")
+	}
+	_, err = fmt.Fprintf(out, "sha256 %x  %d bytes\n", localHash.Sum(nil), n)
+	return err
 }
 
 // Publish only a completed download. A hard link is atomic and never

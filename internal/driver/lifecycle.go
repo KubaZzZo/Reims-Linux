@@ -24,7 +24,12 @@ func settings(base Settings, changes map[string]any) (Settings, error) {
 	b, _ := json.Marshal(base)
 	var fields map[string]any
 	_ = json.Unmarshal(b, &fields)
+	// Keep old registries readable by older drivers until forwarding is enabled.
+	fields["port_forwards"] = base.PortForwards
 	for k, v := range changes {
+		if k == "port_forwards" && v == nil {
+			return base, fmt.Errorf("port_forwards requires a string, use an empty string to clear")
+		}
 		// The host CLI sends these two generic size fields. Desktop schemas use
 		// explicit MiB/GiB integer fields, with the same resulting settings.
 		if k == "memory" || k == "disk_size" {
@@ -103,8 +108,8 @@ func (d *Driver) loadSettings(r Record) (poc.Config, error) {
 	if s.GraphicsRecovery != "" && s.GraphicsRecovery != "manual" && s.GraphicsRecovery != "auto_2d" {
 		return c, fmt.Errorf("graphics_recovery must be manual or auto_2d (empty preserves manual recovery)")
 	}
-	if s.SSHPort != 0 && (s.SSHPort < 1024 || s.SSHPort > 65535) {
-		return c, fmt.Errorf("ssh_port must be 0 (disabled) or 1024–65535")
+	if _, err := s.forwards(); err != nil {
+		return c, err
 	}
 	return c, nil
 }
@@ -300,28 +305,6 @@ func (d *Driver) names() ([]string, error) {
 	sort.Strings(names)
 	return names, nil
 }
-func (d *Driver) checkPortReservation(r Record) error {
-	if r.Settings.SSHPort == 0 {
-		return nil
-	}
-	names, err := d.names()
-	if err != nil {
-		return err
-	}
-	for _, name := range names {
-		if name == r.Name {
-			continue
-		}
-		peer, err := d.load(name)
-		if err != nil {
-			return err
-		}
-		if peer.Settings.SSHPort == r.Settings.SSHPort {
-			return fmt.Errorf("SSH port %d reserved by VM %s", r.Settings.SSHPort, name)
-		}
-	}
-	return nil
-}
 
 // reconcile trusts only the current host's authority. A different host instance
 // cannot prove an old process exited: keep the lease and refuse destructive work.
@@ -388,9 +371,7 @@ func (d *Driver) show(ctx context.Context, name string) (VMInfo, error) {
 	dir, _ := d.dir(name)
 	v := VMInfo{Name: name, DriverID: ID, State: "stopped", CPUs: r.Settings.CPUs, Memory: fmt.Sprintf("%dM", r.Settings.MemoryMiB), DiskSummary: fmt.Sprintf("%dG QCOW2", r.Settings.DiskGiB), Directory: dir, DiskPath: filepath.Join(dir, "disk.qcow2"), Network: true, SSHPort: r.Settings.SSHPort, Capabilities: append([]string(nil), Capabilities...), GuestOS: pluginsdk.GuestOSInfo{Family: "linux", Arch: "x86_64"}, Phase: phase(r), DriverData: map[string]any{"settings": r.Settings}}
 	v.DriverData["graphics"] = graphicsData(r)
-	if r.Settings.SSHPort > 0 {
-		v.Endpoints = []pluginsdk.VMEndpoint{{Kind: "ssh", Host: "127.0.0.1", Port: r.Settings.SSHPort, Ready: false}}
-	}
+	v.Endpoints = r.Settings.endpoints()
 	run, err := d.running(ctx, &r)
 	if err != nil {
 		v.State = "broken"
@@ -535,10 +516,14 @@ func (d *Driver) start(ctx context.Context, name string) error {
 			return err
 		}
 	}
-	if r.Settings.SSHPort != 0 {
-		listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", r.Settings.SSHPort))
+	ports, err := r.Settings.forwards()
+	if err != nil {
+		return err
+	}
+	for _, p := range ports {
+		listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", p.host))
 		if err != nil {
-			return fmt.Errorf("SSH port conflict: %w", err)
+			return fmt.Errorf("%s port conflict: %w", p.kind, err)
 		}
 		_ = listener.Close()
 	}
@@ -575,8 +560,10 @@ func (d *Driver) start(ctx context.Context, name string) error {
 		args = append(args, "-name", r.Lease.DisplayName)
 	}
 	for i := 0; i+1 < len(args); i++ {
-		if args[i] == "-netdev" && r.Settings.SSHPort != 0 {
-			args[i+1] += fmt.Sprintf(",hostfwd=tcp:127.0.0.1:%d-:22", r.Settings.SSHPort)
+		if args[i] == "-netdev" {
+			for _, p := range ports {
+				args[i+1] += fmt.Sprintf(",hostfwd=tcp:127.0.0.1:%d-:%d", p.host, p.guest)
+			}
 		}
 	}
 	// The socket inherits the private data directory's user/SYSTEM-only ACL.

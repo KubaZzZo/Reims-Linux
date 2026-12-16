@@ -12,13 +12,14 @@ import (
 	"os/signal"
 	"time"
 
+	"reims-linux/internal/driver"
 	"reims-linux/internal/guesttools"
 )
 
 const agent = `exec "$HOME/.local/lib/reims-guest/agent"`
 const desktop = `exec "$HOME/.local/lib/reims-guest/agent" session`
 
-func session(parent context.Context, args []string, op string, local guesttools.Clipboard) error {
+func session(parent context.Context, args []string, op string, direction guesttools.Direction) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	remote := agent
@@ -46,7 +47,8 @@ func session(parent context.Context, args []string, op string, local guesttools.
 		defer timeout.Stop()
 		return client.Call(q)
 	}
-	var state guesttools.Sync
+	state := guesttools.Sync{Direction: direction}
+	local := localClipboard()
 	paused := false
 	for first := true; ; first = false {
 		// Paused host selections can suppress all other RPCs.
@@ -86,7 +88,7 @@ func session(parent context.Context, args []string, op string, local guesttools.
 				paused = true
 			} else {
 				if first || paused {
-					fmt.Fprintln(os.Stderr, "synchronizing new text selections")
+					fmt.Fprintf(os.Stderr, "synchronizing new text selections (%s)\n", direction)
 				}
 				paused = false
 				delay = 400 * time.Millisecond
@@ -121,13 +123,22 @@ func session(parent context.Context, args []string, op string, local guesttools.
 }
 func run(ctx context.Context) error {
 	var e endpoint
+	vmDir := flag.String("vm-dir", "", "absolute running L3 VM directory (instead of -port)")
 	flag.IntVar(&e.port, "port", 0, "VM's loopback SSH forward")
 	flag.StringVar(&e.user, "user", "", "guest account")
 	flag.StringVar(&e.identity, "identity", "", "absolute path to SSH key")
 	flag.StringVar(&e.known, "known-hosts", "", "absolute path to verified known_hosts")
 	file := flag.String("guest", "reims-guest", "Linux binary for install")
+	var direction guesttools.Direction
+	flag.Func("direction", "clipboard only: bidirectional (default), host-to-guest or guest-to-host", func(value string) error {
+		if direction != "" || !guesttools.Direction(value).Valid() {
+			return errors.New("specify one of bidirectional, host-to-guest or guest-to-host exactly once")
+		}
+		direction = guesttools.Direction(value)
+		return nil
+	})
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "reims-tools [flags] detect|ensure|install|rollback|uninstall|status|info|watch|clipboard|poweroff|time|version")
+		fmt.Fprintln(os.Stderr, "reims-tools [flags] detect|ensure|install|rollback|uninstall|status|info|watch|clipboard|follow|poweroff|time|version")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -136,15 +147,34 @@ func run(ctx context.Context) error {
 		return errors.New("one operation required")
 	}
 	op := flag.Arg(0)
+	if direction != "" && op != "clipboard" {
+		return errors.New("-direction applies only to clipboard")
+	}
+	if direction == "" {
+		direction = guesttools.Bidirectional
+	}
 	if op == "version" {
 		fmt.Println(guesttools.Version)
 		return nil
+	}
+	var target driver.DisplayTarget
+	if *vmDir != "" {
+		if e.port != 0 {
+			return errors.New("use either -vm-dir or -port")
+		}
+		var err error
+		e.port, target, err = driver.GuestConnection(*vmDir)
+		if err != nil {
+			return err
+		}
 	}
 	args, err := e.args()
 	if err != nil {
 		return err
 	}
 	switch op {
+	case "follow":
+		return follow(ctx, target, args)
 	case "detect", "ensure":
 		present, err := installed(ctx, args)
 		if err != nil {
@@ -159,15 +189,14 @@ func run(ctx context.Context) error {
 				return err
 			}
 		}
-		return session(ctx, args, op, guesttools.Clipboard{})
+		return session(ctx, args, op, direction)
 	case "install", "rollback", "uninstall":
 		return manage(ctx, args, op, *file, guesttools.Version)
 	case "status", "info", "time", "poweroff":
-		return session(ctx, args, op, guesttools.Clipboard{})
+		return session(ctx, args, op, direction)
 	case "watch", "clipboard":
-		local := localClipboard()
 		for ctx.Err() == nil {
-			err := session(ctx, args, op, local)
+			err := session(ctx, args, op, direction)
 			if ctx.Err() != nil {
 				return nil
 			}
