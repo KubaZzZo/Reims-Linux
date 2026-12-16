@@ -43,3 +43,31 @@ func TestUninstallRefusesUnrelatedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDetectionAndFirstInstall(t *testing.T) {
+	home := t.TempDir()
+	run := func(script string) int {
+		cmd := exec.Command("/bin/sh", "-c", dir+script)
+		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
+		if err := cmd.Run(); err != nil {
+			return cmd.ProcessState.ExitCode()
+		}
+		return 0
+	}
+	if run(detect) != 70 || run(fresh) != 0 || run(detect) != 78 {
+		t.Fatal("wrong absent/incomplete status")
+	}
+	file := filepath.Join(home, ".local/lib/reims-guest/agent")
+	if err := os.WriteFile(file, []byte("original"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if run(detect) != 0 || run(fresh) == 0 {
+		t.Fatal("ensure must refuse concurrent install")
+	}
+	if err := os.Remove(filepath.Join(filepath.Dir(file), ".reims-v1")); err != nil {
+		t.Fatal(err)
+	}
+	if run(detect) != 77 {
+		t.Fatal("foreign installation")
+	}
+}

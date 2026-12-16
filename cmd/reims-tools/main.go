@@ -58,6 +58,17 @@ func session(parent context.Context, args []string, op string, local guesttools.
 			if first {
 				fmt.Fprintf(os.Stderr, "connected guest=%q protocol=%d\n", r.Version, r.V)
 			}
+			if op == "detect" || op == "ensure" {
+				if r.Version != guesttools.Version {
+					fmt.Println("version-mismatch")
+					if op == "ensure" {
+						return errors.New("use install explicitly to replace a different version")
+					}
+				} else {
+					fmt.Println("ready")
+				}
+				return nil
+			}
 			if op == "status" {
 				return nil
 			}
@@ -116,7 +127,7 @@ func run(ctx context.Context) error {
 	flag.StringVar(&e.known, "known-hosts", "", "absolute path to verified known_hosts")
 	file := flag.String("guest", "reims-guest", "Linux binary for install")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "reims-tools [flags] install|rollback|uninstall|status|info|watch|clipboard|poweroff|time|version")
+		fmt.Fprintln(os.Stderr, "reims-tools [flags] detect|ensure|install|rollback|uninstall|status|info|watch|clipboard|poweroff|time|version")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -134,6 +145,21 @@ func run(ctx context.Context) error {
 		return err
 	}
 	switch op {
+	case "detect", "ensure":
+		present, err := installed(ctx, args)
+		if err != nil {
+			return err
+		}
+		if !present {
+			if op == "detect" {
+				fmt.Println("absent")
+				return nil
+			}
+			if err = manage(ctx, args, "ensure", *file, guesttools.Version); err != nil {
+				return err
+			}
+		}
+		return session(ctx, args, op, guesttools.Clipboard{})
 	case "install", "rollback", "uninstall":
 		return manage(ctx, args, op, *file, guesttools.Version)
 	case "status", "info", "time", "poweroff":

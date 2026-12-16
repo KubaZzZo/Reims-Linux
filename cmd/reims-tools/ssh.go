@@ -43,8 +43,16 @@ test ! -L "$d"
 const owned = `cd "$d"
 test -f .reims-v1 && test ! -L .reims-v1 || exit 77
 `
-const install = `if mkdir -p "$HOME/.local/lib" && mkdir "$d" 2>/dev/null; then touch "$d/.reims-v1"; fi
-` + owned + `tmp=$(mktemp ./upload.XXXXXXXX)
+
+// Detection distinguishes a verified absence from authentication or transport errors.
+const detect = `if test ! -e "$d"; then exit 70; fi
+` + owned + `test -f agent && test ! -L agent && test -x agent || exit 78
+`
+const fresh = `mkdir -p "$HOME/.local/lib"
+mkdir "$d"
+touch "$d/.reims-v1"
+`
+const upload = owned + `tmp=$(mktemp ./upload.XXXXXXXX)
 trap 'rm -f -- "$tmp"' EXIT
 cat > "$tmp"
 test "$(sha256sum "$tmp" | cut -d' ' -f1)" = HASH
@@ -53,6 +61,23 @@ test "$("$tmp" version)" = VERSION
 if test -f agent; then cp -p -- agent "$tmp.old"; mv -fT -- "$tmp.old" previous; fi
 mv -fT -- "$tmp" agent
 `
+const install = `if mkdir -p "$HOME/.local/lib" && mkdir "$d" 2>/dev/null; then touch "$d/.reims-v1"; fi
+` + upload
+
+func installed(ctx context.Context, args []string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	err := exec.CommandContext(ctx, "ssh", append(args, dir+detect)...).Run()
+	if err == nil {
+		return true, nil
+	}
+	var status *exec.ExitError
+	if errors.As(err, &status) && status.ExitCode() == 70 && ctx.Err() == nil {
+		return false, nil
+	}
+	return false, fmt.Errorf("detection failed (check authentication, permissions and installation): %w", err)
+}
+
 const rollback = owned + `test -f previous && test ! -L previous || exit 78
 mv -fT -- previous agent`
 const uninstall = owned + `for path in ./* ./.[!.]* ./..?*; do
@@ -70,7 +95,7 @@ func manage(ctx context.Context, args []string, op, path, version string) error 
 	var input io.Reader
 	var script string
 	switch op {
-	case "install":
+	case "install", "ensure":
 		f, err := os.Open(path)
 		if err != nil {
 			return err
@@ -87,7 +112,11 @@ func manage(ctx context.Context, args []string, op, path, version string) error 
 		if _, err = f.Seek(0, 0); err != nil {
 			return err
 		}
-		script = strings.NewReplacer("HASH", fmt.Sprintf("%x", h.Sum(nil)), "VERSION", version).Replace(install)
+		setup := install
+		if op == "ensure" {
+			setup = fresh + upload
+		}
+		script = strings.NewReplacer("HASH", fmt.Sprintf("%x", h.Sum(nil)), "VERSION", version).Replace(setup)
 		input = f
 	case "uninstall":
 		script = uninstall
