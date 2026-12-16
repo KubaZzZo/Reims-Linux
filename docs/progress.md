@@ -1,5 +1,7 @@
 # 开发进度
 
+2026-12-16 [Stage 3 预览 0.2.0 与 P2 复核](parallel-2026-12-16.md)。已验证 Guest Tools 跨重启重连、共享自动重挂和离线快照校验。Stage 2 仍未验收。
+
 2026-12-15 [双线交付与实测](parallel-2026-12-15.md)。Stage 2 未通过。Stage 3 已并行启动，Guest Tools、文本剪贴板、共享与离线盘工具独立验收。Stage 4 未发布。下文为历史记录。
 
 2026-12-11 晚间状态：[长帧分段诊断与受控运行时集成](stage2-frame-pacing-2026-12-11.md)。Stage 2 未通过、Stage 3 不启动。OVMF 修复已完成前轮 X11/Wayland 实机验证，本轮加入显式固件配置与原 CODE 回退；启用 Venus 的 H.264 修正 DLL 已在独立受控运行时启动，NVIDIA Vulkan 可见输出、Intel VirGL 浏览器及 Intel VA-API 三组共 300 帧逐像素对照通过。第二次受控冷启动三轮 NVIDIA 呈现完成，存量及新增持久文件摘要一致。P2 六页 1080p 仍有 100–150 ms 长帧，合并运行时仍有 157 ms 长帧，未修复；ETW 因权限不足不可采集，SDL Present 未分段。Intel 重复条目已追溯到 Windows DXGI/原生 Vulkan，来宾 UUID 冲突由 Mesa Venus 按 vendor/device 生成 UUID 且清空 LUID 导致；Windows 重复适配器生成原因仍待查。稳定安装、原固件模板、原盘与存量 VARS 未替换；原盘离线检查零错误。下方早间记录保留当时状态，不作为当前固件修复结论。

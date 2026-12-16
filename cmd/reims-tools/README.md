@@ -1,6 +1,6 @@
 # Reims-Linux Stage 3 开发预览 0.2.0
 
-本地 CLI 工具集，Windows x64 宿主和 Linux amd64 来宾。未签名，未接入桌面设置或自动安装。只在隔离实例上试用。先按 SHA256SUMS 校验文件。共享与离线磁盘用法分别见 SHARE.md 和 DISK.md。
+本地 CLI 工具集，Windows x64 宿主和 Linux amd64 来宾。未签名，未接入桌面设置，首次安装需主动运行 ensure。只在隔离实例上试用。先按 SHA256SUMS 校验文件。共享与离线磁盘用法分别见 SHARE.md 和 DISK.md。
 
 ## Guest Tools
 
