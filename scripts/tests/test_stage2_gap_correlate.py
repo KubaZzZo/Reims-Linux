@@ -2,7 +2,9 @@
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -116,6 +118,209 @@ class EvidenceTests(unittest.TestCase):
                     self.assertIsNone(window["guest_monotonic_start_ns"])
                     self.assertIsNone(window["guest_monotonic_end_ns"])
                     self.assertIsNone(window["guest_load_gaps_over_750_ms"])
+
+
+def make_redirect(link, target, target_is_directory):
+    try:
+        os.symlink(str(target), str(link), target_is_directory=target_is_directory)
+        return
+    except OSError:
+        if os.name != "nt" or not target_is_directory:
+            raise
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+        check=True, capture_output=True, text=True,
+    )
+
+
+class ProfilePathTests(unittest.TestCase):
+    RUN = "Probe-06-round3-B"
+
+    def write_page(self, root, directory, workload, gap_ms, run=None):
+        run_name = run or self.RUN
+        trial = root / run_name / "guest-results" / directory
+        trial.mkdir(parents=True, exist_ok=True)
+        anchors = [dict(phase=phase, browserBeforeMs=ms - 2, browserAfterMs=ms + 2,
+                        browserRoundTripMs=4, guestReceiveMonotonicNs=ns,
+                        guestSendMonotonicNs=ns, pageId="page", guestBootId="boot")
+                   for phase, ms, ns in [("before-warmup", 100, 1_100_000_000),
+                                         ("after-measurement", 1400, 2_400_000_000)]]
+        frames = [dict(index=index, measured=True, raf=timestamp, callbackStart=timestamp, drawMs=0)
+                  for index, timestamp in enumerate((100, 110, 110 + gap_ms))]
+        (trial / "browser.json").write_text(json.dumps({
+            "workload": workload, "validVisibleRun": True, "visibility": "visible",
+            "browserGuestAnchors": {"valid": True, "samples": anchors},
+            "frames": frames,
+        }), encoding="utf-8")
+        (trial / "guest-load.jsonl").write_text(
+            "\n".join(json.dumps({"monotonic": value}) for value in (0.7, 1.2, 2.5, 3.0)),
+            encoding="utf-8",
+        )
+        return trial
+
+    def write_profile(self, root, pages, runs=None):
+        if runs is None:
+            runs = [{"run": self.RUN, "arm": "B", "pair": 3, "group": "Probe"}]
+        (root / "profile.json").write_text(
+            json.dumps({"runs": runs, "pages": pages}), encoding="utf-8",
+        )
+
+    def test_summary_path_selects_exact_repeated_load_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            layout = [("01-mixed", "mixed", 101), ("02-webgl", "webgl", 102),
+                      ("03-webgl", "webgl", 103), ("04-mixed", "mixed", 104)]
+            pages = []
+            for directory, load, gap in layout:
+                self.write_page(root, directory, load, gap)
+                pages.append({
+                    "run": self.RUN,
+                    "load": load,
+                    "path": f"{self.RUN}/guest-results/{directory}/browser.json",
+                })
+            self.write_profile(root, pages)
+            events = ANALYZER.analyze(root)
+            self.assertEqual([event["raf_ms"] for event in events], [101, 102, 103, 104])
+            self.assertEqual([event["path"] for event in events], [page["path"] for page in pages])
+            self.assertEqual([event["workload"] for event in events],
+                             ["mixed", "webgl", "webgl", "mixed"])
+            self.assertTrue(all(event["raf_window"]["alignment"] == "aligned" for event in events))
+
+    def test_page_identity_and_guest_load_are_checked_against_selected_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            trial = self.write_page(root, "01-mixed", "mixed", 101)
+            page = dict(run=self.RUN, load="mixed", path=f"{self.RUN}/guest-results/01-mixed/browser.json")
+            for change in (dict(boot_id="other"), dict(pageId="other"), dict(guestBootId="other"),
+                           dict(page=2), dict(round=2), dict(anchors=False), dict(label="other")):
+                with self.subTest(change=change):
+                    self.write_profile(root, [dict(page, **change)])
+                    with self.assertRaises(ValueError):
+                        ANALYZER.analyze(root)
+            self.write_profile(root, [page], runs=[dict(run=self.RUN, repeat_count=1)])
+            with self.assertRaisesRegex(ValueError, "incomplete page list"):
+                ANALYZER.analyze(root)
+            self.write_profile(root, [page])
+            load = trial / "guest-load.jsonl"
+            load.rename(root / "outside.jsonl")
+            make_redirect(load, root / "outside.jsonl", False)
+            with self.assertRaisesRegex(ValueError, "symlink or junction"):
+                ANALYZER.analyze(root)
+
+    def test_summary_path_rejects_escape_and_wrong_shape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            self.write_page(root, "01-mixed", "mixed", 101)
+            self.write_page(root, "01-mixed", "mixed", 102, run="other-run")
+            absolute = (root / self.RUN / "guest-results" / "01-mixed" / "browser.json").resolve()
+            cases = [
+                f"../{self.RUN}/guest-results/01-mixed/browser.json",
+                f"{self.RUN}/guest-results/../guest-results/01-mixed/browser.json",
+                str(absolute),
+                f"other-run/guest-results/01-mixed/browser.json",
+                f"{self.RUN}/guest-results/01-mixed/other.json",
+                f"{self.RUN}/guest-results/01-mixed/sub/browser.json",
+                f"{self.RUN}/guest-results/browser.json",
+                f"{self.RUN}/guest-results/1-mixed/browser.json",
+                f"{self.RUN}/guest-results/001-mixed/browser.json",
+                f"{self.RUN}\\guest-results\\01-mixed\\browser.json",
+            ]
+            for raw_path in cases:
+                with self.subTest(raw_path=raw_path):
+                    self.write_profile(root, [{
+                        "run": self.RUN, "load": "mixed", "path": raw_path,
+                    }])
+                    with self.assertRaises(ValueError):
+                        ANALYZER.analyze(root)
+            self.write_profile(root, [{
+                "run": self.RUN, "load": "mixed",
+                "path": f"{self.RUN}/guest-results/01-mixed/browser.json",
+            }, {
+                "run": self.RUN, "load": "webgl",
+                "path": f"{self.RUN}/guest-results/01-mixed/browser.json",
+            }])
+            with self.assertRaisesRegex(ValueError, "does not match load"):
+                self.write_page(root, "01-webgl", "webgl", 103)
+                ANALYZER.analyze(root)
+
+    def test_summary_path_rejects_duplicate_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            self.write_page(root, "01-mixed", "mixed", 101)
+            path = f"{self.RUN}/guest-results/01-mixed/browser.json"
+            self.write_profile(root, [
+                {"run": self.RUN, "load": "mixed", "path": path},
+                {"run": self.RUN, "load": "mixed", "path": path},
+            ])
+            with self.assertRaisesRegex(ValueError, "duplicate browser result"):
+                ANALYZER.analyze(root)
+            self.write_profile(root, [
+                {"run": self.RUN, "load": "mixed", "path": path},
+                {"run": self.RUN, "load": "mixed"},
+            ])
+            with self.assertRaisesRegex(ValueError, "duplicate browser result"):
+                ANALYZER.analyze(root)
+
+    def test_legacy_profile_lookup_rejects_repeated_load_ambiguity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            self.write_page(root, "02-webgl", "webgl", 101)
+            self.write_profile(root, [{"run": self.RUN, "load": "webgl"}])
+            self.assertEqual(len(ANALYZER.analyze(root)), 1)
+            self.write_page(root, "03-webgl", "webgl", 102)
+            with self.assertRaisesRegex(ValueError, "expected one webgl browser result"):
+                ANALYZER.analyze(root)
+
+    def test_rejects_symlinked_paths_in_new_and_legacy_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            run = root / self.RUN
+            guest = run / "guest-results"
+            guest.mkdir(parents=True)
+
+            self.write_page(root, "real-mixed", "mixed", 101)
+            os.rename(guest / "real-mixed", guest / "target-mixed")
+            make_redirect(guest / "01-mixed", guest / "target-mixed", True)
+            new_page = {
+                "run": self.RUN, "load": "mixed",
+                "path": f"{self.RUN}/guest-results/01-mixed/browser.json",
+            }
+            self.write_profile(root, [new_page])
+            with self.assertRaisesRegex(ValueError, "symlink or junction"):
+                ANALYZER.analyze(root)
+            self.write_profile(root, [{"run": self.RUN, "load": "mixed"}])
+            with self.assertRaisesRegex(ValueError, "symlink or junction"):
+                ANALYZER.analyze(root)
+
+            os.unlink(guest / "01-mixed")
+            self.write_page(root, "01-mixed", "mixed", 101)
+            trial = guest / "01-mixed"
+            os.rename(trial / "browser.json", trial / "real-browser.json")
+            make_redirect(trial / "browser.json", trial / "real-browser.json", False)
+            self.write_profile(root, [new_page])
+            with self.assertRaisesRegex(ValueError, "symlink or junction"):
+                ANALYZER.analyze(root)
+            self.write_profile(root, [{"run": self.RUN, "load": "mixed"}])
+            with self.assertRaisesRegex(ValueError, "symlink or junction"):
+                ANALYZER.analyze(root)
+
+            outside = root / "outside-run"
+            self.write_page(root, "01-mixed", "mixed", 101, run="outside-run")
+            self.write_profile(root, [new_page],
+                               runs=[{"run": self.RUN, "arm": "B", "pair": 3, "group": "Probe"}])
+            make_redirect(root / "linked-run", outside, True)
+            self.write_profile(root, [{
+                "run": "linked-run", "load": "mixed",
+                "path": "linked-run/guest-results/01-mixed/browser.json",
+            }], runs=[{"run": "linked-run", "arm": "B", "pair": 3, "group": "Probe"}])
+            with self.assertRaisesRegex(ValueError, "symlink or junction"):
+                ANALYZER.analyze(root)
+
+            profile_target = root / "profile-target.json"
+            (root / "profile.json").rename(profile_target)
+            make_redirect(root / "profile.json", profile_target, False)
+            with self.assertRaisesRegex(ValueError, "symlink or junction"):
+                ANALYZER.analyze(root)
 
 
 if __name__ == "__main__":

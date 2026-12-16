@@ -9,6 +9,7 @@
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode') || 'unknown';
 const workload = params.get('workload') === 'webgl' ? 'webgl' : 'mixed';
+const anchorsEnabled = params.get('anchors') === '1';
 const glCanvas = document.querySelector('#gl');
 const canvas = document.querySelector('#canvas');
 for (const c of [glCanvas,canvas]) {c.width=1920;c.height=1080;}
@@ -33,6 +34,112 @@ if(gl){
  }catch(error){webgl.drawError=String(error);program=null;}
 }
 const intervals=[], frames=[], inputSamples=[], resizeEvents=[], longTasks=[];
+const browserGuestAnchors={schemaVersion:1,pageId:null,timeOrigin:performance.timeOrigin,
+ guestBootId:null,samples:[],errors:[],valid:false};
+let anchorSequence=0,anchorPending=null,nextAnchorElapsed=4000;
+function newPageId(){
+ if(typeof crypto!=='undefined' && typeof crypto.randomUUID==='function')return crypto.randomUUID();
+ if(typeof crypto!=='undefined' && typeof crypto.getRandomValues==='function'){
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const hex=[...bytes].map(value=>value.toString(16).padStart(2,'0')).join('');
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+ }
+ throw Error('Secure page identity unavailable');
+}
+if(anchorsEnabled){
+ try{browserGuestAnchors.pageId=newPageId();}
+ catch(error){browserGuestAnchors.errors.push({phase:'initialization',sequence:null,
+  browserBeforeMs:performance.now(),browserAfterMs:performance.now(),error:String(error)});}
+}
+function guestMonotonic(value){
+ if(typeof value!=='string' || !/^[0-9]+$/.test(value))throw Error('Invalid guest monotonic timestamp');
+ return BigInt(value);
+}
+async function sampleAnchor(phase){
+ if(!anchorsEnabled)return;
+ if(!browserGuestAnchors.pageId){
+  browserGuestAnchors.errors.push({phase,sequence:null,browserBeforeMs:performance.now(),
+   browserAfterMs:performance.now(),error:'Page identity unavailable'});
+  return;
+ }
+ if(anchorSequence>=64){
+  browserGuestAnchors.errors.push({phase,sequence:anchorSequence,browserBeforeMs:performance.now(),
+   browserAfterMs:performance.now(),error:'Anchor sequence limit exceeded'});
+  return;
+ }
+ const sequence=anchorSequence++;
+ const url='/anchor?'+new URLSearchParams({pageId:browserGuestAnchors.pageId,phase,sequence});
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),1500);
+ const browserBeforeMs=performance.now();
+ let browserAfterMs=null;
+ try{
+  const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+  const text=await response.text();
+  browserAfterMs=performance.now();
+  if(!response.ok)throw Error(`Anchor HTTP ${response.status}`);
+  const raw=JSON.parse(text);
+  if(!raw || typeof raw!=='object' || Array.isArray(raw))throw Error('Invalid anchor payload');
+  if(raw.pageId!==browserGuestAnchors.pageId || raw.sequence!==sequence || raw.phase!==phase)
+   throw Error('Anchor request identity mismatch');
+  if(typeof raw.guestBootId!=='string' || !raw.guestBootId.trim())throw Error('Guest boot identity unavailable');
+  if(browserGuestAnchors.guestBootId===null)browserGuestAnchors.guestBootId=raw.guestBootId;
+  if(raw.guestBootId!==browserGuestAnchors.guestBootId)throw Error('Guest boot identity changed');
+  const receive=guestMonotonic(raw.guestReceiveMonotonicNs);
+  const send=guestMonotonic(raw.guestSendMonotonicNs);
+  if(send<receive)throw Error('Guest monotonic clock regressed');
+  if(browserAfterMs<browserBeforeMs)throw Error('Browser monotonic clock regressed');
+  browserGuestAnchors.samples.push({...raw,browserBeforeMs,browserAfterMs,
+   browserRoundTripMs:browserAfterMs-browserBeforeMs,guestProcessingNs:String(send-receive)});
+ }catch(error){
+  browserGuestAnchors.errors.push({phase,sequence,browserBeforeMs,
+   browserAfterMs:browserAfterMs??performance.now(),error:String(error)});
+ }finally{clearTimeout(timer);}
+}
+async function anchorBurst(phase){
+ if(!anchorsEnabled)return;
+ for(let index=0;index<3;index++){
+  await sampleAnchor(phase);
+  if(index<2)await new Promise(resolve=>setTimeout(resolve,40));
+ }
+}
+function validAnchorCollection(){
+ const samples=browserGuestAnchors.samples;
+ const phases=samples.map(sample=>sample.phase);
+ let ordered=true;
+ for(let index=0;index<samples.length;index++){
+  const sample=samples[index];
+  if(sample.pageId!==browserGuestAnchors.pageId || sample.guestBootId!==browserGuestAnchors.guestBootId ||
+     sample.sequence!==index)ordered=false;
+  if(index){
+   const previous=samples[index-1];
+   if(sample.browserBeforeMs<previous.browserAfterMs ||
+      guestMonotonic(sample.guestReceiveMonotonicNs)<guestMonotonic(previous.guestSendMonotonicNs))ordered=false;
+  }
+ }
+ return ordered && browserGuestAnchors.errors.length===0 && !!browserGuestAnchors.pageId &&
+  !!browserGuestAnchors.guestBootId && phases.filter(phase=>phase==='before-warmup').length===3 &&
+  phases.filter(phase=>phase==='measuring').length>=3 &&
+  phases.filter(phase=>phase==='after-measurement').length===3;
+}
+async function saveResult(result){
+ if(anchorsEnabled){
+  // Freeze measurements before the final asynchronous clock exchange.
+  result.inputSamples=inputSamples.slice();result.resizeEvents=resizeEvents.slice();
+  result.longTasks=longTasks.slice();result.visibilityChanges=visibilityChanges.slice();
+  if(anchorPending)await anchorPending;
+  await anchorBurst('after-measurement');
+  browserGuestAnchors.valid=validAnchorCollection();
+  result.browserGuestAnchors=browserGuestAnchors;
+ }
+ window.stage2Result=result;
+ try{
+  const response=await fetch('/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)});
+  if(!response.ok)throw Error(`HTTP ${response.status}`);
+  document.querySelector('#status').textContent+='\nEvidence saved';
+ }catch(error){document.querySelector('#status').textContent+='\nSave failed: '+error;}
+}
 function geometry(){return {width:innerWidth,height:innerHeight,dpr:devicePixelRatio,screenWidth:screen.width,screenHeight:screen.height};}
 addEventListener('resize',()=>resizeEvents.push({time:performance.now(),...geometry()}));
 let longTaskSupported=false;
@@ -54,6 +161,10 @@ function frame(t){
  if(workload==='mixed')for(let i=0;i<250;i++){ctx.fillStyle=`hsl(${(i*13+phase*30)%360} 70% 60% / .8)`;ctx.beginPath();ctx.arc((i*137+phase*100)%1920,200+(i*83)%800+30*Math.sin(phase+i),8+i%20,0,Math.PI*2);ctx.fill();}
  frames.push({index:frames.length,raf:t,callbackStart:drawStart,interval,drawMs:performance.now()-drawStart,measured:t-start>2000,visibility:document.visibilityState,...geometry()});
  document.querySelector('#status').textContent=`Stage 2 · ${mode}\n1920 × 1080 backing canvas · ${innerWidth} × ${innerHeight} viewport · DPR ${devicePixelRatio}\nWebGL: ${webgl.unmaskedRenderer||webgl.renderer||'unavailable'}\nElapsed ${(t-start).toFixed(0)} ms · samples ${intervals.length}`;
+ if(anchorsEnabled && t-start>=nextAnchorElapsed && t-start<22000 && anchorPending===null){
+  while(nextAnchorElapsed<=t-start)nextAnchorElapsed+=4000;
+  anchorPending=sampleAnchor('measuring').finally(()=>{anchorPending=null;});
+ }
  if(t-start<22000){requestAnimationFrame(frame);return;}
  if(finished)return;finished=true;
  if(gl){
@@ -68,8 +179,8 @@ function frame(t){
  result.frames=frames;result.resizeEvents=resizeEvents;result.longTasks=longTasks;result.longTaskSupported=longTaskSupported;
  result.longFrameContexts=frames.flatMap((f,i)=>f.measured&&f.interval>100?[{index:i,interval:f.interval,neighbors:frames.slice(Math.max(0,i-2),i+3)}]:[]);
  result.validVisibleRun=visibilityChanges.every(e=>e.state==='visible');
- fetch('/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)}).then(response=>{if(!response.ok)throw Error(`HTTP ${response.status}`);document.querySelector('#status').textContent+='\nEvidence saved';}).catch(e=>document.querySelector('#status').textContent+='\nSave failed: '+e);
- window.stage2Result=result;
+ saveResult(result);
 }
-requestAnimationFrame(frame);
+if(anchorsEnabled)anchorBurst('before-warmup').then(()=>requestAnimationFrame(frame));
+else requestAnimationFrame(frame);
 </script>

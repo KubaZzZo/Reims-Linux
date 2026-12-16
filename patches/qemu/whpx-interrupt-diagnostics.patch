@@ -1,0 +1,144 @@
+diff --git a/target/i386/whpx/whpx-apic.c b/target/i386/whpx/whpx-apic.c
+index f26ecaf6e83165c23007e9fadfa55201661f666e..68e6a5bc19c15418bace9921dc3236859be2e6a7 100644
+--- a/target/i386/whpx/whpx-apic.c
++++ b/target/i386/whpx/whpx-apic.c
+@@ -20,6 +20,122 @@
+ #include "system/whpx.h"
+ #include "system/whpx-internal.h"
+ 
++#ifdef _WIN32
++static INIT_ONCE whpx_trace_once = INIT_ONCE_STATIC_INIT;
++static SRWLOCK whpx_trace_lock = SRWLOCK_INIT;
++static HANDLE whpx_trace_file;
++static int64_t whpx_trace_hz;
++
++/* Write each record directly, including any remainder after a short write. */
++static bool whpx_trace_write(HANDLE file, const char *data, DWORD size)
++{
++    while (size) {
++        DWORD written;
++
++        if (!WriteFile(file, data, size, &written, NULL) || !written) {
++            return false;
++        }
++        data += written;
++        size -= written;
++    }
++    return true;
++}
++
++static BOOL CALLBACK whpx_trace_init(PINIT_ONCE once, PVOID arg, PVOID *context)
++{
++    static const char header[] =
++        "qpc_begin,qpc_end,qpc_hz,pid,tid,kind,vector,destination,hresult\n";
++    DWORD size = GetEnvironmentVariableW(L"REIMS_WHPX_TRACE", NULL, 0);
++    g_autofree wchar_t *path = NULL;
++    LARGE_INTEGER hz;
++    DWORD len;
++    HANDLE file;
++
++    (void)once;
++    (void)arg;
++    (void)context;
++    if (size <= 1) {
++        return TRUE;
++    }
++    path = g_try_new(wchar_t, size);
++    len = path ? GetEnvironmentVariableW(L"REIMS_WHPX_TRACE", path, size) : 0;
++    if (!len || len >= size || !QueryPerformanceFrequency(&hz) ||
++        hz.QuadPart <= 0) {
++        goto fail;
++    }
++    file = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_NEW,
++                       FILE_ATTRIBUTE_NORMAL, NULL);
++    if (file == INVALID_HANDLE_VALUE) {
++        goto fail;
++    }
++    if (!whpx_trace_write(file, header, sizeof(header) - 1)) {
++        CloseHandle(file);
++        goto fail;
++    }
++    whpx_trace_file = file;
++    whpx_trace_hz = hz.QuadPart;
++    return TRUE;
++
++fail:
++    fprintf(stderr, "REIMS_WHPX_TRACE: cannot start trace\n");
++    return TRUE;
++}
++
++/* Retire a broken stream once. Never append another row to a torn one. */
++static void whpx_trace_record(const char *line, int len)
++{
++    bool failed = false;
++
++    AcquireSRWLockExclusive(&whpx_trace_lock);
++    if (whpx_trace_file &&
++        (len <= 0 || !whpx_trace_write(whpx_trace_file, line, len))) {
++        CloseHandle(whpx_trace_file);
++        whpx_trace_file = NULL;
++        failed = true;
++    }
++    ReleaseSRWLockExclusive(&whpx_trace_lock);
++    if (failed) {
++        fprintf(stderr, "REIMS_WHPX_TRACE: incomplete trace, discard run\n");
++    }
++}
++
++/* A negative tick means tracing is disabled. Frequency is immutable. */
++static int64_t whpx_trace_now(void)
++{
++    DWORD saved = GetLastError();
++    LARGE_INTEGER now;
++    int64_t tick = -1;
++
++    if (InitOnceExecuteOnce(&whpx_trace_once, whpx_trace_init, NULL, NULL) &&
++        whpx_trace_hz) {
++        if (QueryPerformanceCounter(&now) && now.QuadPart >= 0) {
++            tick = now.QuadPart;
++        } else {
++            whpx_trace_record(NULL, 0);
++        }
++    }
++    SetLastError(saved);
++    return tick;
++}
++
++static void whpx_trace_irq(int64_t begin, uint8_t vector, uint8_t dest,
++                           HRESULT hr)
++{
++    int64_t end = whpx_trace_now();
++    DWORD saved = GetLastError();
++    char line[160];
++    int len = snprintf(line, sizeof(line),
++                       "%" PRId64 ",%" PRId64 ",%" PRId64
++                       ",%lu,%lu,irq_request,%u,%u,%ld\n",
++                       begin, end, whpx_trace_hz, GetCurrentProcessId(),
++                       GetCurrentThreadId(), (unsigned)vector, (unsigned)dest,
++                       (long)hr);
++
++    whpx_trace_record(line, end >= begin && len < (int)sizeof(line) ? len : 0);
++    SetLastError(saved);
++}
++#endif
++
+ struct whpx_lapic_state {
+     struct {
+         uint32_t data;
+@@ -210,8 +326,16 @@ static void whpx_send_msi(MSIMessage *msg)
+         .Vector = vector,
+         .Destination = dest,
+     };
++#ifdef _WIN32
++    int64_t begin = whpx_trace_now();
++#endif
+     HRESULT hr = whp_dispatch.WHvRequestInterrupt(whpx_global.partition,
+                      &interrupt, sizeof(interrupt));
++#ifdef _WIN32
++    if (begin >= 0) {
++        whpx_trace_irq(begin, vector, dest, hr);
++    }
++#endif
+     if (FAILED(hr)) {
+         fprintf(stderr, "whpx: injection failed, MSI (%llx, %x) delivery: %d, "
+                 "dest_mode: %d, trigger mode: %d, vector: %d, lost (%08lx)\n",
