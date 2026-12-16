@@ -2,16 +2,18 @@ package share
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"time"
 )
 
 // Mount hands the foreground process and its signals to rclone.
 func (c *Client) Mount(ctx context.Context, name, target string) error {
-	bin, err := exec.LookPath("rclone")
+	bin, err := findRclone()
 	if err != nil {
 		return err
 	}
@@ -49,4 +51,17 @@ func lockCache(cache string) (int, error) {
 		return -1, fmt.Errorf("cannot exclusively lock write cache %q: %w", cache, err)
 	}
 	return fd, nil
+}
+
+// A user manager may start with a smaller PATH than the login shell.
+func findRclone() (string, error) {
+	bin, err := exec.LookPath("rclone")
+	if !errors.Is(err, exec.ErrNotFound) {
+		return bin, err
+	}
+	home, e := os.UserHomeDir()
+	if e != nil || !filepath.IsAbs(home) || os.Geteuid() == 0 {
+		return "", err
+	}
+	return exec.LookPath(filepath.Join(home, ".local", "bin", "rclone"))
 }
