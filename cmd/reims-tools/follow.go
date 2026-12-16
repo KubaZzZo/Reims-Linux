@@ -58,13 +58,17 @@ func follow(ctx context.Context, target driver.DisplayTarget, args []string) err
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("resize failed (check Guest Tools, allow-resize, unlocked single-output X11 and xrandr): %w", err)
+			return fmt.Errorf("resize failed (check Guest Tools, allow-resize, unlocked single-output X11/xrandr or KDE Wayland/kscreen-doctor): %w", err)
 		}
 		mode := strings.TrimSpace(string(result))
 		if !validMode(mode) {
 			return errors.New("guest did not confirm a display mode, check the installed Guest Tools version")
 		}
-		fmt.Fprintf(os.Stderr, "window %dx%d, guest mode %q\n", w, h, mode)
+		resultKind := "exact"
+		if mode != fmt.Sprintf("%dx%d", w, h) {
+			resultKind = "nearest available"
+		}
+		fmt.Fprintf(os.Stderr, "window %dx%d, guest mode %q (%s)\n", w, h, mode, resultKind)
 		applied = next
 	}
 }

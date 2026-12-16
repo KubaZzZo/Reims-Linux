@@ -1,15 +1,17 @@
 {
   "schema": 1,
   "id": "community.reims-linux",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": {"en-US": "Reims Linux", "zh-CN": "Reims Linux"},
   "description": {"en-US": "Windows x64 QEMU/WHPX Linux guest driver with conservative host-aware graphics, explicit VirGL/experimental Venus and stopped-VM recovery.", "zh-CN": "Windows x64 QEMU/WHPX Linux 客体驱动，保守检测宿主图形，支持显式 VirGL、实验性 Venus 和停机降级恢复。"},
   "engines": {"pluginApi": ">=1.3.0 <2.0.0"},
   "platforms": ["windows-x64"],
   "entry": {"sidecar": "bin/reims-linux-driver.exe"},
-  "permissions": ["driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir", "vm:read"],
+  "permissions": ["driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir", "vm:read", "ui:slot"],
   "contributes": {
+    "menus": [{"id":"linux-manager-menu", "slot":"vm.toolbar", "command":"linux-manager", "title":{"en-US":"Linux integration manager", "zh-CN":"Linux 宿客管理"}}],
     "commands": [
+      {"id": "linux-manager", "title": {"en-US": "Linux integration manager", "zh-CN": "Linux 宿客管理"}, "description": {"en-US": "Open Guest Tools, ports, clipboard, file drop, display and shared folders on Windows.", "zh-CN": "打开 Windows 管理窗口，配置 Guest Tools、端口、剪贴板、文件拖放、分辨率与共享目录。"}},
       {"id": "dev-ports", "title": {"en-US": "Set Linux development ports", "zh-CN": "配置 Linux 开发端口"}, "description": {"en-US": "Stopped VM only. name=ubuntu ports=18080:8080,15173:5173 or ports=off. Replaces all development mappings.", "zh-CN": "停机后以 name=ubuntu ports=18080:8080,15173:5173 替换全部开发端口，ports=off 清空。"}},
       {"id": "graphics-diagnose", "title": {"en-US": "Diagnose Linux graphics", "zh-CN": "诊断 Linux 图形"}, "description": {"en-US": "Arguments: name=<VM>, optional symptom=black-screen|device-loss. Reports execution status without assuming rendering health or stopping the guest.", "zh-CN": "参数 name=<VM>，可选 symptom=black-screen|device-loss。记录报告并查询执行状态，不判断画面健康或停止客体。"}},
       {"id": "graphics-downgrade", "title": {"en-US": "Configure 2D recovery (stopped VM)", "zh-CN": "配置 2D 恢复（需停机）"}, "description": {"en-US": "Argument: name=<VM>. Requires confirmed stopped ownership, persists gpu=2d, preserves data and does not start the VM.", "zh-CN": "参数 name=<VM>。确认已停止后保存 gpu=2d，保留数据，需另外启动。"}}

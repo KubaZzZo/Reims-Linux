@@ -38,6 +38,18 @@ func (a *Adapter) command(ctx context.Context, raw json.RawMessage) (any, error)
 	if err := decode(raw, &req); err != nil {
 		return nil, err
 	}
+	if req.Command == "linux-manager" {
+		for k := range req.Args {
+			if k != "vm" {
+				return nil, fmt.Errorf("unknown manager argument")
+			}
+		}
+		d, err := a.get()
+		if err != nil {
+			return nil, err
+		}
+		return d.openManager(req.Args["vm"])
+	}
 	if req.Command == "dev-ports" {
 		ports := req.Args["ports"]
 		if req.Args["name"] == "" || ports == "" || len(req.Args) != 2 {
