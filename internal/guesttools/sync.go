@@ -42,15 +42,21 @@ func (s *Sync) Step(ctx context.Context, local Clipboard, call Call) error {
 			if !r.Present || digest(r.Text) != g {
 				return ErrSelection
 			}
-			_, check, err := local.sample(ctx)
-			if err != nil {
-				return ErrSelection
-			}
-			if check != h {
-				return ErrSelection
-			}
-			if err = local.Write(ctx, string(r.Text)); err != nil {
-				return ErrSelection
+			if local.WriteIfUnchanged != nil {
+				if err := local.WriteIfUnchanged(ctx, string(b), string(r.Text)); err != nil {
+					if !errors.Is(err, ErrSelection) {
+						*s = Sync{} // Partial or uncertain commit: sample both sides anew.
+					}
+					return err
+				}
+			} else {
+				_, check, err := local.sample(ctx)
+				if err != nil || check != h {
+					return ErrSelection
+				}
+				if err = local.Write(ctx, string(r.Text)); err != nil {
+					return ErrSelection
+				}
 			}
 			h = g
 		}
