@@ -1,3 +1,5 @@
+//go:build ignore
+
 /* x64 MinGW. Read rundown from trace start even for bounded exports. */
 #include <wchar.h>
 #include <windows.h>
