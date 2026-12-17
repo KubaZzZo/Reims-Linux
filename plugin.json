@@ -4,11 +4,12 @@
   "version": "0.2.0",
   "name": {"en-US": "Reims Linux", "zh-CN": "Reims Linux"},
   "description": {"en-US": "Windows x64 QEMU/WHPX Linux guest driver with conservative host-aware graphics, explicit VirGL/experimental Venus and stopped-VM recovery.", "zh-CN": "Windows x64 QEMU/WHPX Linux 客体驱动，保守检测宿主图形，支持显式 VirGL、实验性 Venus 和停机降级恢复。"},
-  "engines": {"pluginApi": ">=1.3.0 <2.0.0"},
+  "engines": {"pluginApi": ">=1.3.0 <2.0.0", "uiApi": ">=2.0.0 <3.0.0", "bridgeApi": ">=1.0.0 <2.0.0"},
   "platforms": ["windows-x64"],
-  "entry": {"sidecar": "bin/reims-linux-driver.exe"},
+  "entry": {"sidecar": "bin/reims-linux-driver.exe", "panelDir": "ui"},
   "permissions": ["driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir", "vm:read", "ui:slot"],
   "contributes": {
+    "views": [{"id":"linux-tools", "location":"sidebar", "entry":"ui/tools.html", "title":{"en-US":"Linux Tools", "zh-CN":"Linux 工具"}}],
     "menus": [{"id":"linux-manager-menu", "slot":"vm.toolbar", "command":"linux-manager", "title":{"en-US":"Linux integration manager", "zh-CN":"Linux 宿客管理"}}],
     "commands": [
       {"id": "linux-manager", "title": {"en-US": "Linux integration manager", "zh-CN": "Linux 宿客管理"}, "description": {"en-US": "Open Guest Tools, ports, clipboard, file drop, display and shared folders on Windows.", "zh-CN": "打开 Windows 管理窗口，配置 Guest Tools、端口、剪贴板、文件拖放、分辨率与共享目录。"}},

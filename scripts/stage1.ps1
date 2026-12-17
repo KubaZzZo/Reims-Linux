@@ -34,6 +34,8 @@ try {
     $stageRoot = Join-Path (Resolve-Path .debug/runs).Path ('stage1-package-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path (Join-Path $stageRoot 'bin') | Out-Null
     Copy-Item -LiteralPath plugin.json -Destination (Join-Path $stageRoot 'plugin.json')
+    New-Item -ItemType Directory -Path (Join-Path $stageRoot 'ui') | Out-Null
+    Copy-Item -LiteralPath ui/tools.html -Destination (Join-Path $stageRoot 'ui/tools.html')
     $csc = Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     $bin = $stageRoot + '-desktop'
     New-Item -ItemType Directory -Path $bin | Out-Null

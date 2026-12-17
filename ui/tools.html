@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Linux Tools</title>
+  <style>
+    body { margin: 0; color: var(--text, #1d1d1f); font: 14px/1.55 var(--font-sans, system-ui, sans-serif); }
+    main { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px;
+      border: 1px solid var(--border, #ddd); border-radius: 12px; background: var(--surface-1, #f7f8fa); }
+    section { flex: 1 1 320px; }
+    h2 { margin: 0; font-size: 16px; }
+    p { margin: 5px 0 0; color: var(--text-2, #424247); overflow-wrap: anywhere; }
+    button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 0; border-radius: 8px;
+      background: var(--accent, #007aff); color: white; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { filter: brightness(.9); }
+    button:disabled { opacity: .65; cursor: default; }
+    #status { margin: 12px 20px; }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <h2 id="title"></h2>
+      <p id="description"></p>
+    </section>
+    <button type="button" id="open" disabled>
+      <span id="label"></span>
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5M14 3h7v7M21 3 10 14"/>
+      </svg>
+    </button>
+  </main>
+  <p role="status" id="status"></p>
+  <script>
+    (() => {
+      const button = document.getElementById('open')
+      let pending, timer, status = '', error = ''
+      function render() {
+        const zh = document.documentElement.lang.startsWith('zh')
+        const copy = zh ? {
+          title: 'Linux 宿客管理', description: '在 Windows 管理窗口中选择 Linux 虚拟机，配置 Guest Tools、开发端口、剪贴板、文件拖放、显示和共享目录。',
+          open: '打开管理窗口', opening: '正在启动…', started: '已启动管理窗口，请保持 Reims-Go 运行。',
+          failed: '启动失败。请检查是否安装了同一版本的 desktop 配套工具。', timeout: '未收到宿主响应，请先检查管理窗口是否已打开。'
+        } : {
+          title: 'Linux integration manager', description: 'Choose a Linux VM in the Windows app to configure Guest Tools, development ports, clipboard, file drop, display and shared folders.',
+          open: 'Open manager', opening: 'Opening…', started: 'Manager started. Keep Reims-Go running.',
+          failed: 'Could not start the manager. Check that the matching desktop tools are installed.', timeout: 'No response from the host. Check for an open manager window before retrying.'
+        }
+        for (const key of ['title', 'description']) document.getElementById(key).textContent = copy[key]
+        document.getElementById('label').textContent = pending ? copy.opening : copy.open
+        document.getElementById('status').textContent = [copy[status], error].filter(Boolean).join(' ')
+        button.disabled = !!pending || window.parent === window
+      }
+      function finish(next, detail = '') {
+        clearTimeout(timer)
+        pending = undefined
+        status = next
+        error = detail
+        render()
+      }
+      window.onmessage = ({ source, data }) => {
+        if (source !== window.parent || !data) return
+        if (data.type === 'reims:theme' || data.type === 'reims:i18n') {
+          const root = document.documentElement
+          root.lang = data.locale || 'en'
+          root.dir = data.dir || 'ltr'
+          for (const key of ['--surface-1', '--text', '--text-2', '--border', '--accent', '--font-sans']) {
+            if (data.tokens?.[key]) root.style.setProperty(key, data.tokens[key])
+          }
+          render()
+        } else if (pending && data.type === 'reims:rpc-result' && data.id === pending) {
+          if (data.ok && data.result?.pid > 0) finish('started')
+          else finish('failed', data.error)
+        }
+      }
+      button.onclick = () => {
+        if (button.disabled) return
+        pending = crypto.getRandomValues(new Uint32Array(4)).join('-')
+        status = error = ''
+        render()
+        timer = setTimeout(() => finish('timeout'), 35000)
+        window.parent.postMessage({ type: 'reims:rpc', id: pending, method: 'command.invoke',
+          params: { command: 'linux-manager', args: {} } }, '*')
+      }
+      render()
+    })()
+  </script>
+</body>
+</html>

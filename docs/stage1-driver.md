@@ -26,7 +26,7 @@
 
 ## 安装与开发入口
 
-宿主支持根目录含 `plugin.json`、`SHA256SUMS` 的 ZIP，安装位置为 `plugins/pkgs/<id>/<version>/`。`plugin pack` 负责生成校验清单；开发链接只需清单与 `bin/reims-linux-driver.exe`。脚本每次创建新的打包目录，避免把 `.debug`、运行时、介质或测试夹具收入归档。当前未提供签名密钥、未发布市场、未替项目选定许可证。
+宿主支持根目录含 `plugin.json`、`SHA256SUMS` 的 ZIP，安装位置为 `plugins/pkgs/<id>/<version>/`。`plugin pack` 负责生成校验清单；开发链接需要清单、`bin/reims-linux-driver.exe` 与 `ui/tools.html`。脚本每次创建新的打包目录，避免把 `.debug`、运行时、介质或测试夹具收入归档。当前未提供签名密钥、未发布市场、未替项目选定许可证。
 
 ```powershell
 $hostExe = 'C:/path/to/reims-go.exe'
@@ -40,6 +40,14 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 ```
 
 清单按宿主实际字段使用 `schema: 1`、SemVer `0.2.0`、`engines.pluginApi: >=1.3.0 <2.0.0`、`platforms: [windows-x64]`、`entry.sidecar` 与 `contributes.guestDrivers`。通过 `vm.toolbar` 菜单打开[配套管理窗口](../cmd/reims-tools/README.md)，使用 `ui:slot`。其余权限为 `driver:vm`、`process:spawn`、`vm:control`、`fs:plugin_data`、`fs:vm_dir` 和 `vm:read`。`vm:control` 是 Broker 强制停止 VMRef 的实际授权要求。
+
+### 主页工具入口
+
+启用插件后，在主页侧栏「资源 → Linux 工具」中点击「打开管理窗口」。即使没有选中虚拟机也可打开。侧栏视图和原有虚拟机菜单共用 `linux-manager` 命令及 `ui:slot` 权限。打开视图不会自动启动程序。请按[配套管理窗口说明](../cmd/reims-tools/README.md)另外安装同批的五个文件。
+
+上游 `cf3566f15305` 的 `registry_reconcile.go` 从 `contributes.views` 注册视图，`GetPluginUIContributions` 返回当前列表。`usePluginViews.ts` 将 `location=sidebar` 的视图交给 `Sidebar.tsx`，选中后由 `PluginViewHost` 和 `PluginPanelFrame` 加载沙箱页面。清单使用包内完整路径 `ui/tools.html`，兼容直接透传路径的 `f080c634b995` 和会补齐 `panelDir` 的新版宿主。按钮通过 `PanelBridgeCall` 发送 `command.invoke`，宿主检查权限并转发为 Sidecar 的 `command/invoke`。主页传空参数，虚拟机菜单传 `vm`。
+
+使用 Node.js 22 运行 `node --test scripts/test-linux-tools.mjs`，检查清单、重复加载、命令参数、响应匹配和超时重试。实际宿主复测时可禁用并重新启用插件，确认侧栏入口消失后只恢复一个，打开页面和切换语言均不启动程序，按一次按钮只启动一个管理进程。
 
 ## 运行时与数据目录
 

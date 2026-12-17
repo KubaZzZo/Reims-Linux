@@ -61,12 +61,17 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 		return string(b)
 	}
 	run(goexe, "build", "-o", filepath.Join(bin, "reims-linux-driver.exe"), "./cmd/driver")
-	manifest, err := os.ReadFile(filepath.Join(repo, "plugin.json"))
-	if err != nil {
+	if err := os.Mkdir(filepath.Join(stage, "ui"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(stage, "plugin.json"), manifest, 0600); err != nil {
-		t.Fatal(err)
+	for _, asset := range []string{"plugin.json", "ui/tools.html"} {
+		data, err := os.ReadFile(filepath.Join(repo, asset))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(stage, asset), data, 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	tool := filepath.Join(root, "synthetic-runtime.exe")
 	run(goexe, "build", "-o", tool, "./internal/driver/testdata/runtime")
