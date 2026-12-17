@@ -19,7 +19,7 @@ import (
 // clipboard. Never fall back to the user's interactive station.
 func TestIsolatedRoundTrip(t *testing.T) {
 	if os.Getenv("REIMS_ISOLATED_LAB") != "yes" {
-		t.Skip("requires an isolated guest with dedicated Xvfb or Cage display")
+		t.Skip("requires a disposable guest with a dedicated desktop")
 	}
 	local := localClipboard()
 	if os.Getenv("REIMS_HOST_SOURCE") == "memory" {
@@ -64,13 +64,21 @@ func TestIsolatedRoundTrip(t *testing.T) {
 	env := `DISPLAY=:87 XAUTHORITY="$HOME/reims-lab/Xauthority" WAYLAND_DISPLAY=`
 	read := `"$HOME/.local/bin/xclip" -selection clipboard -out -target UTF8_STRING`
 	write := `"$HOME/.local/bin/xclip" -selection clipboard -in -silent -target UTF8_STRING`
-	if os.Getenv("REIMS_DISPLAY") == "wayland" {
+	display := os.Getenv("REIMS_DISPLAY")
+	if display == "wayland" || display == "login-wayland" {
 		env = `WAYLAND_DISPLAY=wayland-1 DISPLAY=`
 		read = `"$HOME/.local/bin/wl-paste" --no-newline --type "text/plain;charset=utf-8"`
 		write = `"$HOME/.local/bin/wl-copy" --type "text/plain;charset=utf-8"`
 	}
+	entry := env + ` REIMS_TEST_DISPLAY=isolated "$HOME/reims-lab/guest.test"`
+	if display == "login-wayland" {
+		// The installed agent discovers and checks the active session itself.
+		// Only the external reader and writer need an explicit display.
+		env = `WAYLAND_DISPLAY="$(systemctl --user show-environment | sed -n 's/^WAYLAND_DISPLAY=//p')" DISPLAY=`
+		entry = desktop
+	}
 	command := func(s string) *exec.Cmd { return exec.CommandContext(ctx, "ssh", append(args, env+" "+s)...) }
-	cmd := command(`REIMS_TEST_DISPLAY=isolated "$HOME/reims-lab/guest.test"`)
+	cmd := exec.CommandContext(ctx, "ssh", append(args, entry)...)
 	in, e := cmd.StdinPipe()
 	if e != nil {
 		t.Fatal(e)
@@ -146,7 +154,8 @@ func TestIsolatedRoundTrip(t *testing.T) {
 			before++
 		}
 		if got, err := command(read).Output(); err != nil || string(got) != wantGuest || count != before {
-			t.Fatal(direction, "unexpected guest selection", err)
+			t.Fatalf("%s: guest match=%t, previous=%t, writes=%d want=%d, read error=%v",
+				direction, string(got) == wantGuest, string(got) == reverse, count, before, err)
 		}
 		writer := command(write + " >/dev/null 2>&1")
 		writer.Stdin = strings.NewReader(guestCopy)

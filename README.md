@@ -8,7 +8,7 @@
 
 新建 Alpha10 VM 提供 1080p 初始显示提示与 SDL 2D 缩放设置，旧 VM 不迁移。黑屏或 device-loss 报告可以持久记录并在确认停机后降级到 2D；固定宿主丢弃 QEMU stderr，不能保证自动检测运行中图形故障。QMP running、窗口或截图均不等于客体渲染验证。
 
-2026-12-16 起以阶段 3 的宿客交互为开发重点。阶段 2 暂停深入调优，保留图形诊断和当前运行时，桌面流畅度仍未通过验收。阶段 3 可从 Reims-Go 虚拟机菜单打开 [Linux 宿客管理](cmd/reims-tools/README.md)，管理 Guest Tools、端口、剪贴板、窗口跟随、Windows 文件拖放和[共享目录](cmd/reims-share/README.md)。[离线磁盘工具](cmd/reims-disk/README.md)仍使用命令行。各项独立验收，详见[开发进度](docs/progress.md)。
+2026-12-17 阶段 3 在本机完成[日常开发功能验收](docs/progress.md#2026-12-17-阶段-3-日常开发验收)，覆盖 Windows 与 KDE Wayland 文本同步、共享目录编译和写回校验。阶段 2 暂停深入调优，保留图形诊断和当前运行时，桌面流畅度仍未通过验收。阶段 3 可从 Reims-Go 虚拟机菜单打开 [Linux 宿客管理](cmd/reims-tools/README.md)，管理 Guest Tools、端口、剪贴板、窗口跟随、Windows 文件拖放和[共享目录](cmd/reims-share/README.md)。[离线磁盘工具](cmd/reims-disk/README.md)仍使用命令行。各项独立验收，详见[开发进度](docs/progress.md)。
 
 2026-12-11 图形诊断记录。OVMF 共享 BAR 缓存修复已完成前轮 X11/Wayland 隔离验证，并新增显式 `firmware.gpuSharedBAR` 配置接入，保留原 CODE 和存量 VARS。独立受控运行时已合并启用 Venus 的 H.264 修正 DLL，完成 NVIDIA Vulkan 可见画面、Intel VirGL 浏览器、Intel VA-API 300 帧软硬解逐帧一致及第二次冷启动持久化验证；稳定安装未替换。KDE 长帧仍在：本轮六页 1080p 的最大 rAF 间隔为 100.2–150.5 ms，合并运行时补测仍达 157.1 ms。已关联 guest 调度/VirtIO-GPU 和宿主 Fence，部分 64 ms 命令往返仅含 3–4 ms 宿主 Fence 段；根因与修复尚待宿主 ETW、SDL Present 证据。详见[本轮诊断与受控集成](docs/stage2-frame-pacing-2026-12-11.md)。
 
