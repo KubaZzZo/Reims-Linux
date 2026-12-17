@@ -33,12 +33,22 @@ sealed class Manager : Form {
     VM Current { get { return machines.SelectedItem as VM; } }
 
     [STAThread]
-    static void Main() {
+    static void Main(string[] args) {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var utf8=new UTF8Encoding(false);
         Console.SetIn(new StreamReader(Console.OpenStandardInput(),utf8));
         Console.SetOut(new StreamWriter(Console.OpenStandardOutput(),utf8){AutoFlush=true});
+        if (args.Length == 2 && args[0] == "--pick") {
+            if (args[1] == "folder") {
+                using (var dialog = new FolderBrowserDialog())
+                    if (dialog.ShowDialog() == DialogResult.OK) Console.WriteLine(dialog.SelectedPath);
+            } else if (args[1] == "file") {
+                using (var dialog = new OpenFileDialog())
+                    if (dialog.ShowDialog() == DialogResult.OK) Console.WriteLine(dialog.FileName);
+            }
+            return;
+        }
         Application.Run(new Manager());
     }
 

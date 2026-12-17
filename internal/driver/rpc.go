@@ -38,6 +38,13 @@ func (a *Adapter) command(ctx context.Context, raw json.RawMessage) (any, error)
 	if err := decode(raw, &req); err != nil {
 		return nil, err
 	}
+	if req.Command == "linux-tools" {
+		d, err := a.get()
+		if err != nil {
+			return nil, err
+		}
+		return d.panelCommand(ctx, req.Args)
+	}
 	if req.Command == "linux-manager" {
 		for k := range req.Args {
 			if k != "vm" {

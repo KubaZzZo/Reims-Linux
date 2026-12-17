@@ -39,15 +39,15 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 & $hostExe --data-root $hostRoot plugin list | Out-Host
 ```
 
-清单按宿主实际字段使用 `schema: 1`、SemVer `0.2.0`、`engines.pluginApi: >=1.3.0 <2.0.0`、`platforms: [windows-x64]`、`entry.sidecar` 与 `contributes.guestDrivers`。通过 `vm.toolbar` 菜单打开[配套管理窗口](../cmd/reims-tools/README.md)，使用 `ui:slot`。其余权限为 `driver:vm`、`process:spawn`、`vm:control`、`fs:plugin_data`、`fs:vm_dir` 和 `vm:read`。`vm:control` 是 Broker 强制停止 VMRef 的实际授权要求。
+清单按宿主实际字段使用 `schema: 1`、SemVer `0.2.0`、`engines.pluginApi: >=1.3.0 <2.0.0`、`platforms: [windows-x64]`、`entry.sidecar` 与 `contributes.guestDrivers`。通过 `vm.card` 在当前虚拟机下内嵌[连接工具](../cmd/reims-tools/README.md)，使用 `ui:slot`。其余权限为 `driver:vm`、`process:spawn`、`vm:control`、`fs:plugin_data`、`fs:vm_dir` 和 `vm:read`。`vm:control` 是 Broker 强制停止 VMRef 的实际授权要求。
 
-### 主页工具入口
+### 虚拟机详情页
 
-启用插件后，在主页侧栏「资源 → Linux 工具」中点击「打开管理窗口」。即使没有选中虚拟机也可打开。侧栏视图和原有虚拟机菜单共用 `linux-manager` 命令及 `ui:slot` 权限。打开视图不会自动启动程序。请按[配套管理窗口说明](../cmd/reims-tools/README.md)另外安装同批的五个文件。
+使用配套的 Reims-Go 桌面版，启用插件后选择一台 Linux 虚拟机。顶部「设置」会在「连接」中展开处理器、内存、图形和端口配置。保存时驱动检查停机状态及端口冲突。打开详情页只读取配置和已有任务状态。
 
-上游 `cf3566f15305` 的 `registry_reconcile.go` 从 `contributes.views` 注册视图，`GetPluginUIContributions` 返回当前列表。`usePluginViews.ts` 将 `location=sidebar` 的视图交给 `Sidebar.tsx`，选中后由 `PluginViewHost` 和 `PluginPanelFrame` 加载沙箱页面。清单使用包内完整路径 `ui/tools.html`，兼容直接透传路径的 `f080c634b995` 和会补齐 `panelDir` 的新版宿主。按钮通过 `PanelBridgeCall` 发送 `command.invoke`，宿主检查权限并转发为 Sidecar 的 `command/invoke`。主页传空参数，虚拟机菜单传 `vm`。
+本插件声明 `contributes.panels` 的 `vm.card` 面板，入口为 `entry.panelDir` 下的 `tools.html`。宿主需支持驱动归属筛选和 `reims:vm` 消息。尚未渲染该插槽的旧版宿主无法显示连接面板。常驻宿主通过 `command.invoke` 调用 `linux-tools`，只对当前 Linux 实例生效。旧命令 `linux-manager` 保留兼容性，详情页不调用它。
 
-使用 Node.js 22 运行 `node --test scripts/test-linux-tools.mjs`，检查清单、重复加载、命令参数、响应匹配和超时重试。实际宿主复测时可禁用并重新启用插件，确认侧栏入口消失后只恢复一个，打开页面和切换语言均不启动程序，按一次按钮只启动一个管理进程。
+执行 `node --test scripts/test-linux-tools.mjs` 检查清单、虚拟机隔离、重复点击、回复匹配、超时和剪贴板确认。另用 `scripts/stage1.ps1 check -HostExe <配套宿主>` 检查真实 CLI 和隔离测试实例。
 
 ## 运行时与数据目录
 

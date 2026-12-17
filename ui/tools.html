@@ -1,90 +1,301 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Linux Tools</title>
-  <style>
-    body { margin: 0; color: var(--text, #1d1d1f); font: 14px/1.55 var(--font-sans, system-ui, sans-serif); }
-    main { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px;
-      border: 1px solid var(--border, #ddd); border-radius: 12px; background: var(--surface-1, #f7f8fa); }
-    section { flex: 1 1 320px; }
-    h2 { margin: 0; font-size: 16px; }
-    p { margin: 5px 0 0; color: var(--text-2, #424247); overflow-wrap: anywhere; }
-    button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 0; border-radius: 8px;
-      background: var(--accent, #007aff); color: white; font: inherit; font-weight: 600; cursor: pointer; }
-    button:hover { filter: brightness(.9); }
-    button:disabled { opacity: .65; cursor: default; }
-    #status { margin: 12px 20px; }
-  </style>
-</head>
-<body>
-  <main>
-    <section>
-      <h2 id="title"></h2>
-      <p id="description"></p>
-    </section>
-    <button type="button" id="open" disabled>
-      <span id="label"></span>
-      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M10 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5M14 3h7v7M21 3 10 14"/>
-      </svg>
-    </button>
-  </main>
-  <p role="status" id="status"></p>
-  <script>
-    (() => {
-      const button = document.getElementById('open')
-      let pending, timer, status = '', error = ''
-      function render() {
-        const zh = document.documentElement.lang.startsWith('zh')
-        const copy = zh ? {
-          title: 'Linux 宿客管理', description: '在 Windows 管理窗口中选择 Linux 虚拟机，配置 Guest Tools、开发端口、剪贴板、文件拖放、显示和共享目录。',
-          open: '打开管理窗口', opening: '正在启动…', started: '已启动管理窗口，请保持 Reims-Go 运行。',
-          failed: '启动失败。请检查是否安装了同一版本的 desktop 配套工具。', timeout: '未收到宿主响应，请先检查管理窗口是否已打开。'
-        } : {
-          title: 'Linux integration manager', description: 'Choose a Linux VM in the Windows app to configure Guest Tools, development ports, clipboard, file drop, display and shared folders.',
-          open: 'Open manager', opening: 'Opening…', started: 'Manager started. Keep Reims-Go running.',
-          failed: 'Could not start the manager. Check that the matching desktop tools are installed.', timeout: 'No response from the host. Check for an open manager window before retrying.'
-        }
-        for (const key of ['title', 'description']) document.getElementById(key).textContent = copy[key]
-        document.getElementById('label').textContent = pending ? copy.opening : copy.open
-        document.getElementById('status').textContent = [copy[status], error].filter(Boolean).join(' ')
-        button.disabled = !!pending || window.parent === window
-      }
-      function finish(next, detail = '') {
-        clearTimeout(timer)
-        pending = undefined
-        status = next
-        error = detail
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linux connections</title>
+<style>
+  :root { --surface-0:white; --text:#1d1d1f; --text-2:#56565b; --border:#dfe2e6; --accent:#007aff;
+    --soft:color-mix(in srgb,var(--text) 8%,transparent); --green:#14813a; --red:#c02e28 }
+  :root.dark { color-scheme:dark; --green:#51d887; --red:#ff948c }
+  * { box-sizing:border-box }
+  [hidden] { display:none!important }
+  body { margin:0; color:var(--text); font:13.5px/1.45 var(--font-sans,system-ui,'Microsoft YaHei UI',sans-serif) }
+  main { padding:0 16px; display:flow-root }
+  section+section { border-top:1px solid var(--border) }
+  .row,.actions,label,.line { display:flex; align-items:center; gap:9px; min-width:0 }
+  .row { min-height:45px; padding:7px 0; flex-wrap:wrap }
+  .actions { margin-inline-start:auto; flex-wrap:wrap }
+  .row>strong { font-weight:550 }
+  .hint,p,small { font-size:12.5px; color:var(--text-2); overflow-wrap:anywhere }
+  p { margin:0; padding-bottom:10px }
+  button,input,select { border:1px solid var(--border); outline-offset:2px; color:inherit; font:inherit;
+    background:var(--surface-0); border-radius:8px; min-width:0; padding:4px 10px; min-height:28px }
+  button,select { cursor:pointer; box-shadow:0 1px 2px #0000000c; display:inline-flex; gap:6px; align-items:center }
+  button:disabled,select:disabled,input:disabled { opacity:.55; cursor:default }
+  :focus-visible { outline:2px solid var(--accent) }
+  button:hover:enabled { filter:brightness(.96) }
+  button[aria-expanded=true] { color:var(--accent); border-color:currentColor }
+  svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; width:15px; height:15px }
+  .badge { padding:2px 9px; background:var(--soft); border-radius:20px; color:var(--text-2); font-size:12px }
+  .badge::before { content:''; display:inline-block; width:6px; height:6px; background:currentColor; opacity:.5; border-radius:50%; margin-inline-end:6px; vertical-align:2px }
+  .badge.ok { color:var(--green) }
+  .switch { min-height:22px; width:38px; border-radius:14px; border:0; background:color-mix(in srgb,var(--text) 15%,transparent); padding:2px; box-shadow:none }
+  .switch:after { content:''; width:18px; height:18px; border-radius:50%; background:white; box-shadow:0 1px 3px #0004 }
+  .switch[aria-checked=true] { justify-content:flex-end; background:var(--accent) }
+  .switch:disabled { opacity:.72 }
+  .pane { padding:3px 0 12px; display:grid; gap:9px }
+  .pane label>span:first-child { min-width:96px; color:var(--text-2); font-size:13px }
+  input:not([type=checkbox]),.pane select,.line label { flex:1 }
+  .line { flex-wrap:wrap }
+  .line label { min-width:200px }
+  .pane p { padding:0 }
+  .primary { background:var(--accent); color:white }
+  .code { font:12px/1.5 Consolas,monospace; overflow-wrap:anywhere; flex:1 }
+  #message:not(:empty) { padding:8px 0; border-top:1px solid var(--border) }
+  .error { color:var(--red) }
+  @media(max-width:550px){main{padding:0 12px}.actions,.row{gap:6px}.pane label>span:first-child{min-width:84px}button,select{padding:4px 7px}.row .hint{font-size:12px}}
+</style>
+<main>
+  <section>
+    <div class="row"><strong>Guest Tools</strong><span id="badge" class="badge"></span>
+      <div class="actions"><button data-op="detect" data-label="检测|Check"></button><button data-pane="auth" data-label="配置…|Configure…"></button></div>
+    </div>
+    <div id="auth" hidden class="pane">
+      <label><span data-label="Linux 账号|Linux user"></span><input id="user" autocomplete="off" spellcheck="false"></label>
+      <label><span data-label="身份文件|Identity file"></span><input id="identity" autocomplete="off"><button data-pick="identity" data-label="浏览…|Browse…"></button></label>
+      <label><span>known_hosts</span><input id="known" autocomplete="off"><button data-pick="known" data-label="浏览…|Browse…"></button></label>
+      <p data-label="仅填写本机文件路径，使用已核对的 SSH 主机密钥。切换虚拟机后清空输入。|Use local paths and verified SSH host keys. Inputs clear when switching VMs."></p>
+      <div class="line"><button data-op="ensure" data-label="首次安装|Install"></button><button data-op="install" data-label="更新|Update"></button><button data-op="rollback" data-label="回退|Roll back"></button><button data-op="uninstall" data-label="卸载|Uninstall"></button></div>
+      <p data-label="在 Linux 中按需启用 allow-drop、allow-clipboard 和 allow-resize|Enable allow-drop, allow-clipboard and allow-resize as needed in Linux"></p>
+    </div>
+  </section>
+  <section>
+    <div class="row"><strong data-label="文件与共享|Files and sharing"></strong><span class="hint" id="shareHint">~/Reims-Inbox</span>
+      <div class="actions"><button data-op="send"><svg viewBox="0 0 24 24"><path d="M12 15V3m-6 6 6-6 6 6M3 14v5q0 2 2 2h14q2 0 2-2v-5"/></svg><span data-label="发送文件…|Send file…"></span></button>
+        <button data-pane="sharing"><svg viewBox="0 0 24 24"><path d="M3 17V6q0-2 2-2h5l3 3h6q2 0 2 2v1M3 20l3-10h16l-3 10z"/></svg><span data-label="共享目录|Shared folder"></span></button></div>
+    </div>
+    <div id="sharing" class="pane" hidden>
+      <label><span data-label="配对目录|Pairing folder"></span><input id="keys"><button data-pick="keys" data-label="浏览…|Browse…"></button></label>
+      <div class="line"><p data-label="新配对需填未创建的私有目录，仅向来宾交付 guest 子目录|For new keys, enter a new private path. Share only its guest subfolder with Linux."></p><button id="pair" data-label="创建配对|Pair"></button></div>
+      <label><span data-label="共享目录|Shared folder"></span><input id="folder"><button data-pick="folder" data-label="浏览…|Browse…"></button></label>
+      <div class="line"><label><span data-label="本机端口|Local port"></span><input id="port" type="number" min="1024" max="65535" value="9443"></label><label><input type="checkbox" id="write"><span data-label="允许写入和删除|Allow edits and deletion"></span></label><button id="share"></button></div>
+      <div class="line"><code class="code" id="mount"></code><button id="copy" data-label="复制挂载命令|Copy mount command"></button></div>
+    </div>
+  </section>
+  <section><div class="row"><strong id="clipLabel" data-label="共享剪贴板|Shared clipboard"></strong><span class="hint" id="clipHint"></span>
+    <div class="actions"><select aria-labelledby="clipLabel" id="direction"><option value="host-to-guest">Windows → Linux</option><option value="guest-to-host">Linux → Windows</option><option value="bidirectional" data-label="双向文本|Both directions"></option></select><button class="switch" role="switch" aria-checked="false" aria-labelledby="clipLabel" id="clipboard"></button></div>
+  </div></section>
+  <section><div class="row"><strong id="followLabel" data-label="分辨率跟随窗口|Resize with window"></strong><span class="hint" id="followHint"></span><div class="actions"><button class="switch" role="switch" aria-checked="false" aria-labelledby="followLabel" id="follow"></button></div></div></section>
+  <section>
+    <div class="row"><strong data-label="端口映射|Port forwarding"></strong><span class="hint" id="ports"></span><div class="actions"><button data-pane="settings" data-label="编辑…|Edit…"></button></div></div>
+    <div id="settings" class="pane" hidden>
+      <p data-label="停机时可修改，下次启动生效。SSH 端口填 0 关闭转发。|Edit while stopped. Changes apply on next start. Set SSH to 0 to disable forwarding."></p>
+      <div class="line"><label><span data-label="处理器|CPU cores"></span><input type="number" min="1" max="256" id="cpus"></label><label><span data-label="内存 (MiB)|RAM (MiB)"></span><input type="number" min="1024" max="1048576" id="memory_mib"></label></div>
+      <div class="line"><label><span data-label="图形|Graphics"></span><select id="gpu"><option value="auto" data-label="自动|Auto"></option><option value="2d">VirtIO 2D</option><option value="virgl">VirGL</option><option value="venus" data-label="Venus（实验性）|Venus (experimental)"></option></select></label><label><span data-label="SSH 端口|SSH port"></span><input type="number" min="0" max="65535" id="ssh_port"></label></div>
+      <label><span data-label="开发端口|TCP ports"></span><input id="port_forwards" placeholder="18080:8080,15173:5173"></label>
+      <div class="line"><small data-label="宿主端口 → 来宾端口，留空清除开发端口|Host to guest. Clear to remove all development ports."></small><div class="actions"><button id="save" class="primary" data-label="保存设置|Save settings"></button></div></div>
+    </div>
+  </section>
+  <p id="message" role="status"></p>
+  <div id="confirm" hidden class="row"><span id="question"></span><div class="actions"><button id="cancel" data-label="取消|Cancel"></button><button id="accept" data-label="确认|Confirm"></button></div></div>
+  <button id="retry" hidden data-label="重试|Retry"></button>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id)
+  const all = selector => document.querySelectorAll(selector)
+  const fields = ['cpus','memory_mib','gpu','ssh_port','port_forwards']
+  const pending = new Map()
+  const root = document.documentElement
+  const tr = (zh,en) => root.lang.startsWith('zh') ? zh : en
+  let vm, state, config, timer, busy = false, tasks = {}, generation = 0, reload = false
+  const active = key => ['active','connecting','stopping'].includes(tasks[key])
+  function rpc(method,params) {
+    return new Promise((resolve,reject) => {
+      const id = crypto.randomUUID()
+      const timeout = setTimeout(() => {
+        pending.delete(id)
+        reject(new Error(tr('宿主响应超时，请核对操作状态','Host timed out. Check the operation status.')))
+      },35000)
+      pending.set(id,{resolve,reject,timeout})
+      window.parent.postMessage({type:'reims:rpc',id,method,params},'*')
+    })
+  }
+  const call = (op,args={}) => rpc('command.invoke',{command:'linux-tools',args:{vm,op,...args}})
+  function message(text,error=false) {
+    $('message').textContent = text
+    $('message').className = error ? 'error' : ''
+  }
+  function pane(id) {
+    for (const b of all('[data-pane]')) {
+      const open = b.dataset.pane === id
+      $(b.dataset.pane).hidden = !open
+      b.setAttribute('aria-expanded',String(open))
+    }
+  }
+  function mount() {
+    const port = Number($('port').value)
+    $('mount').textContent = Number.isInteger(port) && port >= 1024 && port <= 65535
+      ? './reims-share mount --keys "$HOME/.local/share/reims/guest" --host 10.0.2.2:'+port+' work "$HOME/mnt/work"' : ''
+  }
+  function render() {
+    const locked = busy || !config
+    const offline = state !== 'running' || !config?.ssh_port
+    const guest = tasks.guest
+    const ready = guest === 'ready'
+    const status = {ready:tr('已就绪','Ready'), absent:tr('未安装','Not installed'), 'version-mismatch':tr('需要更新','Update available'),
+      active:tr('执行中…','Working…'), failed:tr('操作失败','Failed'), done:tr('已完成','Done'), stopping:tr('停止中…','Stopping…')}
+    $('badge').textContent = !config ? tr('读取中…','Loading…') : !config.ssh_port ? tr('未启用 SSH','SSH off') : state !== 'running' ? tr('等待启动','Offline') : status[guest] || tr('未检测','Unchecked')
+    $('badge').className = ready && !offline ? 'badge ok' : 'badge'
+    $('ports').textContent = config ? [config.ssh_port && 'SSH · '+config.ssh_port,config.port_forwards].filter(Boolean).join('  /  ') || tr('未启用','Off') : ''
+    for (const k of [...fields,'save']) $(k).disabled = locked || state !== 'stopped'
+    for (const b of all('[data-op]')) b.disabled = locked || offline || active('guest') ||
+      (!['detect','send'].includes(b.dataset.op) && (active('clipboard') || active('follow')))
+    for (const k of ['clipboard','follow']) {
+      $(k).disabled = locked || tasks[k] === 'stopping' || (!active(k) && offline)
+      $(k).setAttribute('aria-checked',String(active(k)))
+    }
+    $('clipHint').textContent = tasks.clipboard === 'connecting' ? tr('正在连接…','Connecting…') : tasks.clipboard === 'failed' ? tr('连接失败','Connection failed') : ''
+    $('followHint').textContent = tasks.follow === 'failed' ? tr('检查窗口及来宾授权','Check window and guest permissions') : ''
+    $('direction').disabled = busy || active('clipboard')
+    if (tasks.direction) $('direction').value = tasks.direction
+    const sharing = active('share') && tasks.shareOp === 'share'
+    for (const b of all('[data-pick]')) b.disabled = locked || (active('share') && ['keys','folder'].includes(b.dataset.pick))
+    for (const k of ['keys','folder','write','port','pair']) $(k).disabled = locked || active('share')
+    $('share').disabled = locked || tasks.share === 'stopping' || (active('share') && !sharing)
+    $('share').textContent = sharing ? tr('停止共享','Stop sharing') : tr('开始共享','Start sharing')
+    $('shareHint').textContent = sharing ? tr('共享中','Sharing') : tasks.share === 'failed' ? tr('共享或配对失败','Sharing or pairing failed') : tasks.share === 'done' ? tr('已配对','Paired') : '~/Reims-Inbox'
+    $('copy').disabled = busy || !$('mount').textContent
+  }
+  function updateTasks(next,op) {
+    const report = tasks.guest !== next.guest || next.operation === op
+    tasks = next
+    if (!report) return
+    if (tasks.guest === 'failed') message(tr('操作失败，检查 SSH 账号、文件路径和来宾授权','Check the SSH account, file paths and guest permissions'),true)
+    if (tasks.guest === 'done' && tasks.operation === 'send') message(tr('已发送至 ~/Reims-Inbox','Sent to ~/Reims-Inbox'))
+  }
+  function schedule() {
+    clearTimeout(timer)
+    if (['guest','share','clipboard','follow'].some(active)) timer = setTimeout(async () => {
+      const current = generation
+      try {
+        const next = await call('poll')
+        if (current !== generation) return
+        updateTasks(next)
         render()
-      }
-      window.onmessage = ({ source, data }) => {
-        if (source !== window.parent || !data) return
-        if (data.type === 'reims:theme' || data.type === 'reims:i18n') {
-          const root = document.documentElement
-          root.lang = data.locale || 'en'
-          root.dir = data.dir || 'ltr'
-          for (const key of ['--surface-1', '--text', '--text-2', '--border', '--accent', '--font-sans']) {
-            if (data.tokens?.[key]) root.style.setProperty(key, data.tokens[key])
-          }
-          render()
-        } else if (pending && data.type === 'reims:rpc-result' && data.id === pending) {
-          if (data.ok && data.result?.pid > 0) finish('started')
-          else finish('failed', data.error)
-        }
-      }
-      button.onclick = () => {
-        if (button.disabled) return
-        pending = crypto.getRandomValues(new Uint32Array(4)).join('-')
-        status = error = ''
-        render()
-        timer = setTimeout(() => finish('timeout'), 35000)
-        window.parent.postMessage({ type: 'reims:rpc', id: pending, method: 'command.invoke',
-          params: { command: 'linux-manager', args: {} } }, '*')
+        schedule()
+      } catch (e) { if (current === generation) {message(e.message,true); $('retry').hidden=false} }
+    },active('guest') || tasks.shareOp === 'pair' ? 900 : 2500)
+  }
+  async function run(action) {
+    if (!vm || busy) return
+    $('confirm').hidden=true
+    generation++
+    busy = true
+    clearTimeout(timer)
+    message('')
+    $('retry').hidden = true
+    render()
+    try { await action() } catch (e) {
+      const missing = /desktop|reims-(manager|tools|share|guest)/i.test(e.message)
+      message(missing ? tr('配套工具缺失或版本不符，请安装同批的五个桌面工具','Install all five desktop tools from the matching build') : e.message,true)
+      $('retry').hidden = !!config && !['guest','share','clipboard','follow'].some(active)
+    } finally {
+      busy=false
+      if (reload) { reload=false; run(read) }
+      else { render(); schedule() }
+    }
+  }
+  async function read() {
+    const result = await call('read')
+    if (!result || !fields.every(k => Object.hasOwn(result,k))) throw new Error(tr('无法读取设置','Settings unavailable'))
+    if (config && config.ssh_port !== result.ssh_port) for (const k of ['user','identity','known']) $(k).value=''
+    config = result
+    for (const k of fields) $(k).value = result[k]
+    tasks = result.tasks || {}
+    if (tasks.port) $('port').value=tasks.port
+    mount()
+  }
+  function confirmAction(text,fn) {
+    $('question').textContent = text
+    $('confirm').hidden=false
+    $('accept').onclick=()=>{ $('confirm').hidden=true; run(fn) }
+    $('cancel').focus()
+  }
+  $('cancel').onclick=()=>{ $('confirm').hidden=true }
+  $('retry').onclick=()=>run(read)
+  for (const b of all('[data-pane]')) {
+    b.setAttribute('aria-controls',b.dataset.pane)
+    b.onclick=()=>{ $('confirm').hidden=true; pane($(b.dataset.pane).hidden ? b.dataset.pane : '') }
+  }
+  $('save').onclick=()=>run(async()=>{
+    const values=Object.fromEntries(fields.map(k=>[k,$(k).value.trim()]))
+    await call('save',values)
+    window.parent.postMessage({type:'reims:saved'},'*')
+    await read()
+    pane('')
+    message(tr('已保存，下次启动生效','Saved for next start'))
+  })
+  for (const b of all('[data-pick]')) b.onclick=()=>run(async()=>{
+    const k=b.dataset.pick
+    const path=await call('pick',{kind:['keys','folder'].includes(k)?'folder':'file'})
+    if (path) $(k).value=path
+  })
+  async function execute(op,params) {
+    await call(op,params)
+    updateTasks(await call('poll'),op)
+  }
+  function guestAction(op) {
+    if (active(op)) return run(()=>execute('stop',{task:op}))
+    const args={user:$('user').value.trim(),identity:$('identity').value.trim(),known:$('known').value.trim()}
+    if (!args.user || !args.identity || !args.known) {
+      pane('auth'); $('user').focus(); message(tr('先填写账号、身份文件和 known_hosts','Enter an account, identity file and known_hosts first'),true); return
+    }
+    if (op==='clipboard') args.direction=$('direction').value
+    const perform=async()=>{
+      if (op==='send') { args.file=await call('pick',{kind:'file'}); if (!args.file) return }
+      await execute(op,args)
+    }
+    const question={install:tr('替换来宾程序并保留上一版？','Replace Guest Tools and retain the previous version?'),rollback:tr('恢复上一版 Guest Tools？','Restore the previous version?'),uninstall:tr('移除 Guest Tools 和授权标记？','Remove Guest Tools and permission markers?'),clipboard:tr('按所选方向同步新复制的文本，可能包含敏感信息。继续？','New clipboard text may be sensitive. Start syncing in this direction?')}
+    if (question[op]) confirmAction(question[op],perform)
+    else run(perform)
+  }
+  for (const b of all('[data-op]')) b.onclick=()=>guestAction(b.dataset.op)
+  for (const key of ['clipboard','follow']) $(key).onclick=()=>guestAction(key)
+  $('pair').onclick=()=>run(()=>execute('pair',{keys:$('keys').value.trim()}))
+  $('share').onclick=()=>{
+    if (active('share')) return confirmAction(tr('已在 Linux 完成写回并卸载共享目录？','Have you flushed all writes and unmounted the share in Linux?'),()=>execute('stop',{task:'share'}))
+    const args={keys:$('keys').value.trim(),folder:$('folder').value.trim(),port:$('port').value,write:$('write').checked?'yes':'no'}
+    if (!args.keys || !args.folder) return message(tr('填写配对目录和共享目录','Enter both folders'),true)
+    confirmAction(args.write?tr('允许持有配对凭据的来宾读写、删除文件？','Allow paired guests to edit and delete files?'):tr('向持有配对凭据的来宾提供只读共享？','Start a read-only share for paired guests?'),()=>execute('share',args))
+  }
+  $('port').oninput=()=>{ mount(); render() }
+  document.addEventListener('input',()=>{ $('confirm').hidden=true })
+  $('copy').onclick=()=>run(async()=>{await rpc('ui.copy',{text:$('mount').textContent});message(tr('已复制挂载命令','Mount command copied'))})
+  window.onmessage=({source,data})=>{
+    if (window===window.parent || source!==window.parent || !data) return
+    if (data.type==='reims:rpc-result') {
+      const request=pending.get(data.id)
+      if (!request) return
+      pending.delete(data.id);clearTimeout(request.timeout)
+      if (data.ok) request.resolve(data.result)
+      else request.reject(new Error(data.error || tr('操作失败','Operation failed')))
+    } else if (data.type==='reims:theme'||data.type==='reims:i18n') {
+      root.lang=data.locale||'en';root.dir=data.dir||'ltr'
+      if (data.appearance) root.classList.toggle('dark',data.appearance==='dark')
+      for (const k of ['--surface-0','--text','--text-2','--accent','--border','--font-sans']) if (data.tokens?.[k]) root.style.setProperty(k,data.tokens[k])
+      translate()
+    } else if (data.type==='reims:settings') {
+      pane('settings'); $('settings').scrollIntoView({block:'nearest'})
+    } else if (data.type==='reims:vm') {
+      const name=/^community[.]driver[.]reims-linux:([a-z0-9][a-z0-9_-]{0,47})$/.exec(data.vm)?.[1]
+      if (!name || (vm && vm!==name)) return
+      const changed=!vm || state!==data.state
+      vm=name; state=data.state
+      if (changed) {
+        $('confirm').hidden=true
+        if (busy) reload=true
+        else run(read)
       }
       render()
-    })()
-  </script>
-</body>
+    }
+  }
+  function translate() {
+    for (const node of all('[data-label]')) node.textContent=tr(...node.dataset.label.split('|'))
+    render()
+  }
+  pane(''); translate()
+  new ResizeObserver(([entry])=>window.parent.postMessage({type:'reims:height',height:entry.contentRect.height},'*')).observe(document.querySelector('main'))
+})()
+</script>
 </html>
