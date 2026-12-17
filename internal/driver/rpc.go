@@ -22,7 +22,7 @@ type Adapter struct {
 func Register(server *pluginsdk.Server) *Adapter {
 	a := &Adapter{server: server}
 	server.SetCapability("driver", true)
-	for _, method := range []string{"list", "show", "validateCreate", "create", "validateSet", "set", "start", "stop", "delete", "phase", "logs", "invokeAction"} {
+	for _, method := range []string{"list", "show", "validateCreate", "create", "validateSet", "set", "start", "stop", "delete", "phase", "logs", "invokeAction", "console.screenshot"} {
 		method := method
 		server.Handle("driver/"+method, func(ctx context.Context, raw json.RawMessage) (any, error) { return a.handle(ctx, method, raw) })
 	}
@@ -180,6 +180,21 @@ func (a *Adapter) handle(ctx context.Context, method string, raw json.RawMessage
 		request.Name = request.Ref.Name
 	}
 	switch method {
+	case "console.screenshot":
+		var frame struct {
+			Path   string
+			Region json.RawMessage
+		}
+		if err := json.Unmarshal(raw, &frame); err != nil {
+			return nil, err
+		}
+		if len(frame.Region) > 0 && string(frame.Region) != "null" {
+			return nil, fmt.Errorf("cropping is unsupported")
+		}
+		if err := d.capture(ctx, request.Name, frame.Path); err != nil {
+			return nil, err
+		}
+		return map[string]string{"format": "ppm"}, nil
 	case "list":
 		vms, err := d.List(ctx)
 		return map[string]any{"vms": vms}, err

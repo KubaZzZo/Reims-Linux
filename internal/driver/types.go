@@ -14,9 +14,8 @@ import (
 const PluginID = "community.reims-linux"
 const ID = "community.driver.reims-linux"
 
-// QMP is deliberately private to lifecycle operations, not exposed as a generic
-// host-console capability: the host's QMP path convention is macOS-specific.
-var Capabilities = []string{"uefi_iso", "ssh"}
+// The driver serves screenshots without exposing its private QMP socket.
+var Capabilities = []string{"uefi_iso", "ssh", "console"}
 
 type Host interface {
 	SpawnVMProcessWithRef(context.Context, pluginsdk.VMRef, string, []string, string, []string) (int, error)

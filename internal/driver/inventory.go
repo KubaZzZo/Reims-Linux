@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
-
-	"github.com/Nwflower/reims-go/pkg/pluginsdk"
 )
 
 // operationMutex preserves the lifecycle mutex API, including Stop/Restart's
@@ -123,7 +121,7 @@ func (d *Driver) savingInventory(r Record) func(bool) {
 
 func (d *Driver) localInfo(r Record) VMInfo {
 	dir := filepath.Join(d.root, r.Name)
-	v := VMInfo{Name: r.Name, DriverID: ID, State: "stopped", CPUs: r.Settings.CPUs, Memory: fmt.Sprintf("%dM", r.Settings.MemoryMiB), DiskSummary: fmt.Sprintf("%dG QCOW2", r.Settings.DiskGiB), Directory: dir, DiskPath: filepath.Join(dir, "disk.qcow2"), Network: true, SSHPort: r.Settings.SSHPort, Capabilities: append([]string(nil), Capabilities...), GuestOS: pluginsdk.GuestOSInfo{Family: "linux", Arch: "x86_64"}, Phase: phase(r), DriverData: map[string]any{"settings": r.Settings, "inventory": "local"}}
+	v := VMInfo{Name: r.Name, DriverID: ID, State: "stopped", CPUs: r.Settings.CPUs, Memory: fmt.Sprintf("%dM", r.Settings.MemoryMiB), DiskSummary: fmt.Sprintf("%dG QCOW2", r.Settings.DiskGiB), Directory: dir, DiskPath: filepath.Join(dir, "disk.qcow2"), Network: true, SSHPort: r.Settings.SSHPort, Capabilities: append([]string(nil), Capabilities...), GuestOS: guestSystem(dir, r.Settings.ISO), Phase: phase(r), DriverData: map[string]any{"settings": r.Settings, "inventory": "local"}}
 	v.DriverData["graphics"] = graphicsData(r)
 	v.Endpoints = r.Settings.endpoints()
 	if r.Lease != nil {

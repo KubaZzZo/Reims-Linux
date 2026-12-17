@@ -7,6 +7,10 @@ import (
 	"errors"
 )
 
+func (DisplayTarget) WindowFrame() ([]byte, error) {
+	return nil, errors.New("SDL capture requires Windows")
+}
+
 func (DisplayTarget) ClientSize() (int, int, error) {
 	return 0, 0, errors.New("SDL window tracking requires Windows")
 }
