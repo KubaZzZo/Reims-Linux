@@ -4,7 +4,9 @@
 
 ## 固定来源与构建
 
-`go.mod` 精确依赖 `github.com/Nwflower/reims-go v0.2.16-alpha.1.0.20261207000134-f080c634b995`，对应提交 `f080c634b9955b1e8d4426a92589067f21643f86`。`go.sum` 固定官方模块代理校验值，生产代码只导入其公开 `pkg/pluginsdk`，测试使用公开 `pkg/drivertest`；无 internal 导入、replace 或额外第三方依赖。上游 SDK 及契约包均只依赖标准库，宿主模块其他 GUI 依赖不进入插件二进制。
+`go.mod` 固定 [Reims-Go v0.3.1-alpha.3](https://github.com/Nwflower/reims-go/tree/cf3566f153053d51eb10554256d77a413bd2ead2)（`cf3566f15305`）。`go.sum` 记录模块校验值。驱动通过公开的 `pkg/pluginsdk` 接入宿主，测试使用 `pkg/drivertest`。SDK 和协议包只依赖标准库，宿主 GUI 依赖不进入插件二进制。
+
+2026-12-17 同步时，上游 `main` 与该预发布标签一致，比原固定提交 `f080c634b995` 新 50 个提交。两版的插件 API 均为 `1.3.0`，保留现有清单兼容范围。[宿主输出补丁](../patches/reims-go/README.md)和 [Ubuntu 开发驱动补丁](../patches/reims-go/ubuntu-fixture/README.md)继续按各自的原始基线复现。下文历史验收记录对应当时测试的宿主版本。
 
 最低 Go 为宿主要求的 **1.26.0**。本机缓存 1.25.13 和旧 GOROOT 1.23.6 不能混用。构建脚本显式设置所选 Go 的 GOROOT，并把临时目录和编译缓存放入本项目 `.debug`。
 
