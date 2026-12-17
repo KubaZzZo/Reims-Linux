@@ -370,7 +370,7 @@ func (d *Driver) show(ctx context.Context, name string) (VMInfo, error) {
 		return VMInfo{}, err
 	}
 	dir, _ := d.dir(name)
-	v := VMInfo{Name: name, DriverID: ID, State: "stopped", CPUs: r.Settings.CPUs, Memory: fmt.Sprintf("%dM", r.Settings.MemoryMiB), DiskSummary: fmt.Sprintf("%dG QCOW2", r.Settings.DiskGiB), Directory: dir, DiskPath: filepath.Join(dir, "disk.qcow2"), Network: true, SSHPort: r.Settings.SSHPort, Capabilities: append([]string(nil), Capabilities...), GuestOS: pluginsdk.GuestOSInfo{Family: "linux", Arch: "x86_64"}, Phase: phase(r), DriverData: map[string]any{"settings": r.Settings}}
+	v := VMInfo{Name: name, DriverID: ID, State: "stopped", CPUs: r.Settings.CPUs, Memory: fmt.Sprintf("%dM", r.Settings.MemoryMiB), DiskSummary: fmt.Sprintf("%dG QCOW2", r.Settings.DiskGiB), Directory: dir, DiskPath: filepath.Join(dir, "disk.qcow2"), Network: true, SSHPort: r.Settings.SSHPort, Capabilities: append([]string(nil), Capabilities...), GuestOS: guestSystem(dir, r.Settings.ISO), Phase: phase(r), DriverData: map[string]any{"settings": r.Settings}}
 	v.DriverData["graphics"] = graphicsData(r)
 	v.Endpoints = r.Settings.endpoints()
 	run, err := d.running(ctx, &r)

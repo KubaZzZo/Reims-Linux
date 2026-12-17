@@ -1,4 +1,4 @@
-// Package qmp implements only the local lifecycle subset of QMP. There is no
+// Package qmp implements the local lifecycle and capture subset of QMP. There is no
 // TCP listener, arbitrary execute endpoint, or guest-input API.
 package qmp
 
@@ -44,6 +44,12 @@ func Connect(ctx context.Context, conn io.ReadWriteCloser) (*Client, error) {
 func (c *Client) Close() error { return c.conn.Close() }
 
 func (c *Client) execute(ctx context.Context, command string, out any) error {
+	return c.request(ctx, command, nil, out)
+}
+func (c *Client) ScreenDump(ctx context.Context, path string) error {
+	return c.request(ctx, "screendump", map[string]string{"filename": path}, nil)
+}
+func (c *Client) request(ctx context.Context, command string, args map[string]string, out any) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -52,7 +58,11 @@ func (c *Client) execute(ctx context.Context, command string, out any) error {
 	stop := context.AfterFunc(ctx, func() { _ = c.conn.Close() })
 	defer stop()
 	c.seq++
-	if err := c.enc.Encode(map[string]any{"execute": command, "id": c.seq}); err != nil {
+	msg := map[string]any{"execute": command, "id": c.seq}
+	if args != nil {
+		msg["arguments"] = args
+	}
+	if err := c.enc.Encode(msg); err != nil {
 		return err
 	}
 	for {
