@@ -71,7 +71,7 @@ jobs:
           ./scripts/stage1.ps1 package -Go $goExe
           ./scripts/tests/manager.ps1
 
-      - name: Test Linux Tools sidebar and command bridge
+      - name: Test inline Linux connections and command bridge
         run: node --test scripts/test-linux-tools.mjs
 
       - name: Test browser evidence server

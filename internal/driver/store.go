@@ -16,6 +16,7 @@ import (
 )
 
 type Driver struct {
+	panel           panelTasks
 	root            string
 	services        Services
 	mu              operationMutex
@@ -63,6 +64,7 @@ func Open(dataDir string, services Services) (*Driver, error) {
 	return &Driver{root: root, services: services, unlock: unlock, remove: os.Remove, rename: os.Rename, validateRuntime: (*poc.Config).Validate}, nil
 }
 func (d *Driver) Close() error {
+	d.panel.close()
 	if d.unlock != nil {
 		return d.unlock()
 	}

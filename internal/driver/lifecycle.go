@@ -360,6 +360,7 @@ func (d *Driver) retireLease(r *Record) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	d.panel.stopGuest(r.Name)
 	r.Lease = nil
 	return d.save(*r)
 }
@@ -802,6 +803,9 @@ func (d *Driver) Restart(ctx context.Context, name string) error {
 func (d *Driver) Delete(ctx context.Context, name string, keepFiles bool) error {
 	d.mu.lockFor(name, "stopping")
 	defer d.mu.Unlock()
+	if err := d.panel.forget(name); err != nil {
+		return err
+	}
 	r, err := d.load(name)
 	if err != nil {
 		return err

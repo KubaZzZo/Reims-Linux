@@ -112,6 +112,10 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 		t.Fatalf("host did not list plugin VM: %s", listed)
 	}
 	hostRun("vm", "set", "--driver", ID, "--cpus", "3", "--memory", "3G", "smoke")
+	panel := hostRun("plugin", "run", PluginID, "linux-tools", "vm=smoke", "op=read")
+	if !strings.Contains(panel, `"cpus": 3`) || strings.Contains(panel, "runtime_config") {
+		t.Fatalf("unexpected inline settings: %s", panel)
+	}
 	listed = hostRun("vm", "list")
 	if !strings.Contains(listed, `"cpus": 3`) {
 		t.Fatalf("host settings not reflected: %s", listed)

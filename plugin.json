@@ -9,9 +9,9 @@
   "entry": {"sidecar": "bin/reims-linux-driver.exe", "panelDir": "ui"},
   "permissions": ["driver:vm", "process:spawn", "vm:control", "fs:plugin_data", "fs:vm_dir", "vm:read", "ui:slot"],
   "contributes": {
-    "views": [{"id":"linux-tools", "location":"sidebar", "entry":"ui/tools.html", "title":{"en-US":"Linux Tools", "zh-CN":"Linux 工具"}}],
-    "menus": [{"id":"linux-manager-menu", "slot":"vm.toolbar", "command":"linux-manager", "title":{"en-US":"Linux integration manager", "zh-CN":"Linux 宿客管理"}}],
+    "panels": [{"id":"linux-tools", "slot":"vm.card", "entry":"tools.html", "height":228, "title":{"en-US":"Linux connections", "zh-CN":"Linux 连接"}}],
     "commands": [
+      {"id":"linux-tools", "title":{"en-US":"Linux connections", "zh-CN":"Linux 连接"}, "description":{"en-US":"Manage the selected VM from its connection panel.", "zh-CN":"在虚拟机详情页配置端口和管理宿客工具。"}},
       {"id": "linux-manager", "title": {"en-US": "Linux integration manager", "zh-CN": "Linux 宿客管理"}, "description": {"en-US": "Open Guest Tools, ports, clipboard, file drop, display and shared folders on Windows.", "zh-CN": "打开 Windows 管理窗口，配置 Guest Tools、端口、剪贴板、文件拖放、分辨率与共享目录。"}},
       {"id": "dev-ports", "title": {"en-US": "Set Linux development ports", "zh-CN": "配置 Linux 开发端口"}, "description": {"en-US": "Stopped VM only. name=ubuntu ports=18080:8080,15173:5173 or ports=off. Replaces all development mappings.", "zh-CN": "停机后以 name=ubuntu ports=18080:8080,15173:5173 替换全部开发端口，ports=off 清空。"}},
       {"id": "graphics-diagnose", "title": {"en-US": "Diagnose Linux graphics", "zh-CN": "诊断 Linux 图形"}, "description": {"en-US": "Arguments: name=<VM>, optional symptom=black-screen|device-loss. Reports execution status without assuming rendering health or stopping the guest.", "zh-CN": "参数 name=<VM>，可选 symptom=black-screen|device-loss。记录报告并查询执行状态，不判断画面健康或停止客体。"}},
