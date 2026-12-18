@@ -95,6 +95,9 @@ func (c *Client) Get(ctx context.Context, path string, dst io.Writer) error {
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return fmt.Errorf("get: %s: %w", resp.Status, fs.ErrNotExist)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("get: %s", resp.Status)
 	}

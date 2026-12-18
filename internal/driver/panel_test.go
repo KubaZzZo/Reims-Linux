@@ -94,6 +94,24 @@ func TestPanelTaskIsolation(t *testing.T) {
 	}
 }
 
+func TestShareStopFailure(t *testing.T) {
+	r, w := io.Pipe()
+	defer r.Close()
+	defer w.Close()
+	task := &panelTask{input: w, op: "share", status: "stopping", port: "9443", shareMode: "rw"}
+	if !task.finish(io.ErrUnexpectedEOF, "") || task.status != "failed" || task.input != nil {
+		t.Fatal("interrupted share stop must be visible and allow restart")
+	}
+	clean := panelTask{op: "share", status: "stopping"}
+	if clean.finish(nil, "") {
+		t.Fatal("clean stop retained task")
+	}
+	clip := panelTask{op: "clipboard", status: "stopping"}
+	if clip.finish(io.ErrClosedPipe, "") {
+		t.Fatal("normal clipboard cancellation reported as failure")
+	}
+}
+
 func TestShareSnapshotMode(t *testing.T) {
 	r, w := io.Pipe()
 	defer r.Close()

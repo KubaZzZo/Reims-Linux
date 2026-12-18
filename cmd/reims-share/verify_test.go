@@ -1,0 +1,100 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func TestVerifyWait(t *testing.T) {
+	for _, scenario := range []string{"recover", "changed", "denied", "cancel", "stalled"} {
+		t.Run(scenario, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "source")
+			if err := os.WriteFile(path, []byte("latest"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			st, err := f.Stat()
+			if err != nil {
+				t.Fatal(err)
+			}
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				var out bytes.Buffer
+				calls := 0
+				get := func(req context.Context, remote string, dst io.Writer) error {
+					calls++
+					if remote != "work/file" || calls > 5 {
+						t.Fatal(remote, calls)
+					}
+					switch scenario {
+					case "recover":
+						switch calls {
+						case 1:
+							return &net.OpError{Op: "dial", Err: errors.New("offline")}
+						case 2:
+							return os.ErrNotExist
+						case 3:
+							io.WriteString(dst, "lat")
+							return io.ErrUnexpectedEOF
+						case 4:
+							_, err := io.WriteString(dst, "older!")
+							return err
+						}
+					case "changed":
+						if calls == 1 {
+							return os.ErrNotExist
+						}
+						if err := os.WriteFile(path, []byte("revised"), 0600); err != nil {
+							t.Fatal(err)
+						}
+					case "denied":
+						return os.ErrPermission
+					case "cancel":
+						time.AfterFunc(time.Millisecond, cancel)
+						return os.ErrNotExist
+					case "stalled":
+						<-req.Done()
+						return req.Err()
+					}
+					_, err := io.WriteString(dst, "latest")
+					return err
+				}
+				err := verifyFile(ctx, get, f, st, "work/file", 10*time.Second, &out)
+				if scenario != "recover" && (err == nil || out.Len() != 0) {
+					t.Fatalf("unexpected confirmation: %v %q", err, out.String())
+				}
+				switch scenario {
+				case "recover":
+					if err != nil || calls != 5 || out.String() != fmt.Sprintf("sha256 %x  6 bytes\n", sha256.Sum256([]byte("latest"))) {
+						t.Fatal(err, calls, out.String())
+					}
+				case "changed":
+					if calls != 2 || !strings.Contains(err.Error(), "本地文件发生变化") {
+						t.Fatal(err, calls)
+					}
+				default:
+					want := map[string]error{"denied": os.ErrPermission, "cancel": context.Canceled, "stalled": context.DeadlineExceeded}
+					if calls != 1 || !errors.Is(err, want[scenario]) {
+						t.Fatal(err, calls)
+					}
+				}
+			})
+		})
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -94,6 +95,15 @@ func TestCommands(t *testing.T) {
 	}
 	if err := guest("verify", source, remote); err == nil || out.Len() != 0 {
 		t.Fatal("confirmed stale file of the same size")
+	}
+	if err := guest("verify", "--wait", "100ms", source, remote); !errors.Is(err, context.DeadlineExceeded) || out.Len() != 0 {
+		t.Fatalf("stale host content should time out without a digest: %v %q", err, out.String())
+	}
+	if err := guest("verify", "--wait", "100ms", source, "work/missing"); !errors.Is(err, context.DeadlineExceeded) || out.Len() != 0 {
+		t.Fatalf("missing file should time out without a digest: %v %q", err, out.String())
+	}
+	if err := guest("verify", "--wait", "-1s", source, remote); err == nil {
+		t.Fatal("accepted negative wait")
 	}
 	if err := guest("get", "work/missing", target); err == nil {
 		t.Fatal("missing file")

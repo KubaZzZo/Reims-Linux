@@ -59,6 +59,12 @@ func TestWindowsSDLRecoveryUsesRealWindowAndProcessIdentity(t *testing.T) {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		defer close(done)
+		previous, _, err := setThreadDPI.Call(^uintptr(3)) // per-monitor V2
+		if previous == 0 {
+			created <- result{err: fmt.Errorf("set fixture DPI context: %v", err)}
+			return
+		}
+		defer setThreadDPI.Call(previous)
 		instance, _, _ := getModule.Call(0)
 		var classes []*uint16
 		var windows []uintptr
@@ -170,4 +176,36 @@ func TestWindowsSDLRecoveryUsesRealWindowAndProcessIdentity(t *testing.T) {
 	if err != nil || !strings.Contains(resultText, "already visible") {
 		t.Fatalf("visible window was not left alone: %q %v", resultText, err)
 	}
+	// Compare with a physical reference from a per-monitor aware caller. A
+	// DPI-unaware caller must receive the same pixels and retain its context.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	previous, _, err := setThreadDPI.Call(^uintptr(3))
+	if previous == 0 {
+		t.Fatal(err)
+	}
+	defer setThreadDPI.Call(previous)
+	hwnd := fixture.windows[0]
+	var rect [4]int32
+	if ok, _, err := getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&rect[0]))); ok == 0 {
+		t.Fatal(err)
+	}
+	dpi, _, _ := displayDPI.Call(hwnd)
+	monitor, _, _ := displayMonitor.Call(hwnd, 0)
+	if monitor == 0 || dpi == 0 {
+		t.Fatal("missing test monitor or DPI")
+	}
+	if ok, _, err := setThreadDPI.Call(^uintptr(0)); ok == 0 { // unaware
+		t.Fatal(err)
+	}
+	sample, err := target.SampleDisplay()
+	if err != nil || sample.Window != hwnd || sample.Monitor != monitor || sample.DPI != int(dpi) ||
+		sample.Width != int(rect[2]) || sample.Height != int(rect[3]) {
+		t.Fatalf("physical client %v at %d DPI, got %+v: %v", rect, dpi, sample, err)
+	}
+	current, _, _ := displayUser32.NewProc("GetThreadDpiAwarenessContext").Call()
+	if same, _, _ := displayUser32.NewProc("AreDpiAwarenessContextsEqual").Call(current, ^uintptr(0)); same == 0 {
+		t.Fatal("sampling changed caller DPI awareness")
+	}
+	t.Logf("physical client %dx%d, window DPI %d", sample.Width, sample.Height, sample.DPI)
 }

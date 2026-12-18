@@ -25,6 +25,7 @@ jobs:
           go-version-file: go.mod
       - run: go test -count=1 ./cmd/reims-guest ./cmd/reims-tools ./internal/guesttools ./internal/clipboard ./internal/share ./cmd/reims-share
       - run: go vet ./cmd/reims-guest ./cmd/reims-tools ./internal/guesttools ./internal/clipboard ./internal/share ./cmd/reims-share
+      - run: python3 scripts/stage3-dev-test.py
       - run: python3 scripts/stage3-dev.py --headless --seconds 0 --files 500
   check:
     runs-on: windows-latest

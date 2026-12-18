@@ -10,11 +10,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
 
 	"reims-linux/internal/guesttools"
 	"reims-linux/internal/share"
@@ -25,7 +27,7 @@ const help = `reims-share  目录共享（双向 TLS）
   serve --keys 宿主目录 [--listen IP:端口] --ro 名称=路径 [--rw 名称=路径] ...  (Windows)
   list  --keys 客体目录 --host IP:端口 [共享名/子目录]
   get   --keys 客体目录 --host IP:端口 共享名/文件 新建本地文件
-  verify --keys 客体目录 --host IP:端口 本地文件 共享名/文件
+  verify --keys 客体目录 --host IP:端口 [--wait 2m] 本地文件 共享名/文件
   put   --keys 客体目录 --host IP:端口 [--replace] 本地文件 共享名/文件
   mount --keys 客体目录 --host IP:端口 共享名 空挂载点绝对路径  (Linux, rclone + FUSE)
   auto-add --keys 客体目录 --host IP:端口 共享名 空挂载点绝对路径 (Linux, 仅生成登录单元)
@@ -70,11 +72,18 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	host := fs.String("host", "127.0.0.1:9443", "宿主 IP:端口")
 	var replace bool
+	var wait time.Duration
+	if op == "verify" {
+		fs.DurationVar(&wait, "wait", 0, "等待宿主写回的最长时间，例如 30s 或 2m，默认只检查一次")
+	}
 	if op == "put" {
 		fs.BoolVar(&replace, "replace", false, "允许替换远程文件")
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
+	}
+	if wait < 0 {
+		return errors.New("--wait 不能为负数")
 	}
 	if (op == "auto-add" || op == "auto-remove") && runtime.GOOS != "linux" {
 		return errors.New("登录挂载配置仅支持 Linux 客体")
@@ -135,7 +144,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 			return errors.New("只支持普通文件")
 		}
 		if op == "verify" {
-			return verifyFile(ctx, c, f, st, fs.Arg(1), out)
+			return verifyFile(ctx, c.Get, f, st, fs.Arg(1), wait, out)
 		}
 		return c.Put(ctx, fs.Arg(1), f, st.Size(), replace)
 	default:
@@ -143,28 +152,67 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 }
 
+func retryableRead(err error) bool {
+	var network *net.OpError
+	return errors.Is(err, os.ErrNotExist) || errors.As(err, &network) ||
+		errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF)
+}
+
 // Read the server directly. The mount can still return a pending VFS write.
-func verifyFile(ctx context.Context, c *share.Client, f *os.File, before os.FileInfo, remote string, out io.Writer) error {
-	localHash, hostHash := sha256.New(), sha256.New()
+func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer) error, f *os.File, before os.FileInfo, remote string, wait time.Duration, out io.Writer) error {
+	localHash := sha256.New()
 	n, err := io.Copy(localHash, f)
 	if err != nil {
 		return err
 	}
-	if err := c.Get(ctx, remote, hostHash); err != nil {
-		return fmt.Errorf("无法读取宿主文件，写回尚未确认: %w", err)
+	if wait > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, wait)
+		defer cancel()
 	}
-	after, err := os.Stat(f.Name())
-	if err != nil {
-		return err
+	// Pin the original digest across retries, even when the source is a mount.
+	digest := localHash.Sum(nil)
+	delay := 500 * time.Millisecond
+	for {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("写回尚未确认: %w", err)
+		}
+		hostHash := sha256.New()
+		readErr := get(ctx, remote, hostHash)
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("写回尚未确认: %w", err)
+		}
+		if readErr != nil && (wait == 0 || !retryableRead(readErr)) {
+			return fmt.Errorf("无法读取宿主文件，写回尚未确认: %w", readErr)
+		}
+		after, err := os.Stat(f.Name())
+		if err != nil {
+			return err
+		}
+		if !os.SameFile(before, after) || before.Size() != n || after.Size() != n || !before.ModTime().Equal(after.ModTime()) {
+			return errors.New("校验期间本地文件发生变化，请停止写入后重试")
+		}
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("写回尚未确认: %w", err)
+		}
+		if readErr == nil && bytes.Equal(digest, hostHash.Sum(nil)) {
+			_, err = fmt.Fprintf(out, "sha256 %x  %d bytes\n", digest, n)
+			return err
+		}
+		pending := errors.New("本地与宿主文件内容不一致，请检查写回进度和并发修改")
+		if readErr != nil {
+			pending = fmt.Errorf("无法读取宿主文件，写回尚未确认: %w", readErr)
+		}
+		if wait == 0 {
+			return pending
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%v: %w", pending, ctx.Err())
+		case <-time.After(delay):
+			delay = min(2*delay, 5*time.Second)
+		}
 	}
-	if !os.SameFile(before, after) || before.Size() != n || after.Size() != n || !before.ModTime().Equal(after.ModTime()) {
-		return errors.New("校验期间本地文件发生变化，请停止写入后重试")
-	}
-	if !bytes.Equal(localHash.Sum(nil), hostHash.Sum(nil)) {
-		return errors.New("本地与宿主文件内容不一致，请检查写回进度和并发修改")
-	}
-	_, err = fmt.Fprintf(out, "sha256 %x  %d bytes\n", localHash.Sum(nil), n)
-	return err
 }
 
 // Publish only a completed download. A hard link is atomic and never

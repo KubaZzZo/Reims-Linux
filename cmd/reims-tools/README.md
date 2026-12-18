@@ -44,7 +44,7 @@ $vm = @('-vm-dir','D:\ReimsData\plugins\data\community.reims-linux\vms\ubuntu','
 
 ## 窗口跟随（实验性）
 
-需要已命名的 SDL 窗口和未锁定的活动登录会话。单屏 X11 使用 xrandr。KDE Wayland 实验支持使用 kscreen-doctor，仅处理未旋转的单屏，保留缩放和布局。多屏和其他 Wayland 桌面暂不支持。
+需要已命名的 SDL 窗口和未锁定的活动登录会话。来宾只支持单个显示输出。X11 使用 xrandr。KDE Wayland 实验支持使用 kscreen-doctor，仅处理未旋转的单屏，保留缩放和布局。其他 Wayland 桌面暂不支持。
 
 KDE Wayland 用户请将来宾程序显式更新到 0.3.1。此版本为 kscreen-doctor 的查询和切换命令设置 `KSCREEN_BACKEND_INPROCESS=0`，在 Plasma 5 上通过用户会话的独立 KScreen 后端操作，避免进程退出时崩溃。无需修改全局环境变量。
 
@@ -55,7 +55,9 @@ umask 077
 touch "$HOME/.local/lib/reims-guest/allow-resize"
 ~~~
 
-在 Windows 使用上面的目录参数执行 `.\reims-tools.exe @vm follow`。程序每 400 ms 采样一次，连续两次尺寸相同时请求来宾选择 640×480 至 3840×2160 内最接近的已有模式。精确模式尚未出现时会等待并重新探测，切换后回读当前模式。输出区分精确与近似匹配。窗口可能随来宾模式调整，实际尺寸请看输出。最小化时暂停，连接或切换失败时退出。Ctrl+C 结束跟随后保留最后的分辨率。撤销时移走自己创建的 allow-resize 文件，需要时在来宾显示设置中恢复原分辨率。
+在 Windows 使用上面的目录参数执行 `.\reims-tools.exe @vm follow`。程序每 400 ms 采样一次。连续两次采到同一窗口、同一宿主显示器、相同窗口 DPI 和相同客户区物理像素尺寸后，才请求来宾选择 640×480 至 3840×2160 内最接近的已有模式。跨屏移动或最小化后会重新等待尺寸稳定。目标尺寸与上次成功请求相同时不会重复发送。
+
+精确模式尚未出现时会等待并重新探测，切换后回读当前模式。输出包含客户区尺寸、窗口 DPI、来宾模式和精确或近似匹配结果。窗口可能随来宾模式调整。连接或切换失败时退出。Ctrl+C 结束跟随后保留最后的分辨率。撤销时移走自己创建的 allow-resize 文件，需要时在来宾显示设置中恢复原分辨率。
 
 ## 文本同步
 
