@@ -21,7 +21,7 @@
       "id": "community.driver.reims-linux",
       "name": {"en-US": "Linux (QEMU/WHPX)", "zh-CN": "Linux（QEMU/WHPX）"},
       "runtimeKind": "external",
-      "capabilities": ["uefi_iso", "ssh", "console"],
+      "capabilities": ["uefi_iso", "ssh", "console_screenshot"],
       "consoleEndpoint": "driver",
       "vmRoots": ["plugins/data/community.reims-linux/vms"],
       "createSchema": {

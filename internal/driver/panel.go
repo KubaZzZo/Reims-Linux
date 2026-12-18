@@ -26,6 +26,7 @@ type panelTask struct {
 	op        string
 	direction string
 	port      string
+	shareMode string
 }
 
 func (p *panelTasks) close() {
@@ -76,6 +77,7 @@ func (p *panelTasks) snapshot(name string) map[string]string {
 			reply["shareOp"] = t.op
 			if t.input != nil && t.port != "" {
 				reply["port"] = t.port
+				reply["shareMode"] = t.shareMode
 			}
 		}
 		if k == "clipboard" && t.input != nil {
@@ -108,8 +110,13 @@ func (d *Driver) panelCommand(ctx context.Context, a map[string]string) (any, er
 	}
 	if op == "save" {
 		changes := map[string]any{}
+		partial := a["partial"] == "yes"
 		for _, k := range []string{"cpus", "memory_mib", "ssh_port"} {
-			n, err := strconv.Atoi(a[k])
+			raw, ok := a[k]
+			if !ok && partial {
+				continue
+			}
+			n, err := strconv.Atoi(raw)
 			if err != nil {
 				return nil, fmt.Errorf("invalid %s", k)
 			}
@@ -117,10 +124,16 @@ func (d *Driver) panelCommand(ctx context.Context, a map[string]string) (any, er
 		}
 		for _, k := range []string{"gpu", "port_forwards"} {
 			v, ok := a[k]
+			if !ok && partial {
+				continue
+			}
 			if !ok {
 				return nil, fmt.Errorf("missing %s", k)
 			}
 			changes[k] = v
+		}
+		if len(changes) == 0 {
+			return nil, errors.New("missing settings")
 		}
 		if err := d.Set(ctx, SetRequest{Name: name, Changes: changes}); err != nil {
 			return nil, err
@@ -163,6 +176,7 @@ func (d *Driver) panelCommand(ctx context.Context, a map[string]string) (any, er
 	dir, _ := d.dir(name)
 	var cmd *exec.Cmd
 	group := "guest"
+	task := &panelTask{op: op, direction: a["direction"]}
 	switch op {
 	case "pair", "share":
 		group = "share"
@@ -172,11 +186,12 @@ func (d *Driver) panelCommand(ctx context.Context, a map[string]string) (any, er
 			if err != nil || port < 1024 || port > 65535 {
 				return nil, errors.New("invalid share port")
 			}
-			mode := "--ro"
+			task.port = strconv.Itoa(port)
+			task.shareMode = "ro"
 			if a["write"] == "yes" {
-				mode = "--rw"
+				task.shareMode = "rw"
 			}
-			args = []string{"serve", "--keys", a["keys"], "--listen", "127.0.0.1:" + strconv.Itoa(port), mode, "work=" + a["folder"]}
+			args = []string{"serve", "--keys", a["keys"], "--listen", "127.0.0.1:" + task.port, "--" + task.shareMode, "work=" + a["folder"]}
 		}
 		cmd = exec.Command(filepath.Join(bin, "reims-share.exe"), args...)
 	case "detect", "ensure", "install", "rollback", "uninstall", "send", "clipboard", "follow":
@@ -208,10 +223,11 @@ func (d *Driver) panelCommand(ctx context.Context, a map[string]string) (any, er
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return true, d.panel.start(name, group, op, a["direction"], a["port"], cmd)
+	return true, d.panel.start(name, group, task, cmd)
 }
 
-func (p *panelTasks) start(name, group, op, direction, port string, cmd *exec.Cmd) error {
+func (p *panelTasks) start(name, group string, t *panelTask, cmd *exec.Cmd) error {
+	op := t.op
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
@@ -246,7 +262,7 @@ func (p *panelTasks) start(name, group, op, direction, port string, cmd *exec.Cm
 	if err != nil {
 		return err
 	}
-	t := &panelTask{input: input, status: "active", op: op, direction: direction, port: port}
+	t.input, t.status = input, "active"
 	var output strings.Builder
 	if op == "detect" || op == "ensure" {
 		cmd.Stdout = &output

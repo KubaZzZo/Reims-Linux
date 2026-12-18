@@ -23,35 +23,99 @@ func (d *Driver) capture(ctx context.Context, name, path string) error {
 	if err := plainFile(path); err != nil {
 		return err
 	}
-	if st, err := os.Stat(path); err != nil || st.Size() != 0 {
+	reserved, err := os.Stat(path)
+	if err != nil || reserved.Size() != 0 {
 		return fmt.Errorf("expected an empty console frame")
 	}
+	return d.captureReserved(ctx, name, path, reserved)
+}
+
+func (d *Driver) captureReserved(ctx context.Context, name, path string, reserved os.FileInfo) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	if !d.mu.TryLock() {
+		return fmt.Errorf("VM lifecycle busy")
+	}
 	r, err := d.load(name)
+	d.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	live, err := d.running(ctx, &r)
+	l := r.Lease
+	if l == nil || l.Authority != d.services.Authority || l.PID <= 0 || l.ProcessIdentity == "" {
+		return fmt.Errorf("VM has no owned display process")
+	}
+	live, err := d.services.Host.IsVMProcessRunningByRef(ctx, ref(name))
 	if err != nil {
 		return err
 	}
-	if !live || r.Lease == nil || r.Lease.PID <= 0 {
-		return fmt.Errorf("VM is not running")
-	}
-	id, alive, err := d.services.ProcessIdentity(r.Lease.PID)
-	if err != nil || !alive || id == "" || id != r.Lease.ProcessIdentity {
+	id, alive, err := d.services.ProcessIdentity(l.PID)
+	if err != nil || !live || !alive || id != l.ProcessIdentity {
 		return fmt.Errorf("cannot confirm VM process identity")
 	}
-	if r.Lease.DisplayName != "" {
-		target := DisplayTarget{PID: r.Lease.PID, ProcessIdentity: id, Title: displayTitle(r.Lease.DisplayName)}
-		if frame, err := target.WindowFrame(); err == nil {
-			return os.WriteFile(path, frame, 0600)
+	// Stage both backends privately. A stop, restart or expired request must
+	// never publish a late frame into the host's reserved destination.
+	f, err := os.CreateTemp(filepath.Dir(path), "linux-preview-*.ppm")
+	if err != nil {
+		return err
+	}
+	stage := f.Name()
+	defer os.Remove(stage)
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := d.collectFrame(ctx, *l, stage); err != nil {
+		return err
+	}
+	if !d.mu.TryLock() {
+		return fmt.Errorf("VM lifecycle busy")
+	}
+	defer d.mu.Unlock()
+	current, err := d.load(name)
+	if err != nil || current.Token != r.Token || current.Lease == nil || *current.Lease != *l {
+		return fmt.Errorf("VM changed during capture")
+	}
+	id, alive, err = d.services.ProcessIdentity(l.PID)
+	if err != nil || !alive || id != l.ProcessIdentity {
+		return fmt.Errorf("VM process changed during capture")
+	}
+	if st, err := os.Lstat(path); err != nil || !os.SameFile(st, reserved) || st.Size() != 0 {
+		return fmt.Errorf("console destination changed")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return os.Rename(stage, path)
+}
+
+func (d *Driver) collectFrame(ctx context.Context, lease Lease, stage string) error {
+	// PrintWindow is synchronous and cannot be cancelled. Allow one outstanding
+	// call per driver, leaving time for QMP if the SDL thread is unresponsive.
+	if lease.DisplayName != "" && d.windowCapture.TryLock() {
+		frames := make(chan []byte, 1)
+		go func() {
+			defer d.windowCapture.Unlock()
+			target := DisplayTarget{PID: lease.PID, ProcessIdentity: lease.ProcessIdentity, Title: displayTitle(lease.DisplayName)}
+			frame, err := d.services.WindowFrame(target)
+			if err == nil {
+				frames <- frame
+			}
+			close(frames)
+		}()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case frame := <-frames:
+			if len(frame) > 0 {
+				return os.WriteFile(stage, frame, 0600)
+			}
+		case <-time.After(time.Second):
 		}
 	}
-	ctl, err := d.services.Dial(ctx, r.Lease.Socket, r.Lease.PID)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	ctl, err := d.services.Dial(ctx, lease.Socket, lease.PID)
 	if err != nil {
 		return err
 	}
@@ -62,7 +126,7 @@ func (d *Driver) capture(ctx context.Context, name, path string) error {
 	if !ok {
 		return fmt.Errorf("screen capture unavailable")
 	}
-	return screen.ScreenDump(ctx, path)
+	return screen.ScreenDump(ctx, stage)
 }
 
 var ubuntuMedia = regexp.MustCompile("(?i)^ubuntu-([0-9]{2}[.](?:04|10))(?:[.][0-9]+)*-(?:desktop|live-server|server)-amd64[.]iso$")

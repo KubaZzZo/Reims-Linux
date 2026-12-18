@@ -133,3 +133,61 @@ test('running VM locks hardware, asks for connection details, confirms clipboard
   await reply(true);await reply({})
   assert.equal(el.clipboard['aria-checked'],'false')
 })
+
+test('inline edits patch only changed fields and merge a host refresh',async()=>{
+  const {el,calls,reply,select,send}=fixture()
+  select();await reply({...config,port_forwards:'18080:8080'})
+  el.port_forwards.value=''
+  send({type:'reims:settings-changed'})
+  await reply({...config,cpus:8,port_forwards:'18080:8080'})
+  assert.equal(el.cpus.value,'8')
+  assert.equal(el.port_forwards.value,'')
+  el.save.onclick()
+  assert.deepEqual(calls.at(-1).params.args,{vm:'ubuntu-dev',op:'save',partial:'yes',port_forwards:''})
+})
+
+test('clipboard remains stoppable while the first two status requests fail',async()=>{
+  const {el,calls,reply,select,send,timers}=fixture()
+  select('running');await reply(config)
+  el.user.value='demo';el.identity.value='key';el.known.value='hosts'
+  el.clipboard.onclick();el.accept.onclick();await reply(true)
+  for (let i=0;i<2;i++) {
+    assert.equal(calls.at(-1).params.args.op,'poll')
+    send({type:'reims:rpc-result',id:calls.at(-1).id,ok:false,error:'unavailable'})
+    await setImmediate()
+    assert.equal(el.clipboard['aria-checked'],'true')
+    assert.equal(el.clipboard.disabled,false)
+    assert.equal(el.retry.hidden,false)
+    assert.equal(timers.size,1)
+    if (i===0) {const tick=[...timers][0];timers.delete(tick);tick()}
+  }
+  el.clipboard.onclick()
+  assert.deepEqual(calls.at(-1).params.args,{vm:'ubuntu-dev',op:'stop',task:'clipboard'})
+  await reply(true);await reply({})
+  assert.equal(el.clipboard['aria-checked'],'false')
+  assert.equal(timers.size,0)
+})
+
+test('a new panel reflects active share permissions, including older snapshots',async()=>{
+  for (const shareMode of ['ro','rw',undefined]) {
+    const {el,select,reply}=fixture()
+    select('running');await reply({...config,tasks:{share:'active',shareOp:'share',port:'9443',shareMode}})
+    assert.equal(el.write.disabled,true)
+    assert.equal(el.write.checked,shareMode==='rw')
+    assert.equal(el.write.indeterminate,!shareMode)
+    assert.equal(el.share.disabled,false)
+  }
+})
+
+test('stop does not wait for a hung poll and ignores its late response',async()=>{
+  const {el,calls,reply,select}=fixture()
+  select('running');await reply(config)
+  el.user.value='demo';el.identity.value='key';el.known.value='hosts'
+  el.clipboard.onclick();el.accept.onclick();await reply(true)
+  const first=calls.at(-1)
+  assert.equal(first.params.args.op,'poll')
+  assert.equal(el.clipboard.disabled,false)
+  el.clipboard.onclick();await reply(true);await reply({})
+  await reply({clipboard:'active'},first.id)
+  assert.equal(el.clipboard['aria-checked'],'false')
+})
