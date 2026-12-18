@@ -16,6 +16,18 @@ type DisplayTarget struct {
 	Title           string
 }
 
+// DisplaySample describes a single physical client area. Window and Monitor
+// are opaque identities for comparing consecutive samples, never persisted.
+type DisplaySample struct {
+	Window, Monitor    uintptr
+	DPI, Width, Height int
+}
+
+func (target DisplayTarget) ClientSize() (int, int, error) {
+	s, err := target.SampleDisplay()
+	return s.Width, s.Height, err
+}
+
 func displayName(name string) string  { return "reims-linux-" + name }
 func displayTitle(name string) string { return "QEMU (" + name + "-0)" }
 

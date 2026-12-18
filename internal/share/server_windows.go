@@ -3,9 +3,11 @@ package share
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
+	"sync"
 	"time"
 )
 
@@ -24,15 +26,45 @@ func Serve(ctx context.Context, addr, keys string, folders []Folder) error {
 	if err != nil {
 		return err
 	}
+	return serveTLS(ctx, s, ln, 15*time.Second)
+}
+
+func serveTLS(ctx context.Context, s *http.Server, ln net.Listener, grace time.Duration) error {
+	// Close interrupts network I/O but does not join handlers. Keep the pinned
+	// roots alive until every operation has committed or cleaned up its staging file.
+	var active sync.RWMutex
+	handler := s.Handler
+	s.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		active.RLock()
+		defer active.RUnlock()
+		if handler == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
+	defer func() {
+		active.Lock()
+		handler = nil
+		active.Unlock()
+	}()
 	done := make(chan error, 1)
 	go func() { done <- s.ServeTLS(ln, "", "") }()
 	select {
-	case err = <-done:
+	case err := <-done:
+		return errors.Join(err, s.Close())
 	case <-ctx.Done():
-		err = s.Shutdown(context.Background())
-		<-done
+		deadline, cancel := context.WithTimeout(context.Background(), grace)
+		defer cancel()
+		err := s.Shutdown(deadline)
+		if err != nil {
+			err = errors.Join(fmt.Errorf("share shutdown interrupted transfers, verify pending writes: %w", err), s.Close())
+		}
+		if serveErr := <-done; !errors.Is(serveErr, http.ErrServerClosed) {
+			return errors.Join(err, serveErr)
+		}
+		return err
 	}
-	return err
 }
 
 func server(keys string, folders []Folder) (*http.Server, func(), error) {

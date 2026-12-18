@@ -11,8 +11,8 @@ func (DisplayTarget) WindowFrame() ([]byte, error) {
 	return nil, errors.New("SDL capture requires Windows")
 }
 
-func (DisplayTarget) ClientSize() (int, int, error) {
-	return 0, 0, errors.New("SDL window tracking requires Windows")
+func (DisplayTarget) SampleDisplay() (DisplaySample, error) {
+	return DisplaySample{}, errors.New("SDL window tracking requires Windows")
 }
 
 func restoreSDLDisplay(context.Context, DisplayTarget) (string, error) {

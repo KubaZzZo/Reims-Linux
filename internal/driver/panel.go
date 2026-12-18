@@ -280,21 +280,30 @@ func (p *panelTasks) start(name, group string, t *panelTask, cmd *exec.Cmd) erro
 		err := cmd.Wait()
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		t.input = nil
-		switch {
-		case t.status == "stopping":
+		if !t.finish(err, output.String()) {
 			delete(tasks, group)
-		case err != nil:
-			t.status = "failed"
-		case op == "detect" || op == "ensure":
-			t.status = strings.TrimSpace(output.String())
-		case op == "clipboard" || op == "follow" || op == "share":
-			delete(tasks, group)
-		default:
-			t.status = "done"
 		}
 	}()
 	return nil
+}
+
+// Keep a failed share stop visible so an interrupted transfer isn't reported
+// as a clean shutdown. Other cancelled operations retain their existing behavior.
+func (t *panelTask) finish(err error, output string) bool {
+	t.input = nil
+	switch {
+	case t.status == "stopping" && (t.op != "share" || err == nil):
+		return false
+	case err != nil:
+		t.status = "failed"
+	case t.op == "detect" || t.op == "ensure":
+		t.status = strings.TrimSpace(output)
+	case t.op == "clipboard" || t.op == "follow" || t.op == "share":
+		return false
+	default:
+		t.status = "done"
+	}
+	return true
 }
 
 func changesAgent(op string) bool {

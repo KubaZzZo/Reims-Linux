@@ -23,6 +23,58 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("real host smoke requires Windows")
 	}
+	exerciseHost(t, "", false)
+}
+
+func TestPackagedHost(t *testing.T) {
+	exerciseHost(t, packagedStage(t), false)
+}
+
+func TestPackagedUpgrade(t *testing.T) {
+	exerciseHost(t, packagedStage(t), true)
+}
+
+func packagedStage(t *testing.T) string {
+	t.Helper()
+	stage := os.Getenv("REIMS_LINUX_TEST_PACKAGE")
+	if stage == "" {
+		t.Skip("run scripts/stage1.ps1 verify-package with a trusted Reims-Go host")
+	}
+	if runtime.GOOS != "windows" || !filepath.IsAbs(stage) || !filepath.IsAbs(os.Getenv("REIMS_LINUX_HOST_EXE")) {
+		t.Fatal("packaged acceptance requires Windows and absolute package and host paths")
+	}
+	return stage
+}
+
+// On a stopped fixture detect must pass the installed driver's digest checks
+// before refusing to connect. No guest credentials or live session are used.
+func checkInstalledTools(t *testing.T, host, hostRoot, desktop string) {
+	t.Helper()
+	expect := func(want string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), host, "--data-root", hostRoot, "plugin", "run", PluginID, "linux-tools", "vm=smoke", "op=detect")
+		if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), want) {
+			t.Fatalf("expected %q from installed driver, got %v: %s", want, err, out)
+		}
+	}
+	expect("VM is not running")
+	tool := filepath.Join(desktop, "reims-guest")
+	original, err := os.ReadFile(tool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tool, []byte("different build"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	expect("desktop tool version mismatch: reims-guest")
+	if err := os.WriteFile(tool, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	expect("VM is not running")
+}
+
+func exerciseHost(t *testing.T, packaged string, upgrade bool) {
+	t.Helper()
 	repo, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -32,14 +84,12 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 		host = filepath.Join(repo, ".debug", "runs", "stage1-host", "reims-go-v0.2.15-windows-amd64.exe")
 	}
 	if _, err := os.Stat(host); err != nil {
+		if packaged != "" || os.Getenv("REIMS_LINUX_HOST_EXE") != "" {
+			t.Fatal(err)
+		}
 		t.Skip("real Reims-Go host unavailable; set REIMS_LINUX_HOST_EXE to run host acceptance of registration/create")
 	}
 	root := testutil.TempDir(t)
-	stage := filepath.Join(root, "plugin")
-	bin := filepath.Join(stage, "bin")
-	if err := os.MkdirAll(bin, 0700); err != nil {
-		t.Fatal(err)
-	}
 	goexe := filepath.Join(runtime.GOROOT(), "bin", "go.exe")
 	run := func(exe string, args ...string) string {
 		t.Helper()
@@ -59,19 +109,6 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 			t.Fatalf("%s %v: %v\n%s", filepath.Base(exe), args, err, b)
 		}
 		return string(b)
-	}
-	run(goexe, "build", "-o", filepath.Join(bin, "reims-linux-driver.exe"), "./cmd/driver")
-	if err := os.Mkdir(filepath.Join(stage, "ui"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	for _, asset := range []string{"plugin.json", "ui/tools.html"} {
-		data, err := os.ReadFile(filepath.Join(repo, asset))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(stage, asset), data, 0600); err != nil {
-			t.Fatal(err)
-		}
 	}
 	tool := filepath.Join(root, "synthetic-runtime.exe")
 	run(goexe, "build", "-o", tool, "./internal/driver/testdata/runtime")
@@ -100,13 +137,45 @@ func TestHostRegistrationAndCreate(t *testing.T) {
 		t.Helper()
 		return run(host, append([]string{"--data-root", hostRoot}, args...)...)
 	}
-	pack := hostRun("plugin", "pack", "--json", "--out", filepath.Join(root, "plugin.zip"), stage)
-	if !strings.Contains(pack, `"passed": true`) {
-		t.Fatalf("host pack gate did not pass: %s", pack)
+	if upgrade {
+		verifyUpgrade(t, hostRun, hostRoot, private, packaged)
+		return
 	}
-	hostRun("plugin", "link", stage)
+	if packaged == "" {
+		stage := filepath.Join(root, "plugin")
+		bin := filepath.Join(stage, "bin")
+		if err := os.MkdirAll(bin, 0700); err != nil {
+			t.Fatal(err)
+		}
+		run(goexe, "build", "-o", filepath.Join(bin, "reims-linux-driver.exe"), "./cmd/driver")
+		if err := os.Mkdir(filepath.Join(stage, "ui"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		for _, asset := range []string{"plugin.json", "ui/tools.html"} {
+			data, err := os.ReadFile(filepath.Join(repo, asset))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(stage, asset), data, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pack := hostRun("plugin", "pack", "--json", "--out", filepath.Join(root, "plugin.zip"), stage)
+		if !strings.Contains(pack, `"passed": true`) {
+			t.Fatalf("host pack gate did not pass: %s", pack)
+		}
+		hostRun("plugin", "link", stage)
+	} else {
+		hostRun("plugin", "install", packaged+".zip")
+		if err := os.CopyFS(filepath.Join(private, "desktop"), os.DirFS(packaged+"-desktop")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	hostRun("plugin", "enable", "--approve-high-risk", PluginID)
 	hostRun("vm", "create", "--driver", ID, "--cpus", "2", "--memory", "2G", "--disk-size", "16G", "smoke")
+	if packaged != "" {
+		checkInstalledTools(t, host, hostRoot, filepath.Join(private, "desktop"))
+	}
 	listed := hostRun("vm", "list")
 	if !strings.Contains(listed, ID) || !strings.Contains(listed, `"name": "smoke"`) {
 		t.Fatalf("host did not list plugin VM: %s", listed)

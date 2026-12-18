@@ -21,6 +21,8 @@ var showDisplayWindowAsync = displayUser32.NewProc("ShowWindowAsync")
 var setThreadDPI = displayUser32.NewProc("SetThreadDpiAwarenessContext")
 var isIconic = displayUser32.NewProc("IsIconic")
 var getClientRect = displayUser32.NewProc("GetClientRect")
+var displayMonitor = displayUser32.NewProc("MonitorFromWindow")
+var displayDPI = displayUser32.NewProc("GetDpiForWindow")
 
 func readDisplayWindow(hwnd uintptr) (displayWindow, bool) {
 	var pid uint32
@@ -70,25 +72,25 @@ func listDisplayWindows(pid int) ([]displayWindow, error) {
 	return entries, nil
 }
 
-// ClientSize samples a visible, non-minimized primary SDL window. It never
+// SampleDisplay samples a visible, non-minimized primary SDL window. It never
 // reveals or activates a window. A missing size is transient during minimize.
-func (target DisplayTarget) ClientSize() (int, int, error) {
+func (target DisplayTarget) SampleDisplay() (DisplaySample, error) {
 	// QEMU can resize its own window to the guest mode. Feeding virtualized
 	// coordinates back to it repeatedly shrinks the desktop at high DPI.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	previous, _, err := setThreadDPI.Call(^uintptr(3)) // PER_MONITOR_AWARE_V2
 	if previous == 0 {
-		return 0, 0, fmt.Errorf("per-monitor DPI context: %w", err)
+		return DisplaySample{}, fmt.Errorf("per-monitor DPI context: %w", err)
 	}
 	defer setThreadDPI.Call(previous)
 	id, alive, err := InspectProcess(target.PID)
 	if err != nil || !alive || id != target.ProcessIdentity {
-		return 0, 0, fmt.Errorf("VM display process changed")
+		return DisplaySample{}, fmt.Errorf("VM display process changed")
 	}
 	windows, err := listDisplayWindows(target.PID)
 	if err != nil {
-		return 0, 0, err
+		return DisplaySample{}, err
 	}
 	for _, w := range windows {
 		if !w.visible || !primarySDLWindow(w, target) {
@@ -97,14 +99,27 @@ func (target DisplayTarget) ClientSize() (int, int, error) {
 		if iconic, _, _ := isIconic.Call(w.handle); iconic != 0 {
 			continue
 		}
+		monitor, _, _ := displayMonitor.Call(w.handle, 2) // MONITOR_DEFAULTTONEAREST
+		dpi, _, _ := displayDPI.Call(w.handle)
 		var rect [4]int32
 		ok, _, _ := getClientRect.Call(w.handle, uintptr(unsafe.Pointer(&rect[0])))
-		current, found := readDisplayWindow(w.handle)
-		if ok != 0 && found && current.visible && primarySDLWindow(current, target) {
-			return int(rect[2]), int(rect[3]), nil
+		if ok == 0 || monitor == 0 || dpi == 0 {
+			continue
 		}
+		// A move or minimize can race the rectangle read itself.
+		current, found := readDisplayWindow(w.handle)
+		if !found || !current.visible || !primarySDLWindow(current, target) {
+			continue
+		}
+		currentMonitor, _, _ := displayMonitor.Call(w.handle, 2)
+		currentDPI, _, _ := displayDPI.Call(w.handle)
+		iconic, _, _ := isIconic.Call(w.handle)
+		if currentMonitor != monitor || currentDPI != dpi || iconic != 0 {
+			continue
+		}
+		return DisplaySample{Window: w.handle, Monitor: monitor, DPI: int(dpi), Width: int(rect[2]), Height: int(rect[3])}, nil
 	}
-	return 0, 0, nil
+	return DisplaySample{}, nil
 }
 
 func restoreSDLDisplay(ctx context.Context, target DisplayTarget) (string, error) {
