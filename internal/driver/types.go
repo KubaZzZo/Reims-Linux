@@ -15,7 +15,7 @@ const PluginID = "community.reims-linux"
 const ID = "community.driver.reims-linux"
 
 // The driver serves screenshots without exposing its private QMP socket.
-var Capabilities = []string{"uefi_iso", "ssh", "console"}
+var Capabilities = []string{"uefi_iso", "ssh", "console_screenshot"}
 
 type Host interface {
 	SpawnVMProcessWithRef(context.Context, pluginsdk.VMRef, string, []string, string, []string) (int, error)
@@ -39,6 +39,7 @@ type Services struct {
 	BootGrace       time.Duration
 	ProcessIdentity func(int) (string, bool, error)
 	RestoreDisplay  func(context.Context, DisplayTarget) (string, error)
+	WindowFrame     func(DisplayTarget) ([]byte, error)
 	DetectGraphics  graphics.Detector
 }
 type Settings struct {
@@ -134,6 +135,9 @@ func (s *Services) defaults() {
 	}
 	if s.RestoreDisplay == nil {
 		s.RestoreDisplay = restoreSDLDisplay
+	}
+	if s.WindowFrame == nil {
+		s.WindowFrame = DisplayTarget.WindowFrame
 	}
 	if s.DetectGraphics == nil {
 		s.DetectGraphics = graphics.Detect

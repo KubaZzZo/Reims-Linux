@@ -47,6 +47,10 @@ $pluginFolder = 'C:/path/to/stage1-package-...'
 
 本插件声明 `contributes.panels` 的 `vm.card` 面板，入口为 `entry.panelDir` 下的 `tools.html`。宿主需支持驱动归属筛选和 `reims:vm` 消息。尚未渲染该插槽的旧版宿主无法显示连接面板。常驻宿主通过 `command.invoke` 调用 `linux-tools`，只对当前 Linux 实例生效。旧命令 `linux-manager` 保留兼容性，详情页不调用它。
 
+内嵌设置只提交改动字段。宿主设置保存后，面板收到 `reims:settings-changed` 时刷新未编辑字段。共享状态显示实际读写模式，旧版任务未提供模式时显示权限未知。启动剪贴板后若状态查询失败，面板继续轮询并保留停止入口。
+
+缩略图和截屏需要支持 `console_screenshot` 的配套宿主。请先更新宿主，再更新驱动。旧宿主无法显示新驱动的预览。驱动不接收键鼠和文本输入。截图在生命周期锁外采集，窗口无响应时尝试本地 QMP，租约变化或请求过期时丢弃结果。
+
 执行 `node --test scripts/test-linux-tools.mjs` 检查清单、虚拟机隔离、重复点击、回复匹配、超时和剪贴板确认。另用 `scripts/stage1.ps1 check -HostExe <配套宿主>` 检查真实 CLI 和隔离测试实例。
 
 ## 运行时与数据目录

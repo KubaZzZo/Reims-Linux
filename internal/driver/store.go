@@ -11,11 +11,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"reims-linux/internal/poc"
 )
 
 type Driver struct {
+	windowCapture   sync.Mutex
 	panel           panelTasks
 	root            string
 	services        Services

@@ -3,21 +3,24 @@ package share
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf8"
 	"unsafe"
 )
 
 var (
-	denied   = os.ErrPermission
-	conflict = errors.New("conflict")
-	ntdll    = syscall.NewLazyDLL("ntdll.dll")
-	ntCreate = ntdll.NewProc("NtCreateFile")
-	ntSet    = ntdll.NewProc("NtSetInformationFile")
+	denied      = os.ErrPermission
+	conflict    = errors.New("conflict")
+	dirNotEmpty = fmt.Errorf("directory not empty: %w", conflict)
+	ntdll       = syscall.NewLazyDLL("ntdll.dll")
+	ntCreate    = ntdll.NewProc("NtCreateFile")
+	ntSet       = ntdll.NewProc("NtSetInformationFile")
 )
 
 // Use the NT relative-open API, as os.Root allows following internal links.
@@ -78,7 +81,9 @@ func ntError(status uintptr) error {
 		return os.ErrNotExist
 	case 0xc0000035:
 		return os.ErrExist
-	case 0xc0000043, 0xc0000101, 0xc0000103, 0xc00000ba:
+	case 0xc0000101:
+		return dirNotEmpty
+	case 0xc0000043, 0xc0000103, 0xc00000ba:
 		return conflict
 	default:
 		return denied
@@ -138,7 +143,16 @@ func setInfo(f *os.File, class uintptr, p unsafe.Pointer, size uintptr) error {
 
 func remove(f *os.File) error {
 	flag := byte(1)
-	return setInfo(f, 13, unsafe.Pointer(&flag), 1) // FileDispositionInformation
+	// After a replacement or move, Windows can briefly count a pending
+	// deletion as a child. Retry only the original pinned object. Never
+	// reopen by name or remove any children to make a directory empty.
+	for delay := time.Millisecond; ; delay *= 2 {
+		err := setInfo(f, 13, unsafe.Pointer(&flag), 1) // FileDispositionInformation
+		if err != dirNotEmpty || delay > 32*time.Millisecond {
+			return err
+		}
+		time.Sleep(delay)
+	}
 }
 
 // Rename the opened object to a single leaf under the pinned target directory.

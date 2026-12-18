@@ -99,7 +99,7 @@
   const root = document.documentElement
   const tr = (zh,en) => root.lang.startsWith('zh') ? zh : en
   let vm, state, config, timer, busy = false, tasks = {}, generation = 0, reload = false
-  const active = key => ['active','connecting','stopping'].includes(tasks[key])
+  const active = key => ['active','connecting','stopping','checking'].includes(tasks[key])
   function rpc(method,params) {
     return new Promise((resolve,reject) => {
       const id = crypto.randomUUID()
@@ -154,28 +154,45 @@
     for (const k of ['keys','folder','write','port','pair']) $(k).disabled = locked || active('share')
     $('share').disabled = locked || tasks.share === 'stopping' || (active('share') && !sharing)
     $('share').textContent = sharing ? tr('停止共享','Stop sharing') : tr('开始共享','Start sharing')
-    $('shareHint').textContent = sharing ? tr('共享中','Sharing') : tasks.share === 'failed' ? tr('共享或配对失败','Sharing or pairing failed') : tasks.share === 'done' ? tr('已配对','Paired') : '~/Reims-Inbox'
+    const mode = tasks.shareMode
+    $('write').indeterminate = sharing && mode !== 'rw' && mode !== 'ro'
+    if (sharing) $('write').checked = mode === 'rw'
+    const sharingHint = mode === 'rw' ? tr('共享中 · 可写入和删除','Sharing · Read/write') :
+      mode === 'ro' ? tr('共享中 · 只读','Sharing · Read only') : tr('共享中 · 权限未知','Sharing · Permissions unknown')
+    $('shareHint').textContent = sharing ? sharingHint : tasks.share === 'failed' ? tr('共享或配对失败','Sharing or pairing failed') : tasks.share === 'done' ? tr('已配对','Paired') : '~/Reims-Inbox'
+    for (const [k,hint] of [['clipboard','clipHint'],['follow','followHint'],['share','shareHint']]) {
+      if (tasks[k] === 'checking') $(hint).textContent = tr('正在核对状态…','Checking status…')
+    }
     $('copy').disabled = busy || !$('mount').textContent
   }
   function updateTasks(next,op) {
     const report = tasks.guest !== next.guest || next.operation === op
+    if (tasks.shareOp === 'share' && !next.share) $('write').checked=false
     tasks = next
     if (!report) return
     if (tasks.guest === 'failed') message(tr('操作失败，检查 SSH 账号、文件路径和来宾授权','Check the SSH account, file paths and guest permissions'),true)
     if (tasks.guest === 'done' && tasks.operation === 'send') message(tr('已发送至 ~/Reims-Inbox','Sent to ~/Reims-Inbox'))
   }
+  async function poll(op) {
+    const current = generation
+    try {
+      const next = await call('poll')
+      if (current !== generation) return
+      if (!$('retry').hidden) { $('retry').hidden=true; message('') }
+      updateTasks(next,op)
+      render()
+    } catch (e) {
+      if (current !== generation) return
+      message(e.message,true)
+      $('retry').hidden=false
+    }
+    schedule()
+  }
   function schedule() {
     clearTimeout(timer)
-    if (['guest','share','clipboard','follow'].some(active)) timer = setTimeout(async () => {
-      const current = generation
-      try {
-        const next = await call('poll')
-        if (current !== generation) return
-        updateTasks(next)
-        render()
-        schedule()
-      } catch (e) { if (current === generation) {message(e.message,true); $('retry').hidden=false} }
-    },active('guest') || tasks.shareOp === 'pair' ? 900 : 2500)
+    if (['guest','share','clipboard','follow'].some(active)) {
+      timer = setTimeout(poll, active('guest') || tasks.shareOp === 'pair' ? 900 : 2500)
+    }
   }
   async function run(action) {
     if (!vm || busy) return
@@ -186,22 +203,29 @@
     message('')
     $('retry').hidden = true
     render()
-    try { await action() } catch (e) {
+    let started
+    try { started=await action() } catch (e) {
       const missing = /desktop|reims-(manager|tools|share|guest)/i.test(e.message)
       message(missing ? tr('配套工具缺失或版本不符，请安装同批的五个桌面工具','Install all five desktop tools from the matching build') : e.message,true)
       $('retry').hidden = !!config && !['guest','share','clipboard','follow'].some(active)
     } finally {
       busy=false
-      if (reload) { reload=false; run(read) }
-      else { render(); schedule() }
+      if (reload) { const refresh=reload; reload=false; run(refresh) }
+      else {
+        render()
+        if (started) poll(started)
+        else schedule()
+      }
     }
   }
-  async function read() {
+  async function read(keepEdits=false) {
     const result = await call('read')
     if (!result || !fields.every(k => Object.hasOwn(result,k))) throw new Error(tr('无法读取设置','Settings unavailable'))
     if (config && config.ssh_port !== result.ssh_port) for (const k of ['user','identity','known']) $(k).value=''
+    for (const k of fields) {
+      if (!keepEdits || !config || $(k).value === String(config[k])) $(k).value = result[k]
+    }
     config = result
-    for (const k of fields) $(k).value = result[k]
     tasks = result.tasks || {}
     if (tasks.port) $('port').value=tasks.port
     mount()
@@ -213,14 +237,15 @@
     $('cancel').focus()
   }
   $('cancel').onclick=()=>{ $('confirm').hidden=true }
-  $('retry').onclick=()=>run(read)
+  $('retry').onclick=()=>run(()=>read(true))
   for (const b of all('[data-pane]')) {
     b.setAttribute('aria-controls',b.dataset.pane)
     b.onclick=()=>{ $('confirm').hidden=true; pane($(b.dataset.pane).hidden ? b.dataset.pane : '') }
   }
   $('save').onclick=()=>run(async()=>{
-    const values=Object.fromEntries(fields.map(k=>[k,$(k).value.trim()]))
-    await call('save',values)
+    const values=Object.fromEntries(fields.map(k=>[k,$(k).value.trim()]).filter(([k,v])=>v!==String(config[k])))
+    if (!Object.keys(values).length) { pane(''); return }
+    await call('save',{partial:'yes',...values})
     window.parent.postMessage({type:'reims:saved'},'*')
     await read()
     pane('')
@@ -233,7 +258,16 @@
   })
   async function execute(op,params) {
     await call(op,params)
-    updateTasks(await call('poll'),op)
+    // Starting a process and reading its status are separate RPCs. Keep the
+    // stop button and polling alive even if the first snapshot is lost.
+    const group = op==='stop' ? params.task : ['clipboard','follow','share'].includes(op) ? op : op==='pair' ? 'share' : 'guest'
+    tasks={...tasks,[group]:'checking'}
+    if (group==='share' && op!=='stop') {
+      tasks.shareOp=op
+      tasks.shareMode=params.write==='yes'?'rw':'ro'
+    }
+    if (group==='clipboard' && params.direction) tasks.direction=params.direction
+    return op
   }
   function guestAction(op) {
     if (active(op)) return run(()=>execute('stop',{task:op}))
@@ -244,7 +278,7 @@
     if (op==='clipboard') args.direction=$('direction').value
     const perform=async()=>{
       if (op==='send') { args.file=await call('pick',{kind:'file'}); if (!args.file) return }
-      await execute(op,args)
+      return execute(op,args)
     }
     const question={install:tr('替换来宾程序并保留上一版？','Replace Guest Tools and retain the previous version?'),rollback:tr('恢复上一版 Guest Tools？','Restore the previous version?'),uninstall:tr('移除 Guest Tools 和授权标记？','Remove Guest Tools and permission markers?'),clipboard:tr('按所选方向同步新复制的文本，可能包含敏感信息。继续？','New clipboard text may be sensitive. Start syncing in this direction?')}
     if (question[op]) confirmAction(question[op],perform)
@@ -275,6 +309,10 @@
       if (data.appearance) root.classList.toggle('dark',data.appearance==='dark')
       for (const k of ['--surface-0','--text','--text-2','--accent','--border','--font-sans']) if (data.tokens?.[k]) root.style.setProperty(k,data.tokens[k])
       translate()
+    } else if (data.type==='reims:settings-changed' && vm) {
+      const refresh=()=>read(true)
+      if (busy) reload ||= refresh
+      else run(refresh)
     } else if (data.type==='reims:settings') {
       pane('settings'); $('settings').scrollIntoView({block:'nearest'})
     } else if (data.type==='reims:vm') {
@@ -284,7 +322,7 @@
       vm=name; state=data.state
       if (changed) {
         $('confirm').hidden=true
-        if (busy) reload=true
+        if (busy) reload=read
         else run(read)
       }
       render()
