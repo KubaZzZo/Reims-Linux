@@ -85,6 +85,9 @@ func (c *Client) List(ctx context.Context, path string) ([]Entry, error) {
 	return entries, nil
 }
 
+// ErrGetConflict indicates that the host returned HTTP 409 for a read.
+var ErrGetConflict = errors.New("get: 409 Conflict")
+
 func (c *Client) Get(ctx context.Context, path string, dst io.Writer) error {
 	r, err := c.request(ctx, "GET", path, nil)
 	if err != nil {
@@ -97,6 +100,9 @@ func (c *Client) Get(ctx context.Context, path string, dst io.Writer) error {
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
 		return fmt.Errorf("get: %s: %w", resp.Status, fs.ErrNotExist)
+	}
+	if resp.StatusCode == http.StatusConflict {
+		return ErrGetConflict
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("get: %s", resp.Status)

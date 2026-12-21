@@ -206,8 +206,9 @@ func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("写回尚未确认: %w", err)
 		}
-		probeTimeout := !regularAt.IsZero() && errors.Is(readErr, context.DeadlineExceeded)
-		if readErr != nil && !probeTimeout && (wait == 0 || !retryableRead(readErr)) {
+		// An optional read can hit a writer that the regular polls never see.
+		probeMiss := !regularAt.IsZero() && (errors.Is(readErr, context.DeadlineExceeded) || errors.Is(readErr, share.ErrGetConflict))
+		if readErr != nil && !probeMiss && (wait == 0 || !retryableRead(readErr)) {
 			return fmt.Errorf("无法读取宿主文件，写回尚未确认: %w", readErr)
 		}
 		after, err := os.Stat(f.Name())

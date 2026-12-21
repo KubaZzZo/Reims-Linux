@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -15,10 +16,12 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"reims-linux/internal/share"
 )
 
 func TestVerifyWait(t *testing.T) {
-	for _, scenario := range []string{"recover", "changed", "denied", "cancel", "stalled"} {
+	for _, scenario := range []string{"recover", "changed", "denied", "cancel", "stalled", "probe denied", "probe certificate", "probe canceled", "probe source changed"} {
 		t.Run(scenario, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "source")
 			if err := os.WriteFile(path, []byte("latest"), 0600); err != nil {
@@ -44,7 +47,7 @@ func TestVerifyWait(t *testing.T) {
 						t.Fatal(remote, calls)
 					}
 					switch scenario {
-					case "recover":
+					case "recover", "probe denied", "probe certificate", "probe canceled", "probe source changed":
 						switch calls {
 						case 1:
 							return &net.OpError{Op: "dial", Err: errors.New("offline")}
@@ -56,6 +59,21 @@ func TestVerifyWait(t *testing.T) {
 						case 4:
 							_, err := io.WriteString(dst, "older!")
 							return err
+						case 5:
+							switch scenario {
+							case "probe denied":
+								return os.ErrPermission
+							case "probe certificate":
+								return x509.UnknownAuthorityError{}
+							case "probe canceled":
+								cancel()
+								return share.ErrGetConflict
+							case "probe source changed":
+								if err := os.WriteFile(path, []byte("revised"), 0600); err != nil {
+									t.Fatal(err)
+								}
+								return share.ErrGetConflict
+							}
 						}
 					case "changed":
 						if calls == 1 {
@@ -89,6 +107,14 @@ func TestVerifyWait(t *testing.T) {
 					if calls != 2 || !strings.Contains(err.Error(), "本地文件发生变化") {
 						t.Fatal(err, calls)
 					}
+				case "probe denied", "probe certificate", "probe canceled", "probe source changed":
+					var certErr x509.UnknownAuthorityError
+					if calls != 5 || scenario == "probe denied" && !errors.Is(err, os.ErrPermission) ||
+						scenario == "probe certificate" && !errors.As(err, &certErr) ||
+						scenario == "probe canceled" && !errors.Is(err, context.Canceled) ||
+						scenario == "probe source changed" && !strings.Contains(err.Error(), "本地文件发生变化") {
+						t.Fatal(err, calls)
+					}
 				default:
 					want := map[string]error{"denied": os.ErrPermission, "cancel": context.Canceled, "stalled": context.DeadlineExceeded}
 					if calls != 1 || !errors.Is(err, want[scenario]) {
@@ -114,7 +140,7 @@ func TestVerifyLateWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, scenario := range []string{"stale", "stalled probe"} {
+	for _, scenario := range []string{"stale", "stalled probe", "conflict"} {
 		t.Run(scenario, func(t *testing.T) {
 			if _, err := f.Seek(0, io.SeekStart); err != nil {
 				t.Fatal(err)
@@ -128,6 +154,11 @@ func TestVerifyLateWrite(t *testing.T) {
 					switch {
 					case ms < 2320:
 						return os.ErrNotExist
+					case scenario == "conflict" && ms == 5000:
+						return fmt.Errorf("busy: %w", share.ErrGetConflict)
+					case scenario == "conflict" && ms >= 6000:
+						_, err := io.WriteString(dst, "new")
+						return err
 					case ms < 7279:
 						if scenario == "stalled probe" && ms > 3500 {
 							<-ctx.Done()
