@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -93,6 +94,62 @@ func TestVerifyWait(t *testing.T) {
 					if calls != 1 || !errors.Is(err, want[scenario]) {
 						t.Fatal(err, calls)
 					}
+				}
+			})
+		})
+	}
+}
+
+func TestVerifyRecoveryBackoff(t *testing.T) {
+	const small = 1 << 20
+	for _, tc := range []struct {
+		name          string
+		local, remote int
+		afterRecovery time.Duration
+	}{
+		{"small", small, small, 500 * time.Millisecond},
+		{"large local", small + 1, 8, 4 * time.Second},
+		{"large remote", 8, small + 1, 4 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "source")
+			data := bytes.Repeat([]byte{'a'}, tc.local)
+			if err := os.WriteFile(path, data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			st, err := f.Stat()
+			if err != nil {
+				t.Fatal(err)
+			}
+			synctest.Test(t, func(t *testing.T) {
+				var gaps []time.Duration
+				last := time.Now()
+				get := func(_ context.Context, _ string, dst io.Writer) error {
+					gaps = append(gaps, time.Since(last))
+					last = time.Now()
+					switch len(gaps) {
+					case 1, 2, 3:
+						return &net.OpError{Op: "dial", Err: errors.New("offline")}
+					case 4, 5:
+						_, err := dst.Write(bytes.Repeat([]byte{'b'}, tc.remote))
+						return err
+					}
+					time.Sleep(6 * time.Second) // Slow but valid download.
+					_, err := dst.Write(data)
+					return err
+				}
+				var out bytes.Buffer
+				if err := verifyFile(t.Context(), get, f, st, "work/file", 20*time.Second, &out); err != nil {
+					t.Fatal(err)
+				}
+				want := []time.Duration{0, 500 * time.Millisecond, time.Second, 2 * time.Second, tc.afterRecovery, min(2*tc.afterRecovery, 5*time.Second)}
+				if !slices.Equal(gaps, want) || out.String() != fmt.Sprintf("sha256 %x  %d bytes\n", sha256.Sum256(data), len(data)) {
+					t.Fatalf("gaps %v, want %v, output %q", gaps, want, out.String())
 				}
 			})
 		})

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"hash"
 	"io"
 	"net"
 	"os"
@@ -158,6 +159,18 @@ func retryableRead(err error) bool {
 		errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF)
 }
 
+// The old host file can be much larger than the local replacement.
+type verifyHash struct {
+	hash.Hash
+	size int64
+}
+
+func (h *verifyHash) Write(p []byte) (int, error) {
+	n, err := h.Hash.Write(p)
+	h.size += int64(n)
+	return n, err
+}
+
 // Read the server directly. The mount can still return a pending VFS write.
 func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer) error, f *os.File, before os.FileInfo, remote string, wait time.Duration, out io.Writer) error {
 	localHash := sha256.New()
@@ -172,12 +185,14 @@ func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer
 	}
 	// Pin the original digest across retries, even when the source is a mount.
 	digest := localHash.Sum(nil)
-	delay := 500 * time.Millisecond
+	const initialDelay = 500 * time.Millisecond
+	delay := initialDelay
+	readFailed := false
 	for {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("写回尚未确认: %w", err)
 		}
-		hostHash := sha256.New()
+		hostHash := &verifyHash{Hash: sha256.New()}
 		readErr := get(ctx, remote, hostHash)
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("写回尚未确认: %w", err)
@@ -206,6 +221,12 @@ func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer
 		if wait == 0 {
 			return pending
 		}
+		// The first complete read after an outage can still see the old file.
+		// Restart backoff on that transition only, and only for small transfers.
+		if readFailed && readErr == nil && max(n, hostHash.size) <= 1<<20 {
+			delay = initialDelay
+		}
+		readFailed = readErr != nil
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("%v: %w", pending, ctx.Err())
