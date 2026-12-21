@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -89,8 +90,9 @@ func identities(c chain) ([]identity, error) {
 type grant struct {
 	root     chain
 	writable bool
+	commit   sync.RWMutex // exclude rename during local snapshots, never network I/O
 }
-type exports map[string]grant
+type exports map[string]*grant
 
 func (e exports) close() {
 	for _, g := range e {
@@ -123,7 +125,7 @@ func authorize(folders []Folder, private chain) (exports, error) {
 			e.close()
 			return nil, fmt.Errorf("open %q: %w", folder.Name, err)
 		}
-		e[folder.Name] = grant{root, folder.Writable}
+		e[folder.Name] = &grant{root: root, writable: folder.Writable}
 		ids, err := identities(root)
 		if err != nil {
 			e.close()
@@ -161,7 +163,7 @@ func destination(parent *os.File, name string) (bool, error) {
 	return true, nil
 }
 
-func upload(parent *os.File, name string, src io.Reader, replace bool) (bool, error) {
+func (g *grant) upload(parent *os.File, name string, src io.Reader, replace bool) (bool, error) {
 	exists, err := destination(parent, name)
 	if err != nil {
 		return false, err
@@ -177,8 +179,8 @@ func upload(parent *os.File, name string, src io.Reader, replace bool) (bool, er
 	defer func() {
 		if !committed {
 			remove(f)
+			f.Close()
 		}
-		f.Close()
 	}()
 	if _, err = io.Copy(f, src); err != nil {
 		return false, err
@@ -186,9 +188,12 @@ func upload(parent *os.File, name string, src io.Reader, replace bool) (bool, er
 	if err = f.Sync(); err != nil {
 		return false, err
 	}
+	g.commit.Lock()
+	defer g.commit.Unlock()
 	if err = rename(f, parent, name, exists && replace); err != nil {
 		return false, err
 	}
 	committed = true
+	f.Close() // Release the exclusive staging handle before allowing the next GET.
 	return exists, nil
 }

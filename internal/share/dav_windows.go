@@ -1,6 +1,7 @@
 package share
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -61,7 +62,7 @@ func (e exports) request(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var g grant
+	var g *grant
 	if len(parts) > 0 {
 		var ok bool
 		g, ok = e[parts[0]]
@@ -71,7 +72,7 @@ func (e exports) request(w http.ResponseWriter, r *http.Request) error {
 	}
 	if r.Method == "OPTIONS" {
 		methods := "OPTIONS, GET, HEAD, PROPFIND"
-		if g.writable {
+		if g != nil && g.writable {
 			methods += ", PUT, MKCOL, MOVE, DELETE"
 		}
 		w.Header().Set("Allow", methods)
@@ -95,20 +96,13 @@ func (e exports) request(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer release()
 	if r.Method == "GET" || r.Method == "HEAD" {
-		f, err := child(parent, name, syscall.GENERIC_READ, fileOpen, 0, syscall.FILE_SHARE_READ)
+		content, st, closeContent, err := g.openContent(parent, name, r.Method == "GET")
 		if err != nil {
 			return err
 		}
-		defer f.Close()
-		st, err := f.Stat()
-		if err != nil {
-			return err
-		}
-		if !st.Mode().IsRegular() {
-			return denied
-		}
+		defer closeContent()
 		w.Header().Set("Content-Type", "application/octet-stream")
-		http.ServeContent(w, r, name, st.ModTime(), f)
+		http.ServeContent(w, r, name, st.ModTime(), content)
 		return nil
 	}
 	if !g.writable {
@@ -120,7 +114,7 @@ func (e exports) request(w http.ResponseWriter, r *http.Request) error {
 		if r.Header.Get("Content-Range") != "" || strings.HasSuffix(r.URL.Path, "/") {
 			return denied
 		}
-		replaced, err = upload(parent, name, r.Body, r.Header.Get("If-None-Match") != "*")
+		replaced, err = g.upload(parent, name, r.Body, r.Header.Get("If-None-Match") != "*")
 	case "MKCOL":
 		var f *os.File
 		f, err = child(parent, name, readAttributes, fileCreate, directory, shareRW)
@@ -157,7 +151,36 @@ func (e exports) request(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (g grant) parent(parts []string) (*os.File, string, func(), error) {
+// Windows cannot replace a file held open for reading. Take small snapshots
+// under the same grant lock as PUT so even a slow client cannot pin the file.
+func (g *grant) openContent(parent *os.File, name string, get bool) (io.ReadSeeker, os.FileInfo, func(), error) {
+	g.commit.RLock()
+	defer g.commit.RUnlock()
+	f, err := child(parent, name, syscall.GENERIC_READ, fileOpen, 0, syscall.FILE_SHARE_READ)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, nil, nil, err
+	}
+	if !st.Mode().IsRegular() {
+		f.Close()
+		return nil, nil, nil, denied
+	}
+	if !get || !g.writable || st.Size() > SnapshotLimit {
+		return f, st, func() { f.Close() }, nil
+	}
+	data := make([]byte, st.Size())
+	_, err = io.ReadFull(f, data)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return nil, nil, nil, err
+	}
+	return bytes.NewReader(data), st, func() {}, nil
+}
+
+func (g *grant) parent(parts []string) (*os.File, string, func(), error) {
 	base := g.root.last()
 	c, err := walk(base, parts[1:len(parts)-1])
 	if err != nil {
@@ -169,7 +192,7 @@ func (g grant) parent(parts []string) (*os.File, string, func(), error) {
 	return base, parts[len(parts)-1], c.close, nil
 }
 
-func (g grant) move(r *http.Request, share string, src *os.File) (bool, error) {
+func (g *grant) move(r *http.Request, share string, src *os.File) (bool, error) {
 	u, err := url.Parse(r.Header.Get("Destination"))
 	if err != nil || (u.IsAbs() || u.Host != "") && (u.Scheme != "https" || u.Host != r.Host) {
 		return false, denied

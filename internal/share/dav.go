@@ -2,6 +2,9 @@ package share
 
 import "encoding/xml"
 
+// SnapshotLimit bounds both Windows GET snapshots and extra verification reads.
+const SnapshotLimit = 1 << 20
+
 // DAV properties shared by the server and the standalone guest client.
 type multistatus struct {
 	XMLName   xml.Name   `xml:"DAV: multistatus"`

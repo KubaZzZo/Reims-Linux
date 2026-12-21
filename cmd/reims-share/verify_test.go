@@ -100,16 +100,65 @@ func TestVerifyWait(t *testing.T) {
 	}
 }
 
+func TestVerifyLateWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "source")
+	if err := os.WriteFile(path, []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, scenario := range []string{"stale", "stalled probe"} {
+		t.Run(scenario, func(t *testing.T) {
+			if _, err := f.Seek(0, io.SeekStart); err != nil {
+				t.Fatal(err)
+			}
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				var polls []int64
+				get := func(ctx context.Context, _ string, dst io.Writer) error {
+					ms := time.Since(start).Milliseconds()
+					polls = append(polls, ms)
+					switch {
+					case ms < 2320:
+						return os.ErrNotExist
+					case ms < 7279:
+						if scenario == "stalled probe" && ms > 3500 {
+							<-ctx.Done()
+							return ctx.Err()
+						}
+						_, err := io.WriteString(dst, "old")
+						return err
+					}
+					_, err := io.WriteString(dst, "new")
+					return err
+				}
+				var out bytes.Buffer
+				err := verifyFile(t.Context(), get, f, st, "work/file", 10*time.Second, &out)
+				if err != nil || !slices.Equal(polls, []int64{0, 500, 1500, 3500, 5000, 7500}) || out.String() != fmt.Sprintf("sha256 %x  3 bytes\n", sha256.Sum256([]byte("new"))) {
+					t.Fatalf("polls (ms) %v, output %q, error %v", polls, out.String(), err)
+				}
+			})
+		})
+	}
+}
+
 func TestVerifyRecoveryBackoff(t *testing.T) {
 	const small = 1 << 20
 	for _, tc := range []struct {
-		name          string
-		local, remote int
-		afterRecovery time.Duration
+		name                string
+		local, remote       int
+		afterRecovery, next time.Duration
 	}{
-		{"small", small, small, 500 * time.Millisecond},
-		{"large local", small + 1, 8, 4 * time.Second},
-		{"large remote", 8, small + 1, 4 * time.Second},
+		{"small", small, small, 1500 * time.Millisecond, 2500 * time.Millisecond},
+		{"large local", small + 1, 8, 4 * time.Second, 5 * time.Second},
+		{"large remote", 8, small + 1, 4 * time.Second, 5 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "source")
@@ -147,7 +196,7 @@ func TestVerifyRecoveryBackoff(t *testing.T) {
 				if err := verifyFile(t.Context(), get, f, st, "work/file", 20*time.Second, &out); err != nil {
 					t.Fatal(err)
 				}
-				want := []time.Duration{0, 500 * time.Millisecond, time.Second, 2 * time.Second, tc.afterRecovery, min(2*tc.afterRecovery, 5*time.Second)}
+				want := []time.Duration{0, 500 * time.Millisecond, time.Second, 2 * time.Second, tc.afterRecovery, tc.next}
 				if !slices.Equal(gaps, want) || out.String() != fmt.Sprintf("sha256 %x  %d bytes\n", sha256.Sum256(data), len(data)) {
 					t.Fatalf("gaps %v, want %v, output %q", gaps, want, out.String())
 				}

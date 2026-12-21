@@ -185,19 +185,29 @@ func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer
 	}
 	// Pin the original digest across retries, even when the source is a mount.
 	digest := localHash.Sum(nil)
-	const initialDelay = 500 * time.Millisecond
-	delay := initialDelay
+	delay := 500 * time.Millisecond
+	const probeDelay = 1500 * time.Millisecond
+	var regularAt time.Time
 	readFailed := false
 	for {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("写回尚未确认: %w", err)
 		}
 		hostHash := &verifyHash{Hash: sha256.New()}
-		readErr := get(ctx, remote, hostHash)
+		var readErr error
+		if regularAt.IsZero() {
+			readErr = get(ctx, remote, hostHash)
+		} else {
+			// A slow extra read must yield to the original scheduled poll.
+			probe, cancel := context.WithDeadline(ctx, regularAt)
+			readErr = get(probe, remote, hostHash)
+			cancel()
+		}
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("写回尚未确认: %w", err)
 		}
-		if readErr != nil && (wait == 0 || !retryableRead(readErr)) {
+		probeTimeout := !regularAt.IsZero() && errors.Is(readErr, context.DeadlineExceeded)
+		if readErr != nil && !probeTimeout && (wait == 0 || !retryableRead(readErr)) {
 			return fmt.Errorf("无法读取宿主文件，写回尚未确认: %w", readErr)
 		}
 		after, err := os.Stat(f.Name())
@@ -221,17 +231,23 @@ func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer
 		if wait == 0 {
 			return pending
 		}
-		// The first complete read after an outage can still see the old file.
-		// Restart backoff on that transition only, and only for small transfers.
-		if readFailed && readErr == nil && max(n, hostHash.size) <= 1<<20 {
-			delay = initialDelay
+		// Add at most one read on recovery without shifting the backoff schedule.
+		sleep := delay
+		if !regularAt.IsZero() {
+			sleep = time.Until(regularAt)
+			regularAt = time.Time{}
+		} else {
+			if readFailed && readErr == nil && delay > probeDelay && max(n, hostHash.size) <= share.SnapshotLimit {
+				regularAt = time.Now().Add(delay)
+				sleep = probeDelay
+			}
+			readFailed = readErr != nil
+			delay = min(2*delay, 5*time.Second)
 		}
-		readFailed = readErr != nil
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("%v: %w", pending, ctx.Err())
-		case <-time.After(delay):
-			delay = min(2*delay, 5*time.Second)
+		case <-time.After(sleep):
 		}
 	}
 }

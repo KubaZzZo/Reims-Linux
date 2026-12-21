@@ -22,6 +22,11 @@ type fixture struct {
 
 func start(t *testing.T) fixture {
 	t.Helper()
+	return startWithHandler(t, nil)
+}
+
+func startWithHandler(t *testing.T, wrap func(http.Handler) http.Handler) fixture {
+	t.Helper()
 	dir := testutil.TempDir(t)
 	keys := filepath.Join(dir, "private")
 	if err := Pair(keys, "127.0.0.1"); err != nil {
@@ -41,6 +46,9 @@ func start(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(closeRoots)
+	if wrap != nil {
+		srv.Handler = wrap(srv.Handler)
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +71,63 @@ func start(t *testing.T) fixture {
 	x.client = &http.Client{Transport: &http.Transport{TLSClientConfig: cfg}, Timeout: 15 * time.Second}
 	t.Cleanup(x.client.CloseIdleConnections)
 	return x
+}
+
+// Block the first body write so the overlap does not depend on socket buffers.
+type slowResponse struct {
+	http.ResponseWriter
+	started chan struct{}
+	resume  <-chan struct{}
+}
+
+func (w *slowResponse) Write(b []byte) (int, error) {
+	if w.started != nil {
+		close(w.started)
+		w.started = nil
+		<-w.resume
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+func TestReplaceDuringSlowGet(t *testing.T) {
+	started, resume := make(chan struct{}), make(chan struct{})
+	x := startWithHandler(t, func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "GET" {
+				w = &slowResponse{w, started, resume}
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
+	old := strings.Repeat("a", 1<<20)
+	path := filepath.Join(x.rw, "file")
+	if err := os.WriteFile(path, []byte(old), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c := x.guestClient(t)
+	var body strings.Builder
+	done := make(chan error, 1)
+	go func() { done <- c.Get(t.Context(), "rw/file", &body) }()
+	func() {
+		defer close(resume)
+		select {
+		case <-started:
+		case err := <-done:
+			t.Fatalf("GET ended before sending body: %v", err)
+		case <-time.After(5 * time.Second):
+			t.Fatal("GET never started")
+		}
+		x.check(t, "PUT", "/rw/file", 204)
+		if b, err := os.ReadFile(path); err != nil || string(b) != "payload" {
+			t.Fatalf("replacement not visible during GET: %v", err)
+		}
+	}()
+	if err := <-done; err != nil || body.String() != old {
+		t.Fatalf("GET did not return the original snapshot: %v", err)
+	}
+	if entries, err := os.ReadDir(x.rw); err != nil || len(entries) != 1 || entries[0].Name() != "file" {
+		t.Fatalf("unexpected staging files: %v %v", entries, err)
+	}
 }
 
 func (x fixture) check(t *testing.T, method, path string, code int, headers ...string) string {

@@ -38,16 +38,17 @@ func TestFolders(t *testing.T) {
 }
 
 func TestUpload(t *testing.T) {
+	var g grant
 	dir := t.TempDir()
 	parent := pinned(t, dir).last()
 	const name = "文件 🚀.txt"
 	for i, s := range []string{"first", "second"} {
-		exists, err := upload(parent, name, strings.NewReader(s), true)
+		exists, err := g.upload(parent, name, strings.NewReader(s), true)
 		if err != nil || exists != (i == 1) {
 			t.Fatalf("upload %d: %v %v", i, exists, err)
 		}
 	}
-	if _, err := upload(parent, name, io.MultiReader(strings.NewReader("partial"), errReader{}), true); err == nil {
+	if _, err := g.upload(parent, name, io.MultiReader(strings.NewReader("partial"), errReader{}), true); err == nil {
 		t.Fatal("partial accepted")
 	}
 	b, err := os.ReadFile(filepath.Join(dir, name))
@@ -101,6 +102,7 @@ func TestPinAndLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := pinned(t, dir).last()
+	var g grant
 	if err := os.Rename(dir, dir+"-moved"); err == nil {
 		t.Fatal("root moved during grant")
 	}
@@ -109,7 +111,7 @@ func TestPinAndLinks(t *testing.T) {
 			f.Close()
 			t.Fatal(name)
 		}
-		if _, err := upload(root, name, strings.NewReader("changed"), true); err == nil {
+		if _, err := g.upload(root, name, strings.NewReader("changed"), true); err == nil {
 			t.Fatal(name)
 		}
 	}
