@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"hash"
 	"io"
 	"net"
 	"os"
@@ -110,7 +111,11 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	default:
 		return errors.New("未知命令，请查看 help")
 	}
-	c, err := share.NewClient(*host, *keys)
+	newClient := share.NewClient
+	if op == "verify" && wait > 0 {
+		newClient = share.NewPollingClient
+	}
+	c, err := newClient(*host, *keys)
 	if err != nil {
 		return err
 	}
@@ -158,6 +163,18 @@ func retryableRead(err error) bool {
 		errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF)
 }
 
+// The old host file can be much larger than the local replacement.
+type verifyHash struct {
+	hash.Hash
+	size int64
+}
+
+func (h *verifyHash) Write(p []byte) (int, error) {
+	n, err := h.Hash.Write(p)
+	h.size += int64(n)
+	return n, err
+}
+
 // Read the server directly. The mount can still return a pending VFS write.
 func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer) error, f *os.File, before os.FileInfo, remote string, wait time.Duration, out io.Writer) error {
 	localHash := sha256.New()
@@ -173,16 +190,29 @@ func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer
 	// Pin the original digest across retries, even when the source is a mount.
 	digest := localHash.Sum(nil)
 	delay := 500 * time.Millisecond
+	const probeDelay = 1500 * time.Millisecond
+	var regularAt time.Time
+	readFailed := false
 	for {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("写回尚未确认: %w", err)
 		}
-		hostHash := sha256.New()
-		readErr := get(ctx, remote, hostHash)
+		hostHash := &verifyHash{Hash: sha256.New()}
+		var readErr error
+		if regularAt.IsZero() {
+			readErr = get(ctx, remote, hostHash)
+		} else {
+			// A slow extra read must yield to the original scheduled poll.
+			probe, cancel := context.WithDeadline(ctx, regularAt)
+			readErr = get(probe, remote, hostHash)
+			cancel()
+		}
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("写回尚未确认: %w", err)
 		}
-		if readErr != nil && (wait == 0 || !retryableRead(readErr)) {
+		// An optional read can hit a writer that the regular polls never see.
+		probeMiss := !regularAt.IsZero() && (errors.Is(readErr, context.DeadlineExceeded) || errors.Is(readErr, share.ErrGetConflict))
+		if readErr != nil && !probeMiss && (wait == 0 || !retryableRead(readErr)) {
 			return fmt.Errorf("无法读取宿主文件，写回尚未确认: %w", readErr)
 		}
 		after, err := os.Stat(f.Name())
@@ -206,11 +236,23 @@ func verifyFile(ctx context.Context, get func(context.Context, string, io.Writer
 		if wait == 0 {
 			return pending
 		}
+		// Add at most one read on recovery without shifting the backoff schedule.
+		sleep := delay
+		if !regularAt.IsZero() {
+			sleep = time.Until(regularAt)
+			regularAt = time.Time{}
+		} else {
+			if readFailed && readErr == nil && delay > probeDelay && max(n, hostHash.size) <= share.SnapshotLimit {
+				regularAt = time.Now().Add(delay)
+				sleep = probeDelay
+			}
+			readFailed = readErr != nil
+			delay = min(2*delay, 5*time.Second)
+		}
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("%v: %w", pending, ctx.Err())
-		case <-time.After(delay):
-			delay = min(2*delay, 5*time.Second)
+		case <-time.After(sleep):
 		}
 	}
 }

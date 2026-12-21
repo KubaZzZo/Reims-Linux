@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func (x fixture) guestClient(t *testing.T) *Client {
@@ -23,6 +26,27 @@ func (x fixture) guestClient(t *testing.T) *Client {
 	}
 	t.Cleanup(c.Close)
 	return c
+}
+
+func TestPollingClientTimeouts(t *testing.T) {
+	x := start(t)
+	ordinary := x.guestClient(t)
+	polling, err := NewPollingClient(strings.TrimPrefix(x.base, "https://"), x.guest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer polling.Close()
+	normal := ordinary.http.Transport.(*http.Transport)
+	retry := polling.http.Transport.(*http.Transport)
+	if normal.DialContext != nil || retry.DialContext == nil {
+		t.Fatal("only polling should override the default dialer")
+	}
+	if polling.http.Timeout != ordinary.http.Timeout || retry.TLSHandshakeTimeout != normal.TLSHandshakeTimeout {
+		t.Fatal("dial timeout changed transfer or TLS timeout")
+	}
+	if _, err := polling.List(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestGuest(t *testing.T) {
@@ -59,6 +83,14 @@ func TestGuest(t *testing.T) {
 				t.Fatalf("missing %s %s for %s", flag, want, name)
 			}
 		}
+		timeout := slices.Index(args, "--contimeout")
+		if name == "rw" {
+			if timeout < 0 || timeout+1 >= len(args) || args[timeout+1] != "3s" {
+				t.Fatalf("missing bounded reconnect for cached writes: %v", args)
+			}
+		} else if timeout >= 0 {
+			t.Fatal("changed read-only mount timeout")
+		}
 		if (cache != "") != (name == "rw") || cache != "" && !slices.Contains(args, cache) {
 			t.Fatalf("wrong VFS cache for %s: %q %v", name, cache, args)
 		}
@@ -79,9 +111,11 @@ func TestConcurrentTransfers(t *testing.T) {
 	c := x.guestClient(t)
 	ctx := t.Context()
 	var wg sync.WaitGroup
-	for i := range 12 {
+	var targets [12]string
+	for i := range targets {
+		targets[i] = fmt.Sprintf("并发 %d.bin", i)
 		wg.Go(func() {
-			path := fmt.Sprintf("rw/并发 %d.bin", i)
+			path := "rw/" + targets[i]
 			payload := bytes.Repeat([]byte{byte(i), 0, 255}, 128<<10)
 			if err := c.Put(ctx, path, bytes.NewReader(payload), int64(len(payload)), false); err != nil {
 				t.Error(err)
@@ -94,12 +128,101 @@ func TestConcurrentTransfers(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	// Exercise deletion after concurrent downloads and check for leaked staging files.
-	for i := range 12 {
-		x.check(t, "DELETE", fmt.Sprintf("/rw/并发%%20%d.bin", i), 204)
+	// Check for leaked upload staging files before DELETE can affect the listing.
+	files, err := os.ReadDir(x.rw)
+	if err != nil || len(files) != len(targets) {
+		t.Fatalf("unexpected files before deletion: %v %v", files, err)
 	}
-	if files, err := os.ReadDir(x.rw); err != nil || len(files) != 0 {
-		t.Fatalf("unexpected files after transfers: %v %v", files, err)
+	for _, file := range files {
+		if !file.Type().IsRegular() || !slices.Contains(targets[:], file.Name()) {
+			t.Fatalf("unexpected entry before deletion: %v", file)
+		}
+	}
+	transient := make(map[string]bool)
+	for i, name := range targets {
+		x.check(t, "DELETE", fmt.Sprintf("/rw/并发%%20%d.bin", i), 204)
+		transient[strings.TrimSuffix(name, ".bin")+".BIN.tmp"] = true
+	}
+	if err := checkTransferDirEmpty(x.rw, transient); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// On Windows a deleted target can briefly acquire a NAME.BIN.tmp sibling.
+// Recheck only those exact names. Never remove or ignore any directory entry.
+func checkTransferDirEmpty(dir string, transient map[string]bool) error {
+	for attempt := 0; ; attempt++ {
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		if len(files) == 0 {
+			return nil
+		}
+		for _, file := range files {
+			if !file.Type().IsRegular() || !transient[file.Name()] {
+				return fmt.Errorf("unexpected entry after deletion: %v", file)
+			}
+		}
+		if attempt == 5 {
+			return fmt.Errorf("files still present after deletion: %v", files)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestCheckTransferDirEmpty(t *testing.T) {
+	const tmp = "并发 4.BIN.tmp"
+	transient := map[string]bool{tmp: true}
+	t.Run("transient", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, tmp)
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		outside := filepath.Join(t.TempDir(), tmp)
+		synctest.Test(t, func(t *testing.T) {
+			start := time.Now()
+			time.AfterFunc(time.Millisecond, func() {
+				if err := os.Rename(path, outside); err != nil {
+					t.Error(err)
+				}
+			})
+			if err := checkTransferDirEmpty(dir, transient); err != nil || time.Since(start) != 5*time.Millisecond {
+				t.Fatalf("expected an empty directory on the first recheck, got %v after %v", err, time.Since(start))
+			}
+		})
+	})
+	for _, tc := range []struct {
+		name    string
+		entries []string
+		wait    time.Duration
+	}{
+		{"persistent", []string{tmp}, 25 * time.Millisecond},
+		{"staging", []string{staging + "unfinished"}, 0},
+		{"target", []string{"并发 4.bin"}, 0},
+		{"wrong case", []string{"并发 4.bin.tmp"}, 0},
+		{"unrelated", []string{tmp, "并发 9.BIN.tmp"}, 0},
+		{"read error", nil, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.entries == nil {
+				dir = filepath.Join(dir, "missing")
+			}
+			for _, name := range tc.entries {
+				if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				err := checkTransferDirEmpty(dir, transient)
+				if err == nil || time.Since(start) != tc.wait {
+					t.Fatalf("got %v after %v, want failure after %v", err, time.Since(start), tc.wait)
+				}
+			})
+		})
 	}
 }
 

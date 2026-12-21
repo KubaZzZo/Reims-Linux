@@ -64,7 +64,8 @@ func (c *Client) mountArgs(ctx context.Context, name, target string) ([]string, 
 		}
 		id := sha256.Sum256(append(cert, c.base+name...))
 		cache := filepath.Join(c.keys, fmt.Sprintf("vfs-%x", id[:16]))
-		return append(args, "--cache-dir", cache, "--vfs-cache-mode", "writes", "--vfs-write-back", "0s"), cache, nil
+		return append(args, "--contimeout", reconnectTimeout.String(),
+			"--cache-dir", cache, "--vfs-cache-mode", "writes", "--vfs-write-back", "0s"), cache, nil
 	}
 	return nil, "", errors.New("unknown share name")
 }

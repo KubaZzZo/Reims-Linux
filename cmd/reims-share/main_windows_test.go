@@ -87,6 +87,21 @@ func TestCommands(t *testing.T) {
 	if err := guest("verify", source, remote); err != nil || out.String() != fmt.Sprintf("sha256 %x  7 bytes\n", sha256.Sum256([]byte("payload"))) {
 		t.Fatal("verify", err, out.String())
 	}
+	t.Run("busy file", func(t *testing.T) {
+		// An open writer denies the server's read-only sharing mode even
+		// without modifying the file. Ordinary polls must still fail fast.
+		writer, err := os.OpenFile(filepath.Join(rw, "示例 🎈"), os.O_RDWR, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer writer.Close()
+		for _, wait := range []string{"0", "1s"} {
+			err := guest("verify", "--wait", wait, source, remote)
+			if !errors.Is(err, share.ErrGetConflict) || out.Len() != 0 {
+				t.Fatalf("ordinary verify --wait %s: %v %q", wait, err, out.String())
+			}
+		}
+	})
 	if err := guest("verify", source, "work/missing"); err == nil || out.Len() != 0 {
 		t.Fatal("confirmed missing file")
 	}
@@ -120,4 +135,52 @@ func TestCommands(t *testing.T) {
 	if b, err := os.ReadFile(target); err != nil || string(b) != "payload" {
 		t.Fatal(string(b), err)
 	}
+	t.Run("writer during extra poll", func(t *testing.T) {
+		c, err := share.NewClient(addr, filepath.Join(keys, "guest"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		f, err := os.Open(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		st, err := f.Stat()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Set up each state at its poll boundary, independently of host load.
+		calls := 0
+		get := func(req context.Context, name string, dst io.Writer) error {
+			calls++
+			switch calls {
+			case 4:
+				if err := c.Put(req, name, bytes.NewBufferString("old"), 3, false); err != nil {
+					t.Fatal(err)
+				}
+			case 5:
+				writer, err := os.OpenFile(filepath.Join(rw, "late"), os.O_RDWR, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer writer.Close()
+				err = c.Get(req, name, dst)
+				if !errors.Is(err, share.ErrGetConflict) {
+					t.Fatalf("expected sharing conflict, got %v", err)
+				}
+				return err
+			case 6:
+				if err := c.Put(req, name, bytes.NewBufferString("changed"), 7, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return c.Get(req, name, dst)
+		}
+		out.Reset()
+		err = verifyFile(ctx, get, f, st, "work/late", 10*time.Second, &out)
+		if err != nil || calls != 6 || out.String() != fmt.Sprintf("sha256 %x  7 bytes\n", sha256.Sum256([]byte("changed"))) {
+			t.Fatalf("polls %d, output %q, error %v", calls, out.String(), err)
+		}
+	})
 }
