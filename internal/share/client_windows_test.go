@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +26,27 @@ func (x fixture) guestClient(t *testing.T) *Client {
 	}
 	t.Cleanup(c.Close)
 	return c
+}
+
+func TestPollingClientTimeouts(t *testing.T) {
+	x := start(t)
+	ordinary := x.guestClient(t)
+	polling, err := NewPollingClient(strings.TrimPrefix(x.base, "https://"), x.guest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer polling.Close()
+	normal := ordinary.http.Transport.(*http.Transport)
+	retry := polling.http.Transport.(*http.Transport)
+	if normal.DialContext != nil || retry.DialContext == nil {
+		t.Fatal("only polling should override the default dialer")
+	}
+	if polling.http.Timeout != ordinary.http.Timeout || retry.TLSHandshakeTimeout != normal.TLSHandshakeTimeout {
+		t.Fatal("dial timeout changed transfer or TLS timeout")
+	}
+	if _, err := polling.List(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestGuest(t *testing.T) {
@@ -60,6 +82,14 @@ func TestGuest(t *testing.T) {
 			if i < 0 || i+1 >= len(args) || args[i+1] != want {
 				t.Fatalf("missing %s %s for %s", flag, want, name)
 			}
+		}
+		timeout := slices.Index(args, "--contimeout")
+		if name == "rw" {
+			if timeout < 0 || timeout+1 >= len(args) || args[timeout+1] != "3s" {
+				t.Fatalf("missing bounded reconnect for cached writes: %v", args)
+			}
+		} else if timeout >= 0 {
+			t.Fatal("changed read-only mount timeout")
 		}
 		if (cache != "") != (name == "rw") || cache != "" && !slices.Contains(args, cache) {
 			t.Fatalf("wrong VFS cache for %s: %q %v", name, cache, args)

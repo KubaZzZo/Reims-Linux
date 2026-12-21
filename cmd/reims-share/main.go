@@ -111,7 +111,11 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	default:
 		return errors.New("未知命令，请查看 help")
 	}
-	c, err := share.NewClient(*host, *keys)
+	newClient := share.NewClient
+	if op == "verify" && wait > 0 {
+		newClient = share.NewPollingClient
+	}
+	c, err := newClient(*host, *keys)
 	if err != nil {
 		return err
 	}

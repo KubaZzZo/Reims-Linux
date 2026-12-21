@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -20,7 +21,20 @@ type Client struct {
 	http       *http.Client
 }
 
+// A connection started during an outage can stay in SYN-SENT even after
+// the host is back. Only clients that retry should abandon that dial early.
+const reconnectTimeout = 3 * time.Second
+
 func NewClient(addr, keys string) (*Client, error) {
+	return newClient(addr, keys, 0)
+}
+
+// NewPollingClient bounds connection establishment, not the file transfer.
+func NewPollingClient(addr, keys string) (*Client, error) {
+	return newClient(addr, keys, reconnectTimeout)
+}
+
+func newClient(addr, keys string, dialTimeout time.Duration) (*Client, error) {
 	ap, err := netip.ParseAddrPort(addr)
 	if err != nil || !localIP(ap.Addr().String()) || ap.Port() == 0 {
 		return nil, errors.New("expected private or loopback IP and port")
@@ -30,6 +44,9 @@ func NewClient(addr, keys string) (*Client, error) {
 		return nil, err
 	}
 	tr := &http.Transport{TLSClientConfig: cfg, TLSHandshakeTimeout: 10 * time.Second, IdleConnTimeout: time.Minute, DisableCompression: true}
+	if dialTimeout > 0 {
+		tr.DialContext = (&net.Dialer{Timeout: dialTimeout}).DialContext
+	}
 	return &Client{base: "https://" + ap.String() + "/", keys: keys, http: &http.Client{
 		Transport: tr, Timeout: time.Hour,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
